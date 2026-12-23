@@ -15,7 +15,7 @@ export function DriverGateShell({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-slate-50 text-slate-950 dark:bg-slate-950 dark:text-slate-50">
+    <div className="flex min-h-dvh flex-col bg-[#F7F5FC] text-slate-950 dark:bg-[#0B0914] dark:text-slate-50">
       <DriverTopChrome signedIn={signedIn} onSignOut={onSignOut} />
       <main className="flex flex-1 items-center justify-center p-4">{children}</main>
     </div>
@@ -26,8 +26,8 @@ export function DriverLoadingScreen() {
   const { t } = useI18n();
   return (
     <DriverGateShell>
-      <div className="w-full max-w-xs space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
-        <div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-slate-200 border-t-sky-500 dark:border-slate-700 dark:border-t-sky-400" />
+      <div className="w-full max-w-xs space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm dark:border-slate-800/90 dark:bg-[#111018]">
+        <div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-violet-200 border-t-violet-600 dark:border-slate-700 dark:border-t-violet-400" />
         <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
           {t('Loading…', 'Nilo-load…')}
         </p>
@@ -40,9 +40,9 @@ export function DriverSignedOutGate() {
   const { t } = useI18n();
   return (
     <DriverGateShell>
-      <section className="w-full max-w-md space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900/95">
+      <section className="w-full max-w-md space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800/90 dark:bg-[#111018]">
         <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-600 ring-1 ring-sky-500/35 dark:text-sky-400">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-violet-500/15 text-violet-600 ring-1 ring-violet-500/35 dark:bg-violet-500/20 dark:text-violet-400">
             <ShieldCheck className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="min-w-0">
@@ -56,20 +56,20 @@ export function DriverSignedOutGate() {
         </div>
 
         <div className="grid grid-cols-3 gap-2">
-          <div className="flex flex-col items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2 py-2.5 text-center dark:border-slate-800 dark:bg-slate-950/75">
+          <div className="flex flex-col items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2 py-2.5 text-center dark:border-slate-800 dark:bg-[#0B0914]/85">
             <Navigation className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
             <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
               {t('Live GPS', 'Live GPS')}
             </span>
           </div>
-          <div className="flex flex-col items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2 py-2.5 text-center dark:border-slate-800 dark:bg-slate-950/75">
+          <div className="flex flex-col items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2 py-2.5 text-center dark:border-slate-800 dark:bg-[#0B0914]/85">
             <Gauge className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
             <span className="text-[11px] font-bold tabular-nums text-slate-700 dark:text-slate-200">
               {OPERATOR_SPEED_CAP_KPH} km/h
             </span>
           </div>
-          <div className="flex flex-col items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2 py-2.5 text-center dark:border-slate-800 dark:bg-slate-950/75">
-            <MapPin className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+          <div className="flex flex-col items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2 py-2.5 text-center dark:border-slate-800 dark:bg-[#0B0914]/85">
+            <MapPin className="h-4 w-4 text-violet-600 dark:text-violet-400" aria-hidden="true" />
             <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
               {t('Stops', 'Hintuan')}
             </span>
@@ -80,7 +80,7 @@ export function DriverSignedOutGate() {
           <button
             type="button"
             onClick={() => navigateTo('/login')}
-            className="inline-flex min-h-[56px] w-full touch-manipulation items-center justify-center gap-2 rounded-2xl bg-sky-600 px-4 text-base font-black text-white shadow-lg shadow-sky-500/20 transition hover:bg-sky-500 active:scale-[0.97] dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400"
+            className="inline-flex min-h-[56px] w-full touch-manipulation items-center justify-center gap-2 rounded-2xl bg-violet-600 px-4 text-base font-black text-white shadow-lg shadow-violet-600/25 transition hover:bg-violet-500 active:scale-[0.97]"
           >
             <LogIn className="h-5 w-5 shrink-0" aria-hidden="true" />
             <span>{t('Sign In', 'Mag-sign In')}</span>
@@ -88,7 +88,7 @@ export function DriverSignedOutGate() {
           <button
             type="button"
             onClick={() => navigateTo('/')}
-            className="inline-flex min-h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-4 text-xs font-bold text-slate-800 transition hover:bg-slate-200 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex min-h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-4 text-xs font-bold text-slate-800 transition hover:bg-violet-50 hover:text-violet-700 active:scale-[0.97] dark:border-slate-700 dark:bg-[#131020] dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{t('Commuter Map', 'Mapa')}</span>

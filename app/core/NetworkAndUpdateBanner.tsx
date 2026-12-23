@@ -108,7 +108,7 @@ export function NetworkAndUpdateBanner() {
 
   return (
     <div
-      className="no-print pointer-events-none fixed inset-x-0 bottom-20 z-[60] flex flex-col items-center gap-2 px-3 sm:bottom-5"
+      className="no-print pointer-events-none fixed inset-x-0 top-[68px] z-[60] flex flex-col items-center gap-2 px-3 sm:top-auto sm:right-5 sm:bottom-5 sm:left-auto sm:items-end"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
       {!online && (
@@ -134,14 +134,14 @@ export function NetworkAndUpdateBanner() {
       {waitingWorker && !dismissedUpdate && (
         <div
           role="alert"
-          className="pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-blue-300/80 bg-blue-600/95 py-1 pr-1 pl-3.5 text-xs font-bold text-white shadow-xl backdrop-blur-xl"
+          className="pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-violet-300/80 bg-violet-600/95 py-1 pr-1 pl-3.5 text-xs font-bold text-white shadow-xl backdrop-blur-xl"
         >
           <RefreshCw className="h-3.5 w-3.5 shrink-0" />
           <span>{t('Update ready', 'May update')}</span>
           <button
             type="button"
             onClick={handleReloadToUpdate}
-            className="ml-1 inline-flex min-h-11 items-center justify-center rounded-full bg-white px-3.5 text-xs font-extrabold text-blue-700 transition active:scale-[0.97] hover:bg-blue-50"
+            className="ml-1 inline-flex min-h-11 items-center justify-center rounded-full bg-white px-3.5 text-xs font-extrabold text-violet-700 transition active:scale-[0.97] hover:bg-violet-50"
           >
             {t('Reload', 'I-reload')}
           </button>
@@ -149,7 +149,7 @@ export function NetworkAndUpdateBanner() {
             type="button"
             aria-label={t('Dismiss', 'Isara')}
             onClick={() => setDismissedUpdate(true)}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-blue-100 transition active:scale-[0.97] hover:bg-blue-500"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-violet-100 transition active:scale-[0.97] hover:bg-violet-500"
           >
             <X className="h-4 w-4" />
           </button>

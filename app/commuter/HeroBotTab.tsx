@@ -245,13 +245,13 @@ export function HeroBotTab({
   }
 
   return (
-    <div className="flex h-full flex-col bg-slate-50 dark:bg-slate-950">
+    <div className="flex h-full flex-col bg-[#F7F5FC] dark:bg-[#0B0914]">
       <div className="mx-auto flex h-full w-full max-w-3xl flex-col">
         {/* Compact Assistant Header + Quick Chips */}
-        <div className="border-b border-slate-200/80 bg-white/85 px-3 py-2.5 backdrop-blur-xl sm:px-5 dark:border-slate-800 dark:bg-slate-950/85">
+        <div className="border-b border-violet-200/70 bg-white/90 px-3 py-2.5 backdrop-blur-xl sm:px-5 dark:border-slate-800/90 dark:bg-[#0B0914]/90">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-xs">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-violet-600 text-white shadow-sm shadow-violet-600/25">
                 <Bot className="h-4 w-4" aria-hidden="true" />
               </span>
               <h2 className="text-sm font-bold text-slate-900 dark:text-slate-50">HeroBot</h2>
@@ -275,14 +275,14 @@ export function HeroBotTab({
                 onClick={handleClearChat}
                 aria-label={t('Clear chat', 'Burahin')}
                 title={t('Clear', 'Burahin')}
-                className="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-full border border-slate-200/80 bg-slate-50 text-slate-600 transition active:scale-[0.97] hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-full border border-violet-200/70 bg-white text-slate-600 transition active:scale-[0.97] hover:bg-violet-50 hover:text-violet-700 dark:border-slate-700 dark:bg-[#131020] dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
           </div>
 
-          <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+          <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
             {QUICK_PROMPTS.map((chip) => {
               const label = t(chip.labelEn, chip.labelFil);
               const query = t(chip.queryEn, chip.queryFil);
@@ -292,7 +292,7 @@ export function HeroBotTab({
                   type="button"
                   disabled={sending}
                   onClick={() => void sendQuestion(query)}
-                  className="min-h-10 shrink-0 touch-manipulation rounded-full border border-slate-200 bg-slate-50 px-3.5 text-xs font-bold whitespace-nowrap text-slate-700 transition active:scale-[0.97] hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-500 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"
+                  className="min-h-10 shrink-0 touch-manipulation rounded-full border border-violet-200/80 bg-white px-3.5 text-xs font-bold whitespace-nowrap text-slate-700 transition active:scale-[0.97] hover:border-violet-400 hover:bg-violet-50 hover:text-violet-700 disabled:opacity-50 dark:border-slate-700 dark:bg-[#131020] dark:text-slate-200 dark:hover:border-violet-500 dark:hover:bg-violet-950/60 dark:hover:text-violet-300"
                 >
                   {label}
                 </button>
@@ -308,15 +308,15 @@ export function HeroBotTab({
             return (
               <div key={msg.id} className={`flex items-end gap-2 ${isUser ? 'justify-end' : 'justify-start'}`}>
                 {!isUser && (
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
                     <Bot className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
                 )}
                 <div
                   className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed shadow-xs ${
                     isUser
-                      ? 'rounded-br-sm bg-blue-600 text-white'
-                      : 'rounded-bl-sm border border-slate-200 bg-white text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100'
+                      ? 'rounded-br-sm bg-violet-600 text-white shadow-violet-600/20'
+                      : 'rounded-bl-sm border border-violet-200/60 bg-white text-slate-800 dark:border-slate-800 dark:bg-[#131020] dark:text-slate-100'
                   }`}
                 >
                   <p className="whitespace-pre-wrap">{msg.content}</p>
@@ -327,7 +327,7 @@ export function HeroBotTab({
                   )}
                 </div>
                 {isUser && (
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-100 text-violet-700 dark:bg-slate-800 dark:text-violet-300">
                     <User className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
                 )}
@@ -337,13 +337,13 @@ export function HeroBotTab({
 
           {sending && (
             <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
                 <Bot className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
-              <div className="inline-flex items-center gap-1 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900">
-                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.2s]" />
-                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.1s]" />
-                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400" />
+              <div className="inline-flex items-center gap-1 rounded-2xl border border-violet-200/60 bg-white px-3.5 py-2.5 dark:border-slate-800 dark:bg-[#131020]">
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-violet-400 [animation-delay:-0.2s] dark:bg-violet-500" />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-violet-400 [animation-delay:-0.1s] dark:bg-violet-500" />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-violet-400 dark:bg-violet-500" />
               </div>
             </div>
           )}
@@ -353,7 +353,7 @@ export function HeroBotTab({
         {/* Composer */}
         <form
           onSubmit={handleSubmit}
-          className="border-t border-slate-200/80 bg-white/90 px-3 py-2.5 backdrop-blur-xl sm:px-5 dark:border-slate-800 dark:bg-slate-950/90"
+          className="border-t border-violet-200/70 bg-white/92 px-3 pt-2.5 pb-24 backdrop-blur-xl sm:px-5 dark:border-slate-800/90 dark:bg-[#0B0914]/92"
         >
           <div className="flex items-center gap-2">
             <input
@@ -363,13 +363,13 @@ export function HeroBotTab({
               enterKeyHint="send"
               maxLength={500}
               placeholder={t('Ask HeroBot…', 'Tanungin si HeroBot…')}
-              className="min-h-11 flex-1 rounded-2xl border border-slate-300 bg-slate-50 px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="min-h-11 flex-1 rounded-2xl border border-slate-300 bg-[#F7F5FC] px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-violet-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20 dark:border-slate-700 dark:bg-[#131020] dark:text-slate-100 dark:focus:border-violet-500"
             />
             <button
               type="submit"
               disabled={!input.trim() || sending}
               aria-label={t('Send message', 'Ipadala')}
-              className="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-2xl bg-blue-600 text-white shadow-xs transition active:scale-[0.97] hover:bg-blue-700 disabled:opacity-50"
+              className="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-2xl bg-violet-600 text-white shadow-sm shadow-violet-600/25 transition active:scale-[0.97] hover:bg-violet-700 disabled:opacity-50"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
             </button>

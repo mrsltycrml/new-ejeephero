@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { buildShareableTripMessage } from './arrivalAlerts';
+import { isDemoVehicleId } from './demoFleet';
 import { useI18n } from './i18n';
 import { SPEED_GAUGE_MAX_KPH, buildSpeedSparklinePoints, formatLiveAge } from './liveTracking';
 import { useExactLocationLabel } from './reverseGeocode';
@@ -100,6 +101,7 @@ export function Life360DriverCard({
   );
 
   const isQa = /^TEST-/i.test(vehicle.body_number);
+  const isDemo = isDemoVehicleId(vehicle.id);
   const capPct = Math.round((OPERATOR_SPEED_CAP_KPH / SPEED_GAUGE_MAX_KPH) * 100);
   const maxCap = Math.max(1, vehicle.max_capacity || 22);
   const occ = Math.max(0, vehicle.passenger_count || 0);
@@ -115,9 +117,9 @@ export function Life360DriverCard({
       text: 'text-slate-700 dark:text-slate-200',
     },
     cruising: {
-      avatar: 'bg-emerald-600',
-      bar: 'bg-emerald-500',
-      text: 'text-emerald-600 dark:text-emerald-400',
+      avatar: 'bg-[#7C3AED]',
+      bar: 'bg-violet-600',
+      text: 'text-violet-700 dark:text-violet-400',
     },
     caution: {
       avatar: 'bg-amber-500',
@@ -200,7 +202,7 @@ export function Life360DriverCard({
       {/* Top Hero Row: Avatar + Identity + Live Age | Big Speed + ETA + Close */}
       <div className="flex items-center gap-2.5">
         <div
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-white text-xs font-black tracking-tight text-white shadow-md dark:border-slate-800 ${stateMeta.avatar}`}
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-white text-xs font-black tracking-tight text-white shadow-md dark:border-slate-800 ${stateMeta.avatar}`}
           aria-hidden="true"
         >
           {avatarInitials(vehicle, showDriverName)}
@@ -209,6 +211,11 @@ export function Life360DriverCard({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <h3 className="truncate text-base font-extrabold tracking-tight">{titleText}</h3>
+            {isDemo && (
+              <span className="shrink-0 rounded-full bg-violet-600 px-2 py-0.5 text-[9px] font-extrabold tracking-wide text-white shadow-sm">
+                DEMO
+              </span>
+            )}
             {isQa && (
               <span className="shrink-0 rounded-full bg-violet-100 px-1.5 py-0.5 text-[9px] font-extrabold text-violet-800 dark:bg-violet-950 dark:text-violet-300">
                 QA
@@ -239,7 +246,7 @@ export function Life360DriverCard({
             <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">km/h</span>
           </div>
           {etaMinutes !== undefined && etaMinutes !== null && (
-            <span className="mt-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-extrabold tabular-nums text-blue-700 dark:bg-blue-950/70 dark:text-blue-300">
+            <span className="mt-1 rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-extrabold tabular-nums text-violet-700 dark:bg-violet-950/70 dark:text-violet-300">
               {etaMinutes === 0 ? t('Now', 'Ngayon') : `~${etaMinutes}m`}
             </span>
           )}
@@ -283,9 +290,9 @@ export function Life360DriverCard({
       </div>
 
       {/* Single Clean Location + Seats Row */}
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900/70">
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-violet-100/90 bg-white/85 px-3 py-2.5 shadow-sm backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/75">
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          <MapPin className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
+          <MapPin className="h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" />
           <span className="truncate text-xs font-bold text-slate-800 dark:text-slate-100">
             {locationLabel.primaryAddress}
           </span>
@@ -294,13 +301,13 @@ export function Life360DriverCard({
           <div className="hidden h-1.5 w-10 overflow-hidden rounded-full bg-slate-200 sm:block dark:bg-slate-700">
             <div
               className={`h-full rounded-full ${
-                occPct >= 95 ? 'bg-red-500' : occPct >= 75 ? 'bg-amber-500' : 'bg-blue-600'
+                occPct >= 95 ? 'bg-red-500' : occPct >= 75 ? 'bg-amber-500' : 'bg-violet-600'
               }`}
               style={{ width: `${occPct}%` }}
             />
           </div>
           <span className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-bold tabular-nums text-slate-700 dark:text-slate-200">
-            <Users className="h-3 w-3 text-blue-600 dark:text-blue-400" />
+            <Users className="h-3 w-3 text-violet-600 dark:text-violet-400" />
             {occ}/{maxCap}
             <span className="text-slate-400">·</span>
             <span
@@ -316,8 +323,8 @@ export function Life360DriverCard({
         </div>
       </div>
 
-      {/* Primary 3-Button Action Row (1-2 words max, min 44px) */}
-      {variant === 'supervisor' && confirmEndShift ? (
+      {/* Primary Action Row (1-2 words max, min 44px; demo pins stay preview-only) */}
+      {!isDemo && variant === 'supervisor' && confirmEndShift ? (
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -347,7 +354,7 @@ export function Life360DriverCard({
             onClick={onToggleFollow}
             className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-extrabold transition active:scale-[0.97] ${
               isFollowing
-                ? 'bg-blue-600 text-white shadow-sm hover:bg-blue-700'
+                ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/25 hover:bg-violet-700'
                 : 'border border-slate-200 bg-slate-100/90 text-slate-800 hover:bg-slate-200/80 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700'
             }`}
           >
@@ -355,15 +362,15 @@ export function Life360DriverCard({
             <span>{isFollowing ? t('Following', 'Sinusundan') : t('Follow', 'Sundan')}</span>
           </button>
 
-          {variant === 'commuter' && onToggleArrivalAlert && (
+          {!isDemo && variant === 'commuter' && onToggleArrivalAlert && (
             <button
               type="button"
               aria-pressed={arrivalAlertActive}
               onClick={onToggleArrivalAlert}
               className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-extrabold transition active:scale-[0.97] ${
                 arrivalAlertActive
-                  ? 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700'
-                  : 'border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-200'
+                  ? 'border-violet-600 bg-violet-600 text-white hover:bg-violet-700'
+                  : 'border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-200'
               }`}
             >
               {arrivalAlertActive ? (
@@ -381,7 +388,7 @@ export function Life360DriverCard({
             </button>
           )}
 
-          {variant === 'commuter' && isLinkedRide && onEndRide && (
+          {!isDemo && variant === 'commuter' && isLinkedRide && onEndRide && (
             <button
               type="button"
               onClick={onEndRide}
@@ -392,7 +399,7 @@ export function Life360DriverCard({
             </button>
           )}
 
-          {variant === 'commuter' && !isLinkedRide && onRecordRide && (
+          {!isDemo && variant === 'commuter' && !isLinkedRide && onRecordRide && (
             <button
               type="button"
               onClick={onRecordRide}
@@ -403,7 +410,7 @@ export function Life360DriverCard({
             </button>
           )}
 
-          {variant === 'supervisor' && onForceEndShift && (
+          {!isDemo && variant === 'supervisor' && onForceEndShift && (
             <button
               type="button"
               disabled={endingShift}
@@ -415,7 +422,7 @@ export function Life360DriverCard({
             </button>
           )}
 
-          {variant === 'supervisor' && (
+          {(variant === 'supervisor' || isDemo) && (
             <button
               type="button"
               onClick={() => void handleShareTrip()}
@@ -454,7 +461,7 @@ export function Life360DriverCard({
         </button>
 
         {detailsOpen && (
-          <div className="mt-2 space-y-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/75 p-3 dark:border-slate-800 dark:bg-slate-900/70">
+          <div className="mt-2 space-y-2.5 rounded-2xl border border-violet-100/90 bg-white/85 p-3 shadow-sm backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/75">
             <div>
               <p className="text-xs font-bold leading-snug text-slate-800 dark:text-slate-100">
                 {locationLabel.primaryAddress}
@@ -550,7 +557,7 @@ export function Life360DriverCard({
               <button
                 type="button"
                 onClick={() => void handleCopyCoords()}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-mono text-[11px] font-semibold text-slate-600 transition active:scale-[0.97] hover:bg-slate-200/60 hover:text-blue-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-blue-400"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-mono text-[11px] font-semibold text-slate-600 transition active:scale-[0.97] hover:bg-violet-50 hover:text-violet-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-violet-400"
               >
                 {copied ? (
                   <Check className="h-3.5 w-3.5 text-emerald-500" />
@@ -567,7 +574,7 @@ export function Life360DriverCard({
                 href={`https://www.google.com/maps?q=${vehicle.latitude},${vehicle.longitude}`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs font-bold text-blue-600 transition active:scale-[0.97] hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/50"
+                className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs font-bold text-violet-600 transition active:scale-[0.97] hover:bg-violet-50 dark:text-violet-400 dark:hover:bg-violet-950/50"
               >
                 <span>Maps</span>
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -581,7 +588,7 @@ export function Life360DriverCard({
                 onClick={onToggleTrails}
                 className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition active:scale-[0.97] ${
                   showTrails
-                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    ? 'border-violet-300 bg-violet-50 text-violet-800 dark:border-violet-700 dark:bg-violet-950/60 dark:text-violet-300'
                     : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
                 }`}
               >
@@ -589,7 +596,7 @@ export function Life360DriverCard({
                 <span>{showTrails ? t('Trail On', 'Bakas On') : t('Trail', 'Bakas')}</span>
               </button>
 
-              {variant === 'commuter' && (
+              {variant === 'commuter' && !isDemo && (
                 <button
                   type="button"
                   onClick={() => void handleShareTrip()}

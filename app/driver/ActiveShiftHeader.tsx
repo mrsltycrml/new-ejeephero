@@ -51,14 +51,14 @@ export function ActiveShiftHeader({
   ].join(' · ');
 
   return (
-    <header className="safe-pt sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-slate-200/80 bg-white/90 px-3 py-2 backdrop-blur-xl dark:border-slate-800/90 dark:bg-slate-950/90">
+    <header className="safe-pt sticky top-0 z-30 flex items-center justify-between gap-1.5 border-b border-slate-200/80 bg-white/90 px-2.5 py-2 backdrop-blur-xl sm:gap-2 sm:px-3 dark:border-slate-800/90 dark:bg-[#0B0914]/92">
       <div className="flex min-w-0 items-center gap-1.5">
         <button
           type="button"
           onClick={onRefreshAwakeAndGps}
           title={statusTitle}
           aria-label={statusTitle}
-          className={`inline-flex min-h-11 min-w-0 touch-manipulation items-center gap-2 rounded-full border px-3 text-left transition active:scale-[0.97] ${
+          className={`inline-flex min-h-11 min-w-0 touch-manipulation items-center gap-1.5 rounded-full border px-2.5 text-left transition active:scale-[0.97] sm:gap-2 sm:px-3 ${
             gpsFix
               ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-100'
               : 'border-amber-500/45 bg-amber-500/10 text-amber-800 dark:bg-amber-500/15 dark:text-amber-100'
@@ -88,7 +88,7 @@ export function ActiveShiftHeader({
 
         {queuedFixCount > 0 && (
           <span
-            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-amber-500/50 bg-amber-500/15 px-2.5 text-xs font-bold tabular-nums text-amber-800 dark:bg-amber-500/20 dark:text-amber-200"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-amber-500/50 bg-amber-500/15 px-2 text-xs font-bold tabular-nums text-amber-800 sm:px-2.5 dark:bg-amber-500/20 dark:text-amber-200"
             aria-label={t(`${queuedFixCount} queued GPS fixes`, `${queuedFixCount} naka-queue`)}
             title={t(`Queued: ${queuedFixCount}`, `Naka-queue: ${queuedFixCount}`)}
           >
@@ -112,7 +112,7 @@ export function ActiveShiftHeader({
             className={`inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border transition active:scale-[0.97] ${
               audioMuted
                 ? 'border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-200'
-                : 'border-slate-200 bg-slate-100/90 text-emerald-600 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-900 dark:text-emerald-400 dark:hover:bg-slate-800'
+                : 'border-slate-200 bg-slate-100/90 text-emerald-600 hover:bg-slate-200 dark:border-slate-700 dark:bg-[#131020] dark:text-emerald-400 dark:hover:bg-slate-800'
             }`}
           >
             {audioMuted ? (
@@ -128,7 +128,7 @@ export function ActiveShiftHeader({
           onClick={() => setMode(isDark ? 'light' : 'dark')}
           aria-label={isDark ? t('Light theme', 'Maliwanag') : t('Dark theme', 'Madilim')}
           title={isDark ? t('Light theme', 'Maliwanag') : t('Dark theme', 'Madilim')}
-          className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-slate-200 bg-slate-100/90 text-slate-700 transition hover:bg-slate-200 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-slate-200 bg-slate-100/90 text-slate-700 transition hover:bg-slate-200 active:scale-[0.97] dark:border-slate-700 dark:bg-[#131020] dark:text-slate-200 dark:hover:bg-slate-800"
         >
           {isDark ? (
             <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
@@ -141,9 +141,9 @@ export function ActiveShiftHeader({
           type="button"
           onClick={() => setLang(lang === 'en' ? 'fil' : 'en')}
           aria-label={t('Switch language', 'Palitan ang wika')}
-          className="inline-flex min-h-11 touch-manipulation items-center gap-1 rounded-xl border border-slate-200 bg-slate-100/90 px-2 text-xs font-bold text-slate-800 transition hover:bg-slate-200 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+          className="inline-flex min-h-11 touch-manipulation items-center gap-1 rounded-xl border border-slate-200 bg-slate-100/90 px-2 text-xs font-bold text-slate-800 transition hover:bg-violet-50 hover:text-violet-700 active:scale-[0.97] dark:border-slate-700 dark:bg-[#131020] dark:text-slate-100 dark:hover:bg-slate-800"
         >
-          <Globe className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+          <Globe className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" aria-hidden="true" />
           <span>{lang === 'en' ? 'EN' : 'FIL'}</span>
         </button>
 
@@ -152,7 +152,7 @@ export function ActiveShiftHeader({
             type="button"
             onClick={() => navigateTo('/supervisor')}
             aria-label={t('Supervisor', 'Ops')}
-            className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-indigo-400/40 bg-indigo-500/15 text-indigo-700 transition hover:bg-indigo-500/25 active:scale-[0.97] dark:text-indigo-200"
+            className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-violet-400/45 bg-violet-500/15 text-violet-700 transition hover:bg-violet-500/25 active:scale-[0.97] dark:text-violet-300"
           >
             <Shield className="h-4 w-4" aria-hidden="true" />
           </button>

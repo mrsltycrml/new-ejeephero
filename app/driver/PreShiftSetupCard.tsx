@@ -54,13 +54,13 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
 
   return (
     <main className="mx-auto w-full max-w-lg space-y-3 px-3 py-4">
-      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/95">
+      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800/90 dark:bg-[#111018]">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">
             {t('Start Shift', 'Simulan ang Biyahe')}
           </h2>
           {props.isAdmin && (
-            <span className="shrink-0 rounded-full border border-indigo-400/40 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 dark:text-indigo-200">
+            <span className="shrink-0 rounded-full border border-violet-400/40 bg-violet-500/15 px-2.5 py-0.5 text-[11px] font-bold text-violet-700 dark:text-violet-300">
               {t('Admin', 'Admin')}
             </span>
           )}
@@ -72,17 +72,17 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
             htmlFor="driver-route-select"
             className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-300"
           >
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-500/15 text-[11px] font-black text-sky-700 dark:text-sky-300">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-violet-500/15 text-[11px] font-black text-violet-700 dark:text-violet-300">
               1
             </span>
-            <MapPin className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+            <MapPin className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" aria-hidden="true" />
             <span>{t('Route', 'Ruta')}</span>
           </label>
           <select
             id="driver-route-select"
             value={props.selectedRouteId}
             onChange={(e) => props.onSelectRoute(e.target.value)}
-            className="min-h-12 w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm font-bold text-slate-900 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-sky-400"
+            className="min-h-12 w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm font-bold text-slate-900 focus:border-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-500/20 dark:border-slate-700 dark:bg-[#0B0914] dark:text-slate-100 dark:focus:border-violet-500"
           >
             {props.routes.length === 0 ? (
               <option value="">{t('Loading…', 'Nilo-load…')}</option>
@@ -109,16 +109,16 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
         />
 
         {/* Compact Seat Capacity */}
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/75">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-[#0B0914]/85">
           <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-slate-700 dark:text-slate-200">
-            <Users className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+            <Users className="h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" aria-hidden="true" />
             <span>{t('Seats', 'Upuan')}</span>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => props.onChangeMaxCapacity(Math.max(10, props.maxCapacity - 1))}
-              className="flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-900 transition hover:bg-slate-100 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+              className="flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-900 transition hover:bg-violet-50 active:scale-[0.97] dark:border-slate-700 dark:bg-[#131020] dark:text-slate-100 dark:hover:bg-slate-800"
               aria-label={t('Decrease seats', 'Bawasan')}
             >
               <Minus className="h-4 w-4" aria-hidden="true" />
@@ -129,7 +129,7 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
             <button
               type="button"
               onClick={() => props.onChangeMaxCapacity(Math.min(36, props.maxCapacity + 1))}
-              className="flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-900 transition hover:bg-slate-100 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+              className="flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-900 transition hover:bg-violet-50 active:scale-[0.97] dark:border-slate-700 dark:bg-[#131020] dark:text-slate-100 dark:hover:bg-slate-800"
               aria-label={t('Increase seats', 'Dagdagan')}
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
@@ -177,7 +177,7 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
           <button
             type="button"
             onClick={props.onEnableGps}
-            className="min-h-11 shrink-0 touch-manipulation rounded-xl border border-sky-500/45 bg-sky-500/15 px-3 text-xs font-extrabold text-sky-800 transition hover:bg-sky-500/25 active:scale-[0.97] dark:text-sky-200"
+            className="min-h-11 shrink-0 touch-manipulation rounded-xl border border-violet-500/45 bg-violet-500/15 px-3 text-xs font-extrabold text-violet-800 transition hover:bg-violet-500/25 active:scale-[0.97] dark:text-violet-200"
           >
             {props.gpsEnabled && props.gpsFix
               ? t('Refresh', 'I-refresh')
@@ -199,7 +199,7 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
           type="button"
           disabled={!canStart}
           onClick={props.onStartShift}
-          className="inline-flex min-h-[56px] w-full touch-manipulation items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-5 text-base font-black text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex min-h-[56px] w-full touch-manipulation items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-5 text-base font-black text-slate-950 shadow-lg shadow-emerald-500/25 transition hover:bg-emerald-400 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Play className="h-5 w-5 shrink-0 fill-current" aria-hidden="true" />
           <span>
@@ -213,7 +213,7 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
       <button
         type="button"
         onClick={() => navigateTo('/')}
-        className="inline-flex min-h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:bg-slate-100 active:scale-[0.97] dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-300 dark:hover:bg-slate-800"
+        className="inline-flex min-h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:bg-violet-50 hover:text-violet-700 active:scale-[0.97] dark:border-slate-800 dark:bg-[#111018] dark:text-slate-300 dark:hover:bg-slate-800"
       >
         <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>{t('Commuter Map', 'Mapa')}</span>

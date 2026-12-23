@@ -69,22 +69,26 @@ function stateBadgeBg(state: SpeedState): string {
     case 'caution':
       return '#D97706';
     case 'cruising':
-      return '#059669';
+      return '#7C3AED';
     default:
       return '#475569';
   }
 }
 
+function miniBusSvg(color: string): string {
+  return `<svg viewBox="0 0 16 16" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"><rect x="2" y="2.5" width="12" height="9" rx="2.5" fill="${color}"/><rect x="3.8" y="4.2" width="8.4" height="3.4" rx="0.8" fill="rgba(255,255,255,0.9)"/><circle cx="5.1" cy="9.6" r="1" fill="rgba(255,255,255,0.9)"/><circle cx="10.9" cy="9.6" r="1" fill="rgba(255,255,255,0.9)"/><rect x="3.5" y="11.5" width="2.2" height="2" rx="0.7" fill="${color}"/><rect x="10.3" y="11.5" width="2.2" height="2" rx="0.7" fill="${color}"/></svg>`;
+}
+
 function speedBubbleIconSvg(state: SpeedState): string {
   switch (state) {
     case 'overspeed':
-      return '<svg viewBox="0 0 12 12" class="h-3 w-3 shrink-0" aria-hidden="true"><path d="M6.8 1L2.5 6.8h3l-.3 4.2 4.3-5.8h-3L6.8 1z" fill="currentColor"/></svg>';
+      return miniBusSvg('#ffffff');
     case 'caution':
-      return '<svg viewBox="0 0 12 12" class="h-2.5 w-2.5 shrink-0" aria-hidden="true"><path d="M6 1.2l4.8 9H1.2L6 1.2z" fill="currentColor"/></svg>';
+      return miniBusSvg('#0f172a');
     case 'cruising':
-      return '<svg viewBox="0 0 10 10" class="h-2 w-2 shrink-0" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="#10B981"/></svg>';
+      return `<span class="inline-flex items-center gap-1"><span class="h-2 w-2 shrink-0 rounded-full bg-emerald-500"></span>${miniBusSvg('#7C3AED')}</span>`;
     default:
-      return '<svg viewBox="0 0 10 10" class="h-2 w-2 shrink-0" aria-hidden="true"><rect x="2" y="2" width="6" height="6" rx="1.5" fill="#94A3B8"/></svg>';
+      return miniBusSvg('#cbd5e1');
   }
 }
 
@@ -100,10 +104,10 @@ const BUBBLE_STATE_STYLES: Record<
 > = {
   cruising: {
     wrapper: 'life360-bubble-shadow',
-    pill: 'border-2 border-emerald-500 bg-white text-slate-900',
+    pill: 'border-2 border-violet-600 bg-white text-slate-900',
     arrow: '-bottom-[6px] border-r-2 border-b-2',
     arrowBg: '#ffffff',
-    arrowBorder: '#10b981',
+    arrowBorder: '#7c3aed',
   },
   caution: {
     wrapper: 'life360-bubble-shadow',
@@ -114,7 +118,7 @@ const BUBBLE_STATE_STYLES: Record<
   },
   overspeed: {
     wrapper: 'life360-bubble-shadow-alert',
-    pill: 'border-2 border-white bg-red-600 text-white shadow-lg shadow-red-600/45',
+    pill: 'border-2 border-white bg-red-600 text-white shadow-lg shadow-red-600/50',
     arrow: '-bottom-[6px] border-r-2 border-b-2',
     arrowBg: '#dc2626',
     arrowBorder: '#ffffff',
@@ -140,7 +144,7 @@ function createManagedMarkerDom(
   const button = document.createElement('button');
   button.type = 'button';
   button.className =
-    'group relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
+    'group relative flex h-12 w-12 cursor-pointer items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500';
   button.style.zIndex = '5';
   button.style.touchAction = 'manipulation';
   button.addEventListener('click', (e) => {
@@ -152,7 +156,7 @@ function createManagedMarkerDom(
   const headingCone = document.createElement('div');
   headingCone.setAttribute('aria-hidden', 'true');
   headingCone.className =
-    'pointer-events-none absolute -top-3 left-1/2 z-0 h-5 w-5 -translate-x-1/2 origin-[50%_34px]';
+    'pointer-events-none absolute -top-3 left-1/2 z-0 h-5 w-5 -translate-x-1/2 origin-[50%_36px]';
   headingCone.style.display = 'none';
   headingCone.innerHTML =
     '<svg viewBox="0 0 20 20" class="h-5 w-5 drop-shadow"><path d="M10 1 L17 15 L10 11 L3 15 Z" fill="currentColor" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/></svg>';
@@ -172,7 +176,7 @@ function createManagedMarkerDom(
 
   const speedBubbleInner = document.createElement('div');
   speedBubbleInner.className =
-    'relative flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-extrabold leading-none tracking-tight';
+    'relative flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-black leading-none tracking-tight';
 
   const speedBubbleIcon = document.createElement('span');
   speedBubbleIcon.className = 'relative z-10 inline-flex items-center justify-center';
@@ -182,7 +186,7 @@ function createManagedMarkerDom(
 
   const speedBubbleArrow = document.createElement('span');
   speedBubbleArrow.className =
-    'pointer-events-none absolute -bottom-1 left-1/2 z-0 h-2 w-2 -translate-x-1/2 rotate-45';
+    'pointer-events-none absolute -bottom-[6px] left-1/2 z-0 h-2.5 w-2.5 -translate-x-1/2 rotate-45';
 
   speedBubbleInner.append(speedBubbleIcon, speedBubbleText, speedBubbleArrow);
   speedBubble.appendChild(speedBubbleInner);
@@ -190,18 +194,18 @@ function createManagedMarkerDom(
   // Pin wrapper handles hover/selected scale independently of MapLibre's marker positioning transform
   const pinWrap = document.createElement('div');
   pinWrap.className =
-    'relative z-10 flex h-10 w-10 items-center justify-center transition-transform duration-150 group-hover:scale-105';
+    'relative z-10 flex h-11 w-11 items-center justify-center transition-transform duration-150 group-hover:scale-105';
 
-  // Subtle teardrop pin tip at the bottom of the circle matching avatar fill
+  // Prominent teardrop pin tip underneath the circular avatar matching avatar fill
   const pinTip = document.createElement('span');
   pinTip.setAttribute('aria-hidden', 'true');
   pinTip.className =
-    'pointer-events-none absolute -bottom-[3px] left-1/2 -z-10 h-3 w-3 -translate-x-1/2 rotate-45 rounded-[2px] border-r-[3px] border-b-[3px] border-white shadow-md';
+    'pointer-events-none absolute -bottom-[4px] left-1/2 -z-10 h-3.5 w-3.5 -translate-x-1/2 rotate-45 rounded-[2px] border-r-[3.5px] border-b-[3.5px] border-white shadow-md';
 
   // Circular Life360 avatar pin centered on [lng, lat]
   const avatar = document.createElement('div');
   avatar.className =
-    'relative z-10 flex h-10 w-10 items-center justify-center rounded-full border-[3px] border-white text-[11px] font-black tracking-tight text-white shadow-xl transition-transform duration-150 group-active:scale-95';
+    'life360-pin-shadow relative z-10 flex h-11 w-11 items-center justify-center rounded-full border-[3.5px] border-white text-xs font-black tracking-tight text-white shadow-2xl transition-transform duration-150 group-active:scale-95';
 
   const avatarLabel = document.createElement('span');
   avatarLabel.textContent = driverInitials(vehicle, showDriverName);
@@ -212,7 +216,7 @@ function createManagedMarkerDom(
   const tag = document.createElement('div');
   tag.setAttribute('aria-hidden', 'true');
   tag.className =
-    'pointer-events-none absolute top-full left-1/2 z-20 mt-2 max-w-[136px] truncate whitespace-nowrap rounded-full border border-white/25 bg-slate-900/90 px-2 py-0.5 text-[10px] font-bold leading-tight text-white shadow-md backdrop-blur-md tabular-nums';
+    'pointer-events-none absolute top-full left-1/2 z-20 mt-2.5 max-w-[144px] truncate whitespace-nowrap rounded-full border border-white/25 bg-slate-900/90 px-2.5 py-0.5 text-[10px] font-bold leading-tight text-white shadow-md backdrop-blur-md tabular-nums';
 
   button.append(headingCone, pulseRing, speedBubble, pinWrap, tag);
 
@@ -257,21 +261,21 @@ function updateMarkerVisuals(
 
   // Floating speed speech bubble above avatar
   managed.speedBubble.className = `pointer-events-none absolute bottom-full left-1/2 z-30 mb-2.5 -translate-x-1/2 ${bubbleStyle.wrapper}`;
-  managed.speedBubbleInner.className = `relative flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-extrabold leading-none tracking-tight ${bubbleStyle.pill}`;
+  managed.speedBubbleInner.className = `relative flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-black leading-none tracking-tight ${bubbleStyle.pill}`;
   managed.speedBubbleIcon.innerHTML = speedBubbleIconSvg(vehicle.speedState);
   managed.speedBubbleText.textContent = `${speedRounded} km/h`;
-  managed.speedBubbleArrow.className = `pointer-events-none absolute left-1/2 z-0 h-2 w-2 -translate-x-1/2 rotate-45 ${bubbleStyle.arrow}`;
+  managed.speedBubbleArrow.className = `pointer-events-none absolute left-1/2 z-0 h-2.5 w-2.5 -translate-x-1/2 rotate-45 ${bubbleStyle.arrow}`;
   managed.speedBubbleArrow.style.backgroundColor = bubbleStyle.arrowBg;
   managed.speedBubbleArrow.style.borderColor = bubbleStyle.arrowBorder;
 
   // Circular avatar pin & teardrop tip
   managed.pinWrap.className = selected
-    ? 'relative z-10 flex h-10 w-10 scale-[1.1] items-center justify-center transition-transform duration-150'
-    : 'relative z-10 flex h-10 w-10 items-center justify-center transition-transform duration-150 group-hover:scale-105';
+    ? 'relative z-10 flex h-11 w-11 scale-[1.1] items-center justify-center transition-transform duration-150'
+    : 'relative z-10 flex h-11 w-11 items-center justify-center transition-transform duration-150 group-hover:scale-105';
   managed.avatar.style.backgroundColor = color;
   managed.avatar.style.boxShadow = selected
-    ? '0 0 0 4px rgba(56, 189, 248, 0.55), 0 10px 22px rgba(15, 23, 42, 0.4)'
-    : '0 8px 18px rgba(15, 23, 42, 0.32)';
+    ? '0 0 0 4px rgba(124, 58, 237, 0.48), 0 14px 28px rgba(15, 23, 42, 0.44)'
+    : '0 10px 24px rgba(15, 23, 42, 0.36)';
   managed.avatarLabel.textContent = driverInitials(vehicle, showDriverName);
   managed.pinTip.style.backgroundColor = color;
 
@@ -286,7 +290,7 @@ function updateMarkerVisuals(
   }
 
   // Compact bottom identity tag (short label + seats only)
-  managed.tag.style.borderColor = selected ? '#38bdf8' : 'rgba(255, 255, 255, 0.25)';
+  managed.tag.style.borderColor = selected ? '#8b5cf6' : 'rgba(255, 255, 255, 0.25)';
   managed.tag.textContent = `${label} · ${seatsText}`;
 }
 
@@ -512,8 +516,8 @@ export function syncAccuracyCircleLayer(
       type: 'fill',
       source: ACCURACY_SOURCE_ID,
       paint: {
-        'fill-color': '#0284c7',
-        'fill-opacity': 0.16,
+        'fill-color': '#7c3aed',
+        'fill-opacity': 0.14,
       },
     });
     map.addLayer({
@@ -521,7 +525,7 @@ export function syncAccuracyCircleLayer(
       type: 'line',
       source: ACCURACY_SOURCE_ID,
       paint: {
-        'line-color': '#0284c7',
+        'line-color': '#7c3aed',
         'line-width': 1.5,
         'line-opacity': 0.55,
       },

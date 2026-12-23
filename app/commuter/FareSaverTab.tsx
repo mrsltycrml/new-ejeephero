@@ -107,12 +107,12 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
   }
 
   return (
-    <div className="h-full overflow-y-auto overscroll-contain bg-slate-50 px-3 py-4 sm:px-5 sm:py-6 dark:bg-slate-950">
+    <div className="h-full overflow-y-auto overscroll-contain bg-[#F7F5FC] px-3 pt-4 pb-24 sm:px-5 sm:pt-6 dark:bg-[#0B0914]">
       <div className="mx-auto max-w-6xl space-y-4">
         <div
           role="tablist"
           aria-label={t('Fare category', 'Kategorya')}
-          className="grid grid-cols-4 gap-1 rounded-2xl border border-slate-200/80 bg-white/85 p-1 shadow-xs backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-900/85"
+          className="grid grid-cols-4 gap-1 rounded-2xl border border-violet-200/70 bg-white/90 p-1 shadow-xs backdrop-blur-xl dark:border-violet-900/40 dark:bg-[#131020]/90"
         >
           {CATEGORIES.map((item) => {
             const active = category === item.id;
@@ -126,8 +126,8 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
                 onClick={() => setCategory(item.id)}
                 className={`min-h-11 touch-manipulation rounded-xl px-2 py-2 text-center text-xs font-bold transition active:scale-[0.97] sm:text-sm ${
                   active
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                    ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/25'
+                    : 'text-slate-600 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-300 dark:hover:bg-violet-950/50 dark:hover:text-violet-300'
                 }`}
               >
                 {t(item.en, item.fil)}
@@ -145,7 +145,7 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
           />
 
           <div className="space-y-4 lg:order-1 lg:col-span-7">
-            <section className="space-y-3 rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-xs backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/75">
+            <section className="space-y-3 rounded-3xl border border-violet-200/60 bg-white/95 p-4 shadow-xs backdrop-blur-xl dark:border-slate-800/90 dark:bg-[#131020]/85">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   {t('Route 1', 'Route 1')}
@@ -153,7 +153,7 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
                 <button
                   type="button"
                   onClick={handleSwap}
-                  className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-bold text-slate-700 transition active:scale-[0.97] hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-violet-200/80 bg-violet-50/70 px-3.5 text-xs font-bold text-violet-700 transition active:scale-[0.97] hover:bg-violet-100 dark:border-violet-800/60 dark:bg-violet-950/50 dark:text-violet-300 dark:hover:bg-violet-950"
                 >
                   <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
                   {t('Swap', 'Palit')}
@@ -174,7 +174,7 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
                       userTouchedRef.current = true;
                       setOriginId(e.target.value);
                     }}
-                    className="min-h-11 w-full touch-manipulation rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-medium text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    className="min-h-11 w-full touch-manipulation rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-medium text-slate-900 focus:border-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-500/20 dark:border-slate-700 dark:bg-[#0B0914] dark:text-slate-100 dark:focus:border-violet-500"
                   >
                     {displayStops.map((s, idx) => (
                       <option key={s.id} value={s.id}>
@@ -185,8 +185,8 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
                 </label>
 
                 <label className="block space-y-1.5">
-                  <span className="flex items-center gap-1.5 text-xs font-bold text-blue-700 dark:text-blue-400">
-                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white">
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-violet-700 dark:text-violet-400">
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-violet-600 text-[11px] font-bold text-white">
                       B
                     </span>
                     {t('To (B)', 'Papunta (B)')}
@@ -197,7 +197,7 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
                       userTouchedRef.current = true;
                       setDestId(e.target.value);
                     }}
-                    className="min-h-11 w-full touch-manipulation rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-medium text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    className="min-h-11 w-full touch-manipulation rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-medium text-slate-900 focus:border-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-500/20 dark:border-slate-700 dark:bg-[#0B0914] dark:text-slate-100 dark:focus:border-violet-500"
                   >
                     {displayStops.map((s, idx) => (
                       <option key={s.id} value={s.id}>

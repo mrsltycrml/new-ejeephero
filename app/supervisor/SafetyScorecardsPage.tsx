@@ -129,7 +129,7 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
               <Printer className="h-3.5 w-3.5" />
               <span>{t('Print', 'I-print')}</span>
             </Button>
-            <Button variant="primary" size="sm" onClick={handleExportCsv} className="min-h-11 touch-manipulation active:scale-[0.97] sm:min-h-10">
+            <Button variant="primary" size="sm" onClick={handleExportCsv} className="min-h-11 touch-manipulation !bg-violet-600 hover:!bg-violet-700 focus-visible:!outline-violet-600 active:scale-[0.97] sm:min-h-10">
               <Download className="h-3.5 w-3.5" />
               <span>{t('Export CSV', 'Export CSV')}</span>
             </Button>
@@ -138,24 +138,26 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <Segmented<PeriodFilter>
-          label={t('Reporting period', 'Panahon ng ulat')}
-          value={period}
-          onChange={setPeriod}
-          options={[
-            { value: 'today', label: t('Today', 'Ngayon') },
-            { value: '7d', label: '7d' },
-            { value: '30d', label: '30d' },
-            { value: 'all', label: t('All', 'Lahat') },
-          ]}
-        />
+        <div className="no-scrollbar overflow-x-auto">
+          <Segmented<PeriodFilter>
+            label={t('Reporting period', 'Panahon ng ulat')}
+            value={period}
+            onChange={setPeriod}
+            options={[
+              { value: 'today', label: t('Today', 'Ngayon') },
+              { value: '7d', label: '7d' },
+              { value: '30d', label: '30d' },
+              { value: 'all', label: t('All', 'Lahat') },
+            ]}
+          />
+        </div>
         <span className="text-xs font-semibold text-slate-500 tabular-nums dark:text-slate-400">
           {scorecards.length} {t('drivers', 'drayber')}
         </span>
       </div>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Card className="[&>div]:p-3.5">
+        <Card className="border-violet-200/60 dark:border-violet-500/15 dark:bg-[#110E1E] [&>div]:p-3.5">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             {t('Avg Score', 'Avg Marka')}
           </p>
@@ -163,7 +165,7 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
             {summary.avg} <span className="text-xs font-normal text-slate-400">/100</span>
           </p>
         </Card>
-        <Card className="[&>div]:p-3.5">
+        <Card className="border-violet-200/60 dark:border-violet-500/15 dark:bg-[#110E1E] [&>div]:p-3.5">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             90–100
           </p>
@@ -171,7 +173,7 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
             {summary.exemplary}
           </p>
         </Card>
-        <Card className="[&>div]:p-3.5">
+        <Card className="border-violet-200/60 dark:border-violet-500/15 dark:bg-[#110E1E] [&>div]:p-3.5">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             &lt; 75
           </p>
@@ -179,7 +181,7 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
             {summary.needsCoaching}
           </p>
         </Card>
-        <Card className="[&>div]:p-3.5">
+        <Card className="border-violet-200/60 dark:border-violet-500/15 dark:bg-[#110E1E] [&>div]:p-3.5">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             {t('Deductions', 'Bawas')}
           </p>
@@ -189,13 +191,13 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
         </Card>
       </div>
 
-      <Card className="overflow-hidden [&>div]:p-0">
+      <Card className="overflow-hidden border-violet-200/60 dark:border-violet-500/15 dark:bg-[#110E1E] [&>div]:p-0">
         {scorecards.length === 0 ? (
           <EmptyState>{t('No drivers', 'Walang drayber')}</EmptyState>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">
-              <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/50">
+              <thead className="border-b border-violet-200/60 bg-[#F7F5FC]/80 dark:border-violet-500/15 dark:bg-[#0B0914]/60">
                 <tr>
                   <th className={thClass}>#</th>
                   <th className={thClass}>{t('Driver', 'Drayber')}</th>
@@ -204,11 +206,11 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
                   <th className={thClass}>{t('Breakdown', 'Bawas')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-violet-100/70 dark:divide-violet-500/10">
                 {scorecards.map((sc, idx) => {
                   const col = scoreColor(sc.score);
                   return (
-                    <tr key={sc.driverId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                    <tr key={sc.driverId} className="hover:bg-violet-50/40 dark:hover:bg-violet-500/5">
                       <td className={`${tdClass} font-bold tabular-nums text-slate-400`}>{idx + 1}</td>
                       <td className={tdClass}>
                         <div className="flex items-center gap-2">
@@ -241,7 +243,7 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
                             {t('Cuts', 'Putol')} {sc.confirmedTripCuts} (-{sc.tripCutDeductions})
                           </Badge>
                           {sc.pendingTripCuts > 0 && (
-                            <Badge tone="blue" className="tabular-nums">{sc.pendingTripCuts} {t('pending', 'review')}</Badge>
+                            <Badge tone="violet" className="tabular-nums">{sc.pendingTripCuts} {t('pending', 'review')}</Badge>
                           )}
                         </div>
                       </td>

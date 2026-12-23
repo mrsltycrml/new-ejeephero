@@ -19,20 +19,20 @@ export function SupervisorAuthGate() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="min-h-screen bg-[#F7F5FC] text-slate-900 dark:bg-[#0B0914] dark:text-slate-100">
       <header className="safe-pt mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-4">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0066CC] text-white shadow-sm">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-sm shadow-violet-600/30">
             <ShieldCheck className="h-5 w-5" />
           </span>
           <div>
             <p className="text-sm font-bold tracking-tight">EjeepHero Ops</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Makati Route 1</p>
+            <p className="text-xs text-violet-600/80 dark:text-violet-300/80">Makati Route 1</p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
+          <div className="inline-flex rounded-xl border border-violet-200/70 bg-white/90 p-1 backdrop-blur dark:border-violet-500/20 dark:bg-[#110E1E]/90">
             {themeOptions.map(opt => {
               const Icon = opt.icon;
               return (
@@ -43,7 +43,7 @@ export function SupervisorAuthGate() {
                   className={cx(
                     'inline-flex min-h-9 touch-manipulation items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-all active:scale-[0.97]',
                     mode === opt.value
-                      ? 'bg-[#0066CC] text-white'
+                      ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/25'
                       : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white',
                   )}
                 >
@@ -53,7 +53,7 @@ export function SupervisorAuthGate() {
               );
             })}
           </div>
-          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
+          <div className="inline-flex rounded-xl border border-violet-200/70 bg-white/90 p-1 backdrop-blur dark:border-violet-500/20 dark:bg-[#110E1E]/90">
             {(['en', 'fil'] as const).map(code => (
               <button
                 key={code}
@@ -62,7 +62,7 @@ export function SupervisorAuthGate() {
                 className={cx(
                   'min-h-9 touch-manipulation rounded-lg px-2.5 text-xs font-semibold uppercase transition-all active:scale-[0.97]',
                   lang === code
-                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                    ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/25'
                     : 'text-slate-600 dark:text-slate-300',
                 )}
               >
@@ -75,23 +75,23 @@ export function SupervisorAuthGate() {
 
       <main className="mx-auto flex min-h-[calc(100vh-140px)] max-w-md flex-col items-center justify-center gap-4 px-4 py-8 sm:px-6">
         {loading ? (
-          <Card className="w-full">
+          <Card className="w-full border-violet-200/70 dark:border-violet-500/20 dark:bg-[#110E1E]">
             <div className="flex flex-col items-center gap-3 py-6 text-center">
-              <span className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-[#0066CC] dark:border-slate-700" />
+              <span className="h-8 w-8 animate-spin rounded-full border-2 border-violet-200 border-t-violet-600 dark:border-violet-900 dark:border-t-violet-400" />
               <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
                 {t('Checking access…', 'Sinusuri…')}
               </p>
             </div>
           </Card>
         ) : !user ? (
-          <Card className="w-full">
+          <Card className="w-full border-violet-200/70 dark:border-violet-500/20 dark:bg-[#110E1E]">
             <div className="space-y-4">
               <div className="flex items-start gap-3">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0066CC] dark:bg-blue-500/15 dark:text-blue-300">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300">
                   <ShieldCheck className="h-6 w-6" />
                 </span>
                 <div>
-                  <Badge tone="blue">{t('Ops Portal', 'Ops Portal')}</Badge>
+                  <Badge tone="violet">{t('Ops Portal', 'Ops Portal')}</Badge>
                   <h1 className="mt-1.5 text-xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
                     {t('Supervisor Sign-In', 'Sign-In ng Superbisor')}
                   </h1>
@@ -102,7 +102,7 @@ export function SupervisorAuthGate() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
-                <Button variant="primary" onClick={() => navigateTo('/login')} className="min-h-11 flex-1 touch-manipulation active:scale-[0.97]">
+                <Button variant="primary" onClick={() => navigateTo('/login')} className="min-h-11 flex-1 touch-manipulation !bg-violet-600 hover:!bg-violet-700 focus-visible:!outline-violet-600 active:scale-[0.97]">
                   <LogIn className="h-4 w-4" />
                   <span>{t('Sign In', 'Mag-sign In')}</span>
                 </Button>
@@ -114,7 +114,7 @@ export function SupervisorAuthGate() {
             </div>
           </Card>
         ) : (
-          <Card className="w-full">
+          <Card className="w-full border-violet-200/70 dark:border-violet-500/20 dark:bg-[#110E1E]">
             <div className="space-y-4">
               <div className="flex items-start gap-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
@@ -136,7 +136,7 @@ export function SupervisorAuthGate() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <Button variant="primary" onClick={() => navigateTo('/')} className="min-h-11 touch-manipulation active:scale-[0.97]">
+                <Button variant="primary" onClick={() => navigateTo('/')} className="min-h-11 touch-manipulation !bg-violet-600 hover:!bg-violet-700 focus-visible:!outline-violet-600 active:scale-[0.97]">
                   <Map className="h-4 w-4" />
                   <span>{t('Commuter', 'Pasahero')}</span>
                 </Button>
@@ -159,12 +159,12 @@ export function SupervisorAuthGate() {
       </main>
 
       <footer className="safe-pb mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-5 px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
-        <a href="/fare-matrix" className="inline-flex items-center gap-1 hover:text-[#0066CC]">
+        <a href="/fare-matrix" className="inline-flex items-center gap-1 hover:text-violet-700 dark:hover:text-violet-400">
           <span>{t('Fares', 'Taripa')}</span>
           <ExternalLink className="h-3 w-3" />
         </a>
-        <a href="/privacy" className="hover:text-[#0066CC]">{t('Privacy', 'Privacy')}</a>
-        <a href="/support" className="hover:text-[#0066CC]">{t('Support', 'Suporta')}</a>
+        <a href="/privacy" className="hover:text-violet-700 dark:hover:text-violet-400">{t('Privacy', 'Privacy')}</a>
+        <a href="/support" className="hover:text-violet-700 dark:hover:text-violet-400">{t('Support', 'Suporta')}</a>
       </footer>
     </div>
   );

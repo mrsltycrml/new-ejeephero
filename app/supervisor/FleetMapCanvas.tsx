@@ -204,6 +204,13 @@ export function FleetMapCanvas({
       const existing = map.getSource(sourceId) as maplibregl.GeoJSONSource | undefined;
       if (existing) {
         existing.setData(geojson);
+        if (map.getLayer('supervisor-route1-halo')) {
+          map.setPaintProperty('supervisor-route1-halo', 'line-color', isDark ? '#4C1D95' : '#EDE9FE');
+          map.setPaintProperty('supervisor-route1-halo', 'line-opacity', isDark ? 0.9 : 0.95);
+        }
+        if (map.getLayer('supervisor-route1-line')) {
+          map.setPaintProperty('supervisor-route1-line', 'line-color', '#7C3AED');
+        }
       } else {
         map.addSource(sourceId, { type: 'geojson', data: geojson });
         map.addLayer({
@@ -211,14 +218,14 @@ export function FleetMapCanvas({
           type: 'line',
           source: sourceId,
           layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': isDark ? '#0f172a' : '#ffffff', 'line-width': 7, 'line-opacity': 0.85 },
+          paint: { 'line-color': isDark ? '#4C1D95' : '#EDE9FE', 'line-width': 8, 'line-opacity': isDark ? 0.9 : 0.95 },
         });
         map.addLayer({
           id: 'supervisor-route1-line',
           type: 'line',
           source: sourceId,
           layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': '#0066CC', 'line-width': 4, 'line-opacity': 0.92 },
+          paint: { 'line-color': '#7C3AED', 'line-width': 4.5, 'line-opacity': 0.95 },
         });
       }
     } catch {

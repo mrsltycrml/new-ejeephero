@@ -48,12 +48,12 @@ export function InstallAppCard({
 
   return (
     <div
-      className={`flex items-center justify-between gap-2 rounded-2xl border border-blue-200/80 bg-blue-50/80 text-slate-900 backdrop-blur-xl dark:border-blue-900/70 dark:bg-blue-950/45 dark:text-slate-100 ${
+      className={`flex items-center justify-between gap-2 rounded-2xl border border-violet-200/80 bg-violet-50/80 text-slate-900 backdrop-blur-xl dark:border-violet-900/70 dark:bg-violet-950/45 dark:text-slate-100 ${
         compact ? 'px-2.5 py-2' : 'px-3 py-2'
       }`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0066CC] text-white shadow-xs">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white shadow-xs">
           {platform === 'windows' || platform === 'desktop' ? (
             <Laptop className="h-4 w-4" aria-hidden="true" />
           ) : (
@@ -75,13 +75,13 @@ export function InstallAppCard({
           type="button"
           disabled={installing}
           onClick={() => void promptInstall()}
-          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0066CC] px-3 text-xs font-extrabold text-white shadow-xs transition active:scale-[0.97] hover:bg-[#0055ad] disabled:opacity-60"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-violet-600 px-3 text-xs font-extrabold text-white shadow-xs transition active:scale-[0.97] hover:bg-violet-700 disabled:opacity-60"
         >
           <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{installing ? t('Wait…', 'Wait…') : t('Install', 'I-install')}</span>
         </button>
       ) : platform === 'ios-safari' ? (
-        <span className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-xl border border-blue-200 bg-white/90 px-2.5 text-[11px] font-bold text-blue-800 dark:border-blue-800 dark:bg-slate-900/90 dark:text-blue-300">
+        <span className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-xl border border-violet-200 bg-white/90 px-2.5 text-[11px] font-bold text-violet-800 dark:border-violet-800 dark:bg-slate-900/90 dark:text-violet-300">
           <Share className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span>{t('Add', 'Add')}</span>
         </span>

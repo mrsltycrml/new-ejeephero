@@ -96,15 +96,29 @@ export function CommuterApp() {
   const visibleWeatherAdvisory =
     weather && weather.fetchedAt !== dismissedWeatherAt ? weather : null;
 
+  const isMapTab = activeTab === 'map';
+  const showWeatherBanner = Boolean(
+    visibleWeatherAdvisory &&
+      (visibleWeatherAdvisory.severity === 'rain' ||
+        visibleWeatherAdvisory.severity === 'storm' ||
+        visibleWeatherAdvisory.severity === 'heat'),
+  );
+  const topBannerCount =
+    (effectiveGeofence?.inUnauthorizedCorridor && effectiveGeofence.nearestLegalStop ? 1 : 0) +
+    (transit.activeRide ? 1 : 0) +
+    (showWeatherBanner ? 1 : 0) +
+    (transit.visibleNotice ? 1 : 0);
+
   const tabs: { id: CommuterTab; label: string; icon: typeof Map }[] = [
     { id: 'map', label: t('Map', 'Mapa'), icon: Map },
     { id: 'fare', label: t('Fare', 'Pamasahe'), icon: Calculator },
-    { id: 'herobot', label: t('HeroBot', 'HeroBot'), icon: Bot },
+    { id: 'herobot', label: t('Chat', 'Chat'), icon: Bot },
   ];
 
   return (
-    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[#F7F5FC] text-slate-900 dark:bg-[#0B0914] dark:text-slate-100">
       <CommuterHeader
+        floating={isMapTab}
         liveCount={transit.vehicles.length}
         loadingFleet={transit.loadingFleet}
         weather={weather}
@@ -113,6 +127,7 @@ export function CommuterApp() {
       />
 
       <ContextualBanners
+        floating={isMapTab}
         geofenceAlert={effectiveGeofence}
         isGeofencePreview={isGeofencePreview}
         onDismissGeofencePreview={() => setPreviewGeofence(null)}
@@ -128,10 +143,10 @@ export function CommuterApp() {
         onDismissWeather={() => setDismissedWeatherAt(weather?.fetchedAt ?? null)}
       />
 
-      <main className="relative min-h-0 flex-1 overflow-hidden">
-        <div className={activeTab === 'map' ? 'h-full w-full' : 'hidden'}>
+      <main className={`relative min-h-0 flex-1 overflow-hidden ${isMapTab ? 'h-full w-full' : ''}`}>
+        <div className={isMapTab ? 'h-full w-full' : 'hidden'}>
           <LiveMapTab
-            isActive={activeTab === 'map'}
+            isActive={isMapTab}
             routeCoords={transit.routeCoords}
             stops={transit.stops}
             vehicles={transit.vehicles}
@@ -146,6 +161,7 @@ export function CommuterApp() {
             onEndRide={transit.endRide}
             onOpenRidePicker={() => setRidePickerOpen(true)}
             onOpenGuidelines={() => setGuidelinesOpen(true)}
+            topBannerCount={topBannerCount}
           />
         </div>
         {activeTab === 'fare' && (
@@ -168,12 +184,14 @@ export function CommuterApp() {
         )}
       </main>
 
-      <nav
-        aria-label={t('Commuter navigation', 'Nabigasyon ng pasahero')}
-        className="no-print z-30 border-t border-slate-200/80 bg-white/85 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/85"
+      <div
+        className="no-print pointer-events-none absolute inset-x-0 bottom-3 z-30 flex justify-center px-4"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
-        <div className="mx-auto grid max-w-md grid-cols-3 gap-1.5 px-3 py-1.5">
+        <nav
+          aria-label={t('Commuter navigation', 'Nabigasyon ng pasahero')}
+          className="pointer-events-auto grid w-full max-w-[300px] grid-cols-3 gap-1 rounded-full border border-white/75 bg-white/94 p-1.5 shadow-2xl backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/94"
+        >
           {tabs.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;
             return (
@@ -182,20 +200,20 @@ export function CommuterApp() {
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => setActiveTab(id)}
-                className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1 text-[11px] font-bold tracking-tight transition active:scale-[0.96] ${
+                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-bold tracking-tight transition active:scale-[0.96] ${
                   active
-                    ? 'bg-blue-50/95 text-blue-700 shadow-xs dark:bg-blue-950/80 dark:text-blue-300'
-                    : 'text-slate-500 hover:bg-slate-100/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-slate-100'
+                    ? 'bg-violet-600 text-white shadow-md shadow-violet-600/30'
+                    : 'text-slate-600 hover:bg-violet-50/80 hover:text-violet-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-violet-300'
                 }`}
                 style={{ touchAction: 'manipulation', userSelect: 'none' }}
               >
-                <Icon className="h-5 w-5" aria-hidden="true" />
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{label}</span>
               </button>
             );
           })}
-        </div>
-      </nav>
+        </nav>
+      </div>
 
       <SettingsDrawer
         open={settingsOpen}

@@ -20,10 +20,10 @@ export function FareSummaryCard({
 
   return (
     <div className="space-y-3 lg:order-2 lg:col-span-5 lg:sticky lg:top-4">
-      <section className="overflow-hidden rounded-3xl border border-blue-300/60 bg-gradient-to-br from-blue-600 to-blue-700 p-5 text-white shadow-lg dark:border-blue-800/80 dark:from-blue-700 dark:to-slate-900">
+      <section className="overflow-hidden rounded-3xl border border-violet-400/50 bg-gradient-to-br from-violet-600 to-indigo-600 p-5 text-white shadow-lg shadow-violet-600/20 dark:border-violet-700/60 dark:from-violet-700 dark:to-indigo-950">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-blue-100">
+            <p className="text-xs font-semibold text-violet-100">
               {t('LTFRB Fare', 'LTFRB Pamasahe')}
             </p>
             <p className="mt-1 text-5xl font-black tracking-tight tabular-nums leading-none">
@@ -45,15 +45,15 @@ export function FareSummaryCard({
 
         <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-black/15 px-3 py-2.5 text-xs backdrop-blur-md">
           <div>
-            <p className="text-[11px] text-blue-200">{t('Distance', 'Layo')}</p>
+            <p className="text-[11px] text-violet-200">{t('Distance', 'Layo')}</p>
             <p className="mt-0.5 font-bold tabular-nums">{quote.distanceKm.toFixed(2)} km</p>
           </div>
           <div>
-            <p className="text-[11px] text-blue-200">{t('Bracket', 'Bracket')}</p>
+            <p className="text-[11px] text-violet-200">{t('Bracket', 'Bracket')}</p>
             <p className="mt-0.5 font-bold tabular-nums">≤ {quote.bracketKm} km</p>
           </div>
           <div>
-            <p className="text-[11px] text-blue-200">{t('Effective', 'Simula')}</p>
+            <p className="text-[11px] text-violet-200">{t('Effective', 'Simula')}</p>
             <p className="mt-0.5 font-bold tabular-nums">{quote.effectiveFrom}</p>
           </div>
         </div>

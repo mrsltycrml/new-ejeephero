@@ -10,8 +10,10 @@ export function createStopMarkerEl(
   const el = document.createElement('button');
   el.type = 'button';
   el.setAttribute('aria-label', `Stop ${num}: ${stop.name}`);
-  el.className = `flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white shadow-md transition-transform ${
-    isSelected ? 'scale-115 bg-emerald-600 ring-4 ring-emerald-500/35' : 'bg-emerald-600 hover:scale-110'
+  el.className = `life360-pin-shadow flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-[3px] border-white text-xs font-extrabold tabular-nums text-white transition-transform duration-150 ${
+    isSelected
+      ? 'scale-125 bg-violet-600 ring-4 ring-violet-500/35'
+      : 'bg-emerald-600 hover:scale-110'
   }`;
   el.textContent = String(num);
   el.addEventListener('click', (e) => {
@@ -33,7 +35,7 @@ export function createVehicleMarkerEl(
   el.type = 'button';
   el.setAttribute('aria-label', `${v.body_number} ${speed} km/h, ${occ} passengers`);
   el.className = `flex items-center gap-1.5 rounded-full border-2 border-white px-2.5 py-1 text-[11px] font-bold text-white shadow-lg ${
-    overspeed ? 'animate-pulse bg-red-600' : 'bg-blue-600'
+    overspeed ? 'animate-pulse bg-red-600' : 'bg-violet-600'
   }`;
 
   const bodySpan = document.createElement('span');

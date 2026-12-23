@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import {
   AlertOctagon,
   CloudLightning,
@@ -14,11 +15,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../core/i18n';
 import { SPEED_GAUGE_MAX_KPH, speedGaugePercent } from '../core/liveTracking';
-import {
-  MAKATI_HOTLINES,
-  OPERATOR_SPEED_CAP_KPH,
-  SPEED_WARN_KPH,
-} from '../core/transitMath';
+import { MAKATI_HOTLINES, OPERATOR_SPEED_CAP_KPH } from '../core/transitMath';
 import type { GpsFix } from '../core/types';
 import type { MakatiWeatherSnapshot } from '../core/weatherAdvisory';
 
@@ -43,6 +40,29 @@ interface SpeedometerAndControlsProps {
   onDispatchIncident: (type: 'accident' | 'breakdown') => void;
 }
 
+// Warn drivers slightly earlier than the 18 km/h map threshold (<=16 emerald, 17–20 amber, >20 crimson).
+const COCKPIT_WARN_KPH = 17;
+
+const ARC_CX = 110;
+const ARC_CY = 96;
+const ARC_R = 76;
+const ARC_START_DEG = 150;
+const ARC_SWEEP_DEG = 240;
+const ARC_LENGTH = (ARC_SWEEP_DEG / 360) * 2 * Math.PI * ARC_R;
+const GAUGE_TICKS = [0, 4, 8, 12, 16, 24, 28];
+
+function polarPoint(angleDeg: number, radius: number) {
+  const rad = (angleDeg * Math.PI) / 180;
+  return {
+    x: ARC_CX + radius * Math.cos(rad),
+    y: ARC_CY + radius * Math.sin(rad),
+  };
+}
+
+const ARC_START = polarPoint(ARC_START_DEG, ARC_R);
+const ARC_END = polarPoint(ARC_START_DEG + ARC_SWEEP_DEG, ARC_R);
+const ARC_PATH = `M ${ARC_START.x.toFixed(2)} ${ARC_START.y.toFixed(2)} A ${ARC_R} ${ARC_R} 0 1 1 ${ARC_END.x.toFixed(2)} ${ARC_END.y.toFixed(2)}`;
+
 export function SpeedometerAndControls({
   speedKph,
   safetyScore,
@@ -64,33 +84,31 @@ export function SpeedometerAndControls({
   onDispatchIncident,
 }: SpeedometerAndControlsProps) {
   const { t } = useI18n();
+  const rawId = useId();
+  const glowFilterId = `speed-arc-glow-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
   const isOverspeed = speedKph > OPERATOR_SPEED_CAP_KPH;
-  const isWarning = !isOverspeed && speedKph >= SPEED_WARN_KPH;
+  const isWarning = !isOverspeed && speedKph >= COCKPIT_WARN_KPH;
 
   const speedCardClass = isOverspeed
-    ? 'border-red-500 bg-red-50 shadow-lg shadow-red-500/20 dark:bg-red-950/75 dark:shadow-red-600/30'
+    ? 'border-red-500/80 bg-red-50/90 shadow-lg shadow-red-600/20 dark:border-red-500/80 dark:bg-[#190C11] dark:shadow-red-600/25'
     : isWarning
-      ? 'border-amber-400 bg-amber-50 shadow-lg shadow-amber-500/15 dark:bg-amber-950/40'
-      : 'border-emerald-500/45 bg-white shadow-sm dark:border-emerald-500/40 dark:bg-slate-900/95';
+      ? 'border-amber-400/80 bg-amber-50/85 shadow-lg shadow-amber-500/15 dark:border-amber-400/70 dark:bg-[#16120B] dark:shadow-amber-500/20'
+      : 'border-slate-200/90 bg-white shadow-sm dark:border-slate-800/90 dark:bg-[#111018]';
 
   const speedNumberClass = isOverspeed
-    ? 'text-red-600 dark:text-red-300'
+    ? 'text-red-600 dark:text-red-400'
     : isWarning
       ? 'text-amber-600 dark:text-amber-300'
-      : 'text-emerald-600 dark:text-emerald-300';
+      : 'text-emerald-600 dark:text-emerald-400';
 
-  const speedBarClass = isOverspeed
-    ? 'bg-red-500'
-    : isWarning
-      ? 'bg-amber-400'
-      : 'bg-emerald-500 dark:bg-emerald-400';
+  const arcStrokeColor = isOverspeed ? '#ef4444' : isWarning ? '#f59e0b' : '#10b981';
 
   const statusPillClass = isOverspeed
-    ? 'bg-red-600 text-white animate-pulse'
+    ? 'bg-red-600 text-white shadow-lg shadow-red-600/45 ring-1 ring-red-400/60 animate-pulse'
     : isWarning
-      ? 'bg-amber-400 text-slate-950'
-      : 'bg-emerald-500/15 text-emerald-700 ring-1 ring-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300';
+      ? 'bg-amber-400 text-slate-950 shadow-md shadow-amber-500/35 ring-1 ring-amber-300/70'
+      : 'bg-emerald-500/15 text-emerald-700 shadow-md shadow-emerald-500/20 ring-1 ring-emerald-500/40 dark:bg-emerald-500/20 dark:text-emerald-300 dark:shadow-emerald-500/25';
 
   const statusText = isOverspeed
     ? t('OVERSPEED', 'LAMPAS')
@@ -98,8 +116,15 @@ export function SpeedometerAndControls({
       ? t('SLOW DOWN', 'BAGALAN')
       : t('SAFE', 'LIGTAS');
 
-  const gaugePct = speedGaugePercent(speedKph, SPEED_GAUGE_MAX_KPH);
-  const capPct = Math.round((OPERATOR_SPEED_CAP_KPH / SPEED_GAUGE_MAX_KPH) * 100);
+  const progressRatio = speedGaugePercent(speedKph, SPEED_GAUGE_MAX_KPH) / 100;
+  const dashOffset = ARC_LENGTH * (1 - progressRatio);
+
+  const capRatio = Math.max(0, Math.min(1, OPERATOR_SPEED_CAP_KPH / Math.max(1, SPEED_GAUGE_MAX_KPH)));
+  const capAngle = ARC_START_DEG + ARC_SWEEP_DEG * capRatio;
+  const capInner = polarPoint(capAngle, ARC_R - 11);
+  const capOuter = polarPoint(capAngle, ARC_R + 11);
+  const capOnArc = polarPoint(capAngle, ARC_R);
+  const capLabel = polarPoint(capAngle, ARC_R + 19);
 
   const scoreTone =
     safetyScore >= 90
@@ -129,13 +154,13 @@ export function SpeedometerAndControls({
           className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold ${
             weather.severity === 'storm'
               ? 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-950/60 dark:text-red-100'
-              : 'border-sky-500/50 bg-sky-50 text-sky-800 dark:bg-sky-950/55 dark:text-sky-100'
+              : 'border-violet-500/40 bg-violet-50 text-violet-900 dark:border-violet-500/45 dark:bg-violet-950/55 dark:text-violet-100'
           }`}
         >
           {weather.severity === 'storm' ? (
             <CloudLightning className="h-4 w-4 shrink-0 text-red-500 dark:text-red-400" aria-hidden="true" />
           ) : (
-            <CloudRain className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+            <CloudRain className="h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" aria-hidden="true" />
           )}
           <span className="truncate tabular-nums">
             {weather.severity === 'storm'
@@ -151,18 +176,12 @@ export function SpeedometerAndControls({
         </div>
       )}
 
-      {/* Glanceable Speedometer */}
-      <section className={`rounded-2xl border-2 p-3.5 transition-colors ${speedCardClass}`}>
+      {/* Automotive 240° Circular SVG Arc Speedometer */}
+      <section className={`rounded-3xl border-2 p-3.5 transition-colors ${speedCardClass}`}>
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-bold tabular-nums text-slate-700 dark:border-slate-700 dark:bg-slate-950/80 dark:text-slate-200">
-            <Gauge className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1 rounded-full border border-violet-200/80 bg-violet-50 px-2.5 py-1 text-[11px] font-bold tabular-nums text-violet-800 dark:border-violet-500/35 dark:bg-[#0B0914]/90 dark:text-violet-200">
+            <Gauge className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" aria-hidden="true" />
             <span>{t(`CAP ${OPERATOR_SPEED_CAP_KPH}`, `MAX ${OPERATOR_SPEED_CAP_KPH}`)}</span>
-          </span>
-
-          <span
-            className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-black uppercase tracking-wider ${statusPillClass}`}
-          >
-            {statusText}
           </span>
 
           <span
@@ -178,47 +197,183 @@ export function SpeedometerAndControls({
           </span>
         </div>
 
-        <div className="mt-2.5 flex items-baseline justify-center gap-2">
-          <span
-            className={`text-7xl font-black leading-none tracking-tight tabular-nums ${speedNumberClass}`}
+        <div className="relative mx-auto mt-1 w-full max-w-[292px] sm:max-w-[324px]">
+          <svg
+            viewBox="0 0 220 155"
+            className="block w-full overflow-visible select-none"
+            role="img"
+            aria-label={`${speedKph.toFixed(1)} km/h, ${statusText}`}
           >
-            {speedKph.toFixed(1)}
-          </span>
-          <span className="text-lg font-bold text-slate-500 dark:text-slate-400">km/h</span>
+            <defs>
+              <filter
+                id={glowFilterId}
+                filterUnits="userSpaceOnUse"
+                x="0"
+                y="0"
+                width="220"
+                height="155"
+              >
+                <feGaussianBlur stdDeviation="3.5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            {/* Dark carbon recessed track bezel & inner channel */}
+            <path
+              d={ARC_PATH}
+              fill="none"
+              strokeWidth="16"
+              strokeLinecap="round"
+              className="stroke-slate-300/80 dark:stroke-black/75"
+            />
+            <path
+              d={ARC_PATH}
+              fill="none"
+              strokeWidth="12"
+              strokeLinecap="round"
+              className="stroke-slate-800/85 dark:stroke-[#232130]"
+            />
+
+            {/* Subtle inner scale ticks */}
+            {GAUGE_TICKS.map((tick) => {
+              const ratio = tick / Math.max(1, SPEED_GAUGE_MAX_KPH);
+              const angle = ARC_START_DEG + ARC_SWEEP_DEG * ratio;
+              const p1 = polarPoint(angle, ARC_R - 13);
+              const p2 = polarPoint(angle, ARC_R - 9.5);
+              return (
+                <line
+                  key={tick}
+                  x1={p1.x.toFixed(2)}
+                  y1={p1.y.toFixed(2)}
+                  x2={p2.x.toFixed(2)}
+                  y2={p2.y.toFixed(2)}
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  className="stroke-slate-400/80 dark:stroke-slate-600"
+                />
+              );
+            })}
+
+            {/* Dynamic glowing speed progress arc */}
+            {progressRatio > 0.005 && (
+              <>
+                <path
+                  d={ARC_PATH}
+                  fill="none"
+                  stroke={arcStrokeColor}
+                  strokeWidth="12"
+                  strokeLinecap="round"
+                  strokeDasharray={ARC_LENGTH}
+                  strokeDashoffset={dashOffset}
+                  filter={`url(#${glowFilterId})`}
+                  opacity="0.7"
+                  className="transition-[stroke-dashoffset,stroke] duration-300 ease-out"
+                />
+                <path
+                  d={ARC_PATH}
+                  fill="none"
+                  stroke={arcStrokeColor}
+                  strokeWidth="10"
+                  strokeLinecap="round"
+                  strokeDasharray={ARC_LENGTH}
+                  strokeDashoffset={dashOffset}
+                  className="transition-[stroke-dashoffset,stroke] duration-300 ease-out"
+                />
+              </>
+            )}
+
+            {/* Crisp white/red 20 km/h cap marker notch */}
+            <line
+              x1={capInner.x.toFixed(2)}
+              y1={capInner.y.toFixed(2)}
+              x2={capOuter.x.toFixed(2)}
+              y2={capOuter.y.toFixed(2)}
+              strokeWidth="5"
+              strokeLinecap="round"
+              className="stroke-white dark:stroke-white"
+            />
+            <line
+              x1={capInner.x.toFixed(2)}
+              y1={capInner.y.toFixed(2)}
+              x2={capOuter.x.toFixed(2)}
+              y2={capOuter.y.toFixed(2)}
+              stroke="#ef4444"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            />
+            <circle
+              cx={capOnArc.x.toFixed(2)}
+              cy={capOnArc.y.toFixed(2)}
+              r="2.2"
+              className="fill-white"
+            />
+            <text
+              x={capLabel.x.toFixed(2)}
+              y={capLabel.y.toFixed(2)}
+              textAnchor="middle"
+              dominantBaseline="middle"
+              className="fill-red-600 text-[9.5px] font-black tabular-nums dark:fill-red-400"
+            >
+              {OPERATOR_SPEED_CAP_KPH}
+            </text>
+
+            {/* Endpoint labels */}
+            <text
+              x={ARC_START.x.toFixed(2)}
+              y="151"
+              textAnchor="middle"
+              className="fill-slate-500 text-[9.5px] font-bold tabular-nums dark:fill-slate-400"
+            >
+              0
+            </text>
+            <text
+              x={ARC_END.x.toFixed(2)}
+              y="151"
+              textAnchor="middle"
+              className="fill-slate-500 text-[9.5px] font-bold tabular-nums dark:fill-slate-400"
+            >
+              {SPEED_GAUGE_MAX_KPH}+
+            </text>
+          </svg>
+
+          {/* Center Digital Speed Readout */}
+          <div className="pointer-events-none absolute inset-x-0 top-[57%] flex -translate-y-1/2 flex-col items-center justify-center">
+            <span
+              className={`text-6xl font-black leading-none tracking-tight tabular-nums sm:text-7xl ${speedNumberClass}`}
+            >
+              {speedKph.toFixed(1)}
+            </span>
+            <span className="mt-1 text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              km/h
+            </span>
+          </div>
         </div>
 
-        <div className="mt-3">
-          <div className="relative h-3 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-            <div
-              className={`h-full rounded-full transition-all duration-300 ${speedBarClass}`}
-              style={{ width: `${gaugePct}%` }}
-            />
-            <div
-              className="absolute inset-y-0 w-0.5 bg-slate-900/80 dark:bg-white/90"
-              style={{ left: `${capPct}%` }}
-              aria-hidden="true"
-            />
-          </div>
-          <div className="mt-1 flex items-center justify-between text-[10px] font-bold tabular-nums text-slate-500 dark:text-slate-400">
-            <span>0</span>
-            <span>{OPERATOR_SPEED_CAP_KPH}</span>
-            <span>{SPEED_GAUGE_MAX_KPH}+</span>
-          </div>
+        {/* Glowing Status Pill */}
+        <div className="relative z-10 -mt-2 flex justify-center">
+          <span
+            className={`inline-flex items-center rounded-full px-4 py-1 text-xs font-black uppercase tracking-wider transition-colors ${statusPillClass}`}
+          >
+            {statusText}
+          </span>
         </div>
 
         {/* 1-line street address */}
         <div
-          className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-slate-50 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/75"
+          className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-slate-50 px-3 py-2 text-xs dark:border-slate-800 dark:bg-[#0B0914]/85"
           title={coordsTitle}
         >
           <div className="flex min-w-0 items-center gap-1.5">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-violet-600 dark:text-violet-400" aria-hidden="true" />
             <span className="truncate font-semibold text-slate-900 dark:text-slate-100">
               {broadcastLocationLabel || t('Waiting GPS…', 'Walang GPS…')}
             </span>
           </div>
           {headingLabel && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-sky-500/15 px-1.5 py-0.5 text-[11px] font-bold text-sky-700 dark:text-sky-300">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-violet-500/15 px-1.5 py-0.5 text-[11px] font-bold text-violet-700 dark:text-violet-300">
               <Compass className="h-3 w-3" aria-hidden="true" />
               <span>{headingLabel}</span>
             </span>
@@ -226,7 +381,7 @@ export function SpeedometerAndControls({
         </div>
 
         {/* Compact 4-stat bar */}
-        <div className="mt-2 grid grid-cols-4 gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/90 px-2 py-2 text-center dark:border-slate-800/80 dark:bg-slate-950/60">
+        <div className="mt-2 grid grid-cols-4 gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/90 px-2 py-2 text-center dark:border-slate-800/80 dark:bg-[#0B0914]/70">
           <div>
             <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
               {t('Time', 'Oras')}
@@ -239,7 +394,7 @@ export function SpeedometerAndControls({
             <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
               km
             </p>
-            <p className="text-xs font-extrabold tabular-nums text-sky-700 dark:text-sky-300">
+            <p className="text-xs font-extrabold tabular-nums text-violet-700 dark:text-violet-300">
               {(shiftDistanceKm ?? 0).toFixed(2)}
             </p>
           </div>
@@ -263,7 +418,7 @@ export function SpeedometerAndControls({
       </section>
 
       {/* Extra-large Occupancy Stepper */}
-      <section className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/95">
+      <section className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800/90 dark:bg-[#111018]">
         <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
           <div
             className={`h-full rounded-full transition-all ${
@@ -271,7 +426,7 @@ export function SpeedometerAndControls({
                 ? 'bg-rose-500'
                 : occupancyPct >= 75
                   ? 'bg-amber-400'
-                  : 'bg-sky-500 dark:bg-sky-400'
+                  : 'bg-violet-600 dark:bg-violet-500'
             }`}
             style={{ width: `${occupancyPct}%` }}
           />
@@ -282,7 +437,7 @@ export function SpeedometerAndControls({
             type="button"
             disabled={updatingOccupancy || passengerCount <= 0}
             onClick={() => onChangeOccupancy(passengerCount - 1)}
-            className="flex min-h-[64px] touch-manipulation items-center justify-center rounded-2xl border border-slate-300 bg-slate-100 text-slate-900 transition hover:bg-slate-200 active:scale-[0.97] disabled:opacity-40 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
+            className="flex min-h-[64px] touch-manipulation items-center justify-center rounded-2xl border border-slate-300 bg-slate-100 text-slate-900 transition hover:bg-slate-200 active:scale-[0.97] disabled:opacity-40 dark:border-slate-700 dark:bg-[#0B0914] dark:text-slate-100 dark:hover:bg-slate-800"
             aria-label={t('Remove one passenger', 'Magbawas ng isa')}
           >
             <Minus className="h-7 w-7 stroke-[2.5]" aria-hidden="true" />
@@ -290,7 +445,7 @@ export function SpeedometerAndControls({
 
           <div className="text-center">
             <div className="inline-flex items-baseline justify-center gap-1">
-              <Users className="mr-1 h-4 w-4 self-center text-sky-600 dark:text-sky-400" aria-hidden="true" />
+              <Users className="mr-1 h-4 w-4 self-center text-violet-600 dark:text-violet-400" aria-hidden="true" />
               <span className="text-3xl font-black leading-none tabular-nums text-slate-900 dark:text-slate-50">
                 {passengerCount}
               </span>
@@ -307,7 +462,7 @@ export function SpeedometerAndControls({
             type="button"
             disabled={updatingOccupancy || passengerCount >= maxCapacity}
             onClick={() => onChangeOccupancy(passengerCount + 1)}
-            className="flex min-h-[64px] touch-manipulation items-center justify-center rounded-2xl border border-sky-500/50 bg-sky-500 text-white shadow-sm transition hover:bg-sky-600 active:scale-[0.97] disabled:opacity-40 dark:border-sky-400/50 dark:bg-sky-500/20 dark:text-sky-200 dark:hover:bg-sky-500/30"
+            className="flex min-h-[64px] touch-manipulation items-center justify-center rounded-2xl border border-violet-500/50 bg-violet-600 text-white shadow-sm shadow-violet-600/25 transition hover:bg-violet-500 active:scale-[0.97] disabled:opacity-40 dark:border-violet-400/50 dark:bg-violet-600/30 dark:text-violet-100 dark:hover:bg-violet-600/45"
             aria-label={t('Add one passenger', 'Magdagdag ng isa')}
           >
             <Plus className="h-7 w-7 stroke-[2.5]" aria-hidden="true" />
@@ -319,7 +474,7 @@ export function SpeedometerAndControls({
             type="button"
             disabled={updatingOccupancy || passengerCount === 0}
             onClick={() => onChangeOccupancy(0)}
-            className="min-h-[48px] touch-manipulation rounded-xl border border-slate-300 bg-slate-100 text-sm font-extrabold tabular-nums text-slate-800 transition hover:bg-slate-200 active:scale-[0.97] disabled:opacity-40 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="min-h-[48px] touch-manipulation rounded-xl border border-slate-300 bg-slate-100 text-sm font-extrabold tabular-nums text-slate-800 transition hover:bg-slate-200 active:scale-[0.97] disabled:opacity-40 dark:border-slate-700 dark:bg-[#0B0914] dark:text-slate-200 dark:hover:bg-slate-800"
             aria-label={t('Empty (0)', 'Walang tao (0)')}
           >
             0
@@ -328,7 +483,7 @@ export function SpeedometerAndControls({
             type="button"
             disabled={updatingOccupancy || passengerCount >= maxCapacity}
             onClick={() => onChangeOccupancy(Math.min(maxCapacity, passengerCount + 3))}
-            className="min-h-[48px] touch-manipulation rounded-xl border border-sky-500/40 bg-sky-500/15 text-sm font-extrabold tabular-nums text-sky-800 transition hover:bg-sky-500/25 active:scale-[0.97] disabled:opacity-40 dark:text-sky-200"
+            className="min-h-[48px] touch-manipulation rounded-xl border border-violet-500/40 bg-violet-500/15 text-sm font-extrabold tabular-nums text-violet-800 transition hover:bg-violet-500/25 active:scale-[0.97] disabled:opacity-40 dark:text-violet-200"
           >
             +3
           </button>
@@ -344,7 +499,7 @@ export function SpeedometerAndControls({
       </section>
 
       {/* 1-Tap Incident Dispatch + Emergency Calls */}
-      <section className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900/95">
+      <section className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800/90 dark:bg-[#111018]">
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
@@ -381,7 +536,7 @@ export function SpeedometerAndControls({
               href={hotline911.href}
               aria-label={`${hotline911.label}: ${hotline911.number}`}
               title={`${hotline911.label}: ${hotline911.number}`}
-              className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3 text-xs font-extrabold tabular-nums text-slate-800 transition hover:bg-slate-200 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3 text-xs font-extrabold tabular-nums text-slate-800 transition hover:bg-slate-200 active:scale-[0.97] dark:border-slate-700 dark:bg-[#0B0914] dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <Phone className="h-3.5 w-3.5 shrink-0 text-rose-500 dark:text-rose-400" aria-hidden="true" />
               <span>911</span>
@@ -392,7 +547,7 @@ export function SpeedometerAndControls({
               href={hotlineMakati.href}
               aria-label={`${hotlineMakati.label}: ${hotlineMakati.number}`}
               title={`${hotlineMakati.label}: ${hotlineMakati.number}`}
-              className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3 text-xs font-extrabold text-slate-800 transition hover:bg-slate-200 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3 text-xs font-extrabold text-slate-800 transition hover:bg-slate-200 active:scale-[0.97] dark:border-slate-700 dark:bg-[#0B0914] dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <Phone className="h-3.5 w-3.5 shrink-0 text-rose-500 dark:text-rose-400" aria-hidden="true" />
               <span>Makati</span>

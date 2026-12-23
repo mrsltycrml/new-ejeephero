@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { maplibregl } from '../core/maplibreSetup';
-import { Bell, BellOff, LocateFixed, Maximize2, Route, X } from 'lucide-react';
+import { Bell, BellOff, Eye, LocateFixed, Maximize2, Play, Route, X } from 'lucide-react';
 import type {
   ActiveRideLink,
   GeoPoint,
@@ -22,6 +22,7 @@ import {
   type ArrivalWatch,
   type ArrivalWatchEvaluation,
 } from '../core/arrivalAlerts';
+import { buildDemoFleetVehicles, isDemoVehicleId } from '../core/demoFleet';
 import { normalizeDisplayStopNumber } from '../core/liveTracking';
 import { computeVehicleEtaMinutes, haversineMeters } from '../core/transitMath';
 import {
@@ -62,6 +63,7 @@ interface LiveMapTabProps {
   onEndRide: () => void;
   onOpenRidePicker: () => void;
   onOpenGuidelines: () => void;
+  topBannerCount?: number;
 }
 
 export function LiveMapTab({
@@ -80,6 +82,7 @@ export function LiveMapTab({
   onEndRide,
   onOpenRidePicker,
   onOpenGuidelines,
+  topBannerCount = 0,
 }: LiveMapTabProps) {
   const { isDark } = useTheme();
   const { lang, t } = useI18n();
@@ -98,7 +101,9 @@ export function LiveMapTab({
 
   const [styleSeq, setStyleSeq] = useState(0);
   const [fallbackMode, setFallbackMode] = useState(() => !hasWebGlSupport());
-  const [sheetExpanded, setSheetExpanded] = useState(true);
+  const [sheetExpanded, setSheetExpanded] = useState(false);
+  const [demoMode, setDemoMode] = useState(false);
+  const [demoVehicles, setDemoVehicles] = useState<TrackedVehicleTelemetry[]>([]);
   const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const [followVehicleId, setFollowVehicleId] = useState<string | null>(null);
@@ -112,6 +117,33 @@ export function LiveMapTab({
     () => [...displayStops].sort((a, b) => (a.sequence_order ?? 0) - (b.sequence_order ?? 0)),
     [displayStops],
   );
+
+  // Auto-exit local demo preview whenever real fleet vehicles come online.
+  useEffect(() => {
+    if (vehicles.length > 0 && demoMode) {
+      setDemoMode(false);
+      setSelectedVehicleId((curr) => (isDemoVehicleId(curr) ? null : curr));
+      setFollowVehicleId((curr) => (isDemoVehicleId(curr) ? null : curr));
+      lastFollowCoordRef.current = null;
+    }
+  }, [vehicles.length, demoMode]);
+
+  const isDemoActive = demoMode && vehicles.length === 0;
+
+  useEffect(() => {
+    if (!isDemoActive) {
+      setDemoVehicles([]);
+      return;
+    }
+    const tick = () => {
+      setDemoVehicles(buildDemoFleetVehicles(routeCoords, orderedStops, Date.now()));
+    };
+    tick();
+    const timer = window.setInterval(tick, 1200);
+    return () => window.clearInterval(timer);
+  }, [isDemoActive, routeCoords, orderedStops]);
+
+  const displayedVehicles = isDemoActive ? demoVehicles : vehicles;
 
   const nearestStop = useMemo(() => {
     if (!gps) return orderedStops[0];
@@ -133,20 +165,23 @@ export function LiveMapTab({
   }, [activeStop, orderedStops]);
 
   const selectedVehicle = useMemo(
-    () => (selectedVehicleId ? vehicles.find((v) => v.id === selectedVehicleId) ?? null : null),
-    [vehicles, selectedVehicleId],
+    () => (selectedVehicleId ? displayedVehicles.find((v) => v.id === selectedVehicleId) ?? null : null),
+    [displayedVehicles, selectedVehicleId],
   );
+  const selectedIsDemo = Boolean(selectedVehicle && isDemoVehicleId(selectedVehicle.id));
 
-  // Clear selection/follow cleanly if the vehicle ends its shift.
+  // Clear selection/follow cleanly if a real vehicle ends its shift or demo preview exits.
   useEffect(() => {
-    if (selectedVehicleId && !vehicles.some((v) => v.id === selectedVehicleId)) {
+    if (!selectedVehicleId) return;
+    if (isDemoActive && demoVehicles.length === 0) return;
+    if (!displayedVehicles.some((v) => v.id === selectedVehicleId)) {
       setSelectedVehicleId(null);
       setFollowVehicleId(null);
       lastFollowCoordRef.current = null;
     }
-  }, [vehicles, selectedVehicleId]);
+  }, [displayedVehicles, isDemoActive, demoVehicles.length, selectedVehicleId]);
 
-  // Honor ?unit=BODY deep links once when matching live vehicle arrives, or notify if offline after sync.
+  // Honor ?unit=BODY deep links strictly against REAL live vehicles.
   useEffect(() => {
     const targetUnit = pendingDeepLinkUnitRef.current;
     if (!targetUnit) return;
@@ -155,6 +190,7 @@ export function LiveMapTab({
       pendingDeepLinkUnitRef.current = null;
       hasFittedInitialRef.current = true;
       setDeepLinkNotice(null);
+      setDemoMode(false);
       setSelectedVehicleId(match.id);
       setFollowVehicleId(match.id);
       setSheetExpanded(true);
@@ -176,7 +212,7 @@ export function LiveMapTab({
     }
   }, [vehicles, loadingFleet, t]);
 
-  // Evaluate armed boarding/drop-off alarm
+  // Evaluate armed boarding/drop-off alarm strictly against REAL live vehicles (never demo).
   useEffect(() => {
     if (!arrivalWatch) return;
     const result = evaluateArrivalWatch(arrivalWatch, vehicles, orderedStops, routeCoords, gps);
@@ -195,12 +231,12 @@ export function LiveMapTab({
   }, [arrivalWatch, vehicles, orderedStops, routeCoords, gps, lang]);
 
   const nextUnitEta = useMemo(() => {
-    if (!vehicles.length || !activeStop) return null;
-    const ranked = vehicles
+    if (!displayedVehicles.length || !activeStop) return null;
+    const ranked = displayedVehicles
       .map((v) => ({ vehicle: v, etaMinutes: computeVehicleEtaMinutes(v, activeStop, routeCoords) }))
       .sort((a, b) => (a.etaMinutes ?? 999) - (b.etaMinutes ?? 999));
     return ranked[0] ?? null;
-  }, [vehicles, activeStop, routeCoords]);
+  }, [displayedVehicles, activeStop, routeCoords]);
 
   const selectedVehicleEta = useMemo(() => {
     if (!selectedVehicle || !activeStop) return null;
@@ -238,6 +274,7 @@ export function LiveMapTab({
 
   const handleToggleArrivalAlert = useCallback(() => {
     if (!activeStop) return;
+    if (selectedIsDemo) return;
     if (arrivalWatch && arrivalWatch.stopId === activeStop.id) {
       handleCancelArrivalAlert();
       return;
@@ -262,7 +299,63 @@ export function LiveMapTab({
             createdAt: Date.now(),
           },
     );
-  }, [activeStop, arrivalWatch, activeRide, handleCancelArrivalAlert]);
+  }, [activeStop, selectedIsDemo, arrivalWatch, activeRide, handleCancelArrivalAlert]);
+
+  const handleSelectRideSafe = useCallback(
+    (ride: ActiveRideLink) => {
+      if (isDemoVehicleId(ride.vehicleId)) return;
+      onSelectRide(ride);
+    },
+    [onSelectRide],
+  );
+
+  const handleFitCorridor = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const bounds = new maplibregl.LngLatBounds();
+    let count = 0;
+    orderedStops.forEach((s) => {
+      bounds.extend([s.longitude, s.latitude]);
+      count += 1;
+    });
+    routeCoords.forEach((p) => {
+      bounds.extend([p.longitude, p.latitude]);
+      count += 1;
+    });
+    if (count < 2) return;
+    map.fitBounds(bounds, {
+      padding: { top: 86, bottom: 245, left: 40, right: 68 },
+      maxZoom: 14.5,
+      duration: 650,
+    });
+  }, [orderedStops, routeCoords]);
+
+  const handleToggleDemo = useCallback(() => {
+    if (vehicles.length > 0) return;
+    if (isDemoActive) {
+      setDemoMode(false);
+      setSelectedVehicleId((curr) => (isDemoVehicleId(curr) ? null : curr));
+      setFollowVehicleId((curr) => (isDemoVehicleId(curr) ? null : curr));
+      lastFollowCoordRef.current = null;
+      return;
+    }
+    setDemoMode(true);
+    setSelectedStopId(null);
+    setSheetExpanded(false);
+    const map = mapRef.current;
+    if (map) {
+      const preview = buildDemoFleetVehicles(routeCoords, orderedStops, Date.now());
+      const bounds = new maplibregl.LngLatBounds();
+      preview.forEach((v) => bounds.extend([v.longitude, v.latitude]));
+      if (preview.length >= 2) {
+        map.fitBounds(bounds, {
+          padding: { top: 112, bottom: 255, left: 56, right: 72 },
+          maxZoom: 15.2,
+          duration: 700,
+        });
+      }
+    }
+  }, [vehicles.length, isDemoActive, routeCoords, orderedStops]);
 
   const selectVehicleRef = useRef(handleSelectVehicle);
   selectVehicleRef.current = handleSelectVehicle;
@@ -287,8 +380,7 @@ export function LiveMapTab({
       return;
     }
 
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-right');
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
 
     const collapseAttribution = () => {
       requestAnimationFrame(() => {
@@ -350,7 +442,7 @@ export function LiveMapTab({
     map.setStyle(nextStyle);
   }, [isDark]);
 
-  // Route 1 polyline layer
+  // Route 1 polyline layer — Life360 Royal Violet with soft lavender casing
   useEffect(() => {
     const map = mapRef.current;
     if (!map || styleSeq === 0 || routeCoords.length < 2) return;
@@ -362,10 +454,17 @@ export function LiveMapTab({
         coordinates: routeCoords.map((p) => [p.longitude, p.latitude]),
       },
     };
+    const casingColor = isDark ? '#4C1D95' : '#EDE9FE';
     try {
       const existing = map.getSource('route1-line') as maplibregl.GeoJSONSource | undefined;
       if (existing) {
         existing.setData(geojson);
+        if (map.getLayer('route1-casing')) {
+          map.setPaintProperty('route1-casing', 'line-color', casingColor);
+        }
+        if (map.getLayer('route1-stroke')) {
+          map.setPaintProperty('route1-stroke', 'line-color', '#7C3AED');
+        }
       } else {
         map.addSource('route1-line', { type: 'geojson', data: geojson });
         map.addLayer({
@@ -373,14 +472,14 @@ export function LiveMapTab({
           type: 'line',
           source: 'route1-line',
           layout: { 'line-join': 'round', 'line-cap': 'round' },
-          paint: { 'line-color': isDark ? '#0f172a' : '#ffffff', 'line-width': 7, 'line-opacity': 0.88 },
+          paint: { 'line-color': casingColor, 'line-width': 8, 'line-opacity': 0.94 },
         });
         map.addLayer({
           id: 'route1-stroke',
           type: 'line',
           source: 'route1-line',
           layout: { 'line-join': 'round', 'line-cap': 'round' },
-          paint: { 'line-color': '#0066CC', 'line-width': 4.5, 'line-opacity': 0.95 },
+          paint: { 'line-color': '#7C3AED', 'line-width': 4.5, 'line-opacity': 0.98 },
         });
       }
     } catch {
@@ -391,23 +490,23 @@ export function LiveMapTab({
   // Speed-colored trails & selected-vehicle GPS accuracy circle (keyed on coords/trail length, not 1s clock ticks)
   const trailLayerSig = useMemo(
     () =>
-      vehicles
+      displayedVehicles
         .map((v) => `${v.id}:${v.latitude.toFixed(5)}:${v.longitude.toFixed(5)}:${v.trail.length}:${v.accuracy ?? ''}`)
         .join('|'),
-    [vehicles],
+    [displayedVehicles],
   );
   useEffect(() => {
     const map = mapRef.current;
     if (!map || styleSeq === 0) return;
-    syncVehicleTrailLayers(map, vehicles, selectedVehicleId, showTrails);
+    syncVehicleTrailLayers(map, displayedVehicles, selectedVehicleId, showTrails);
     syncAccuracyCircleLayer(map, selectedVehicle);
   }, [styleSeq, trailLayerSig, selectedVehicleId, showTrails]);
 
   // Smooth animated Life360 vehicle markers
   useEffect(() => {
     if (!markerEngineRef.current) return;
-    markerEngineRef.current.sync(vehicles, selectedVehicleId);
-  }, [vehicles, selectedVehicleId]);
+    markerEngineRef.current.sync(displayedVehicles, selectedVehicleId);
+  }, [displayedVehicles, selectedVehicleId]);
 
   // Camera follow lock — pan only when followed vehicle coordinates move so user zoom stays respected.
   useEffect(() => {
@@ -416,7 +515,7 @@ export function LiveMapTab({
       lastFollowCoordRef.current = null;
       return;
     }
-    const target = vehicles.find((v) => v.id === followVehicleId);
+    const target = displayedVehicles.find((v) => v.id === followVehicleId);
     if (!target) return;
     const coordKey = `${target.id}:${target.latitude.toFixed(6)}:${target.longitude.toFixed(6)}`;
     if (lastFollowCoordRef.current === coordKey) return;
@@ -427,7 +526,7 @@ export function LiveMapTab({
       zoom: isInitialLock ? Math.max(map.getZoom(), 15.8) : map.getZoom(),
       duration: 650,
     });
-  }, [vehicles, followVehicleId]);
+  }, [displayedVehicles, followVehicleId]);
 
   // Designated stops pins (1-based display numbering)
   useEffect(() => {
@@ -456,8 +555,8 @@ export function LiveMapTab({
       orderedStops.forEach((s) => bounds.extend([s.longitude, s.latitude]));
       routeCoords.forEach((p) => bounds.extend([p.longitude, p.latitude]));
       map.fitBounds(bounds, {
-        padding: { top: 82, bottom: 350, left: 48, right: 56 },
-        maxZoom: 14.4,
+        padding: { top: 86, bottom: 245, left: 40, right: 68 },
+        maxZoom: 14.5,
         duration: 0,
       });
     }
@@ -493,42 +592,66 @@ export function LiveMapTab({
 
   const handleFitFleet = () => {
     const map = mapRef.current;
-    if (!map || vehicles.length === 0) return;
+    if (!map) return;
     setFollowVehicleId(null);
     lastFollowCoordRef.current = null;
-    if (vehicles.length === 1) {
-      map.flyTo({ center: [vehicles[0].longitude, vehicles[0].latitude], zoom: 15.8, duration: 650 });
+    if (displayedVehicles.length === 0) {
+      handleFitCorridor();
+      return;
+    }
+    if (displayedVehicles.length === 1) {
+      map.flyTo({
+        center: [displayedVehicles[0].longitude, displayedVehicles[0].latitude],
+        zoom: 15.8,
+        duration: 650,
+      });
       return;
     }
     const bounds = new maplibregl.LngLatBounds();
-    vehicles.forEach((v) => bounds.extend([v.longitude, v.latitude]));
-    map.fitBounds(bounds, { padding: { top: 80, bottom: 260, left: 48, right: 48 }, maxZoom: 16, duration: 700 });
+    displayedVehicles.forEach((v) => bounds.extend([v.longitude, v.latitude]));
+    map.fitBounds(bounds, {
+      padding: { top: 112, bottom: 280, left: 60, right: 96 },
+      maxZoom: 15.5,
+      duration: 700,
+    });
   };
 
   const walkDistanceLabel = gps && activeStop ? formatMeters(haversineMeters(gps, activeStop)) : null;
+  const overlayBasePx = 72 + topBannerCount * 52;
+  const secondaryOffsetPx =
+    overlayBasePx + (isDemoActive ? 46 : 0) + (deepLinkNotice ? 52 : 0) + (triggeredAlert ? 56 : 0);
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-slate-100 dark:bg-slate-900">
+    <div className="relative h-full w-full overflow-hidden bg-[#F7F5FC] dark:bg-[#0B0914]">
       {fallbackMode ? (
         <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center">
           <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
             {t('Map Unavailable', 'Walang Mapa')}
           </p>
           <p className="mt-1 text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400">
-            {vehicles.length} {t('live below', 'live sa ibaba')}
+            {displayedVehicles.length}{' '}
+            {isDemoActive ? t('demo below', 'demo sa ibaba') : t('live below', 'live sa ibaba')}
           </p>
         </div>
       ) : (
         <div ref={containerRef} className="h-full w-full" />
       )}
 
-      {/* Top map controls */}
-      <div className="pointer-events-none absolute top-3 left-3 right-14 z-10 flex flex-wrap items-center gap-1.5">
-        {(loadingCatalog || (!fallbackMode && styleSeq === 0)) && (
-          <div className="pointer-events-auto inline-flex min-h-11 items-center rounded-full border border-slate-200/80 bg-white/85 px-3.5 text-xs font-semibold text-slate-700 shadow-sm backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/85 dark:text-slate-200">
-            {t('Loading…', 'Nilo-load…')}
-          </div>
-        )}
+      {/* Subtle loading pill */}
+      {(loadingCatalog || (!fallbackMode && styleSeq === 0)) && (
+        <div
+          className="pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 rounded-full border border-white/80 bg-white/92 px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-lg backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/92 dark:text-slate-200"
+          style={{ top: `calc(env(safe-area-inset-top, 0px) + ${overlayBasePx}px)` }}
+        >
+          {t('Loading…', 'Nilo-load…')}
+        </div>
+      )}
+
+      {/* Sleek floating vertical right-side circular rail */}
+      <div
+        className="pointer-events-auto absolute right-3 top-20 z-10 flex flex-col gap-2"
+        style={{ top: 'calc(env(safe-area-inset-top, 0px) + 5rem)' }}
+      >
         <button
           type="button"
           onClick={() => {
@@ -540,6 +663,7 @@ export function LiveMapTab({
               duration: 650,
             });
           }}
+          title={t('GPS', 'GPS')}
           aria-label={
             gps
               ? t('Center on my GPS', 'Itutok sa GPS ko')
@@ -547,64 +671,106 @@ export function LiveMapTab({
                 ? t('GPS off, center on Route 1', 'Walang GPS, itutok sa Route 1')
                 : t('Center on Route 1', 'Itutok sa Route 1')
           }
-          className="pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/85 px-3.5 text-xs font-bold text-slate-800 shadow-sm backdrop-blur-xl transition active:scale-[0.97] hover:bg-white dark:border-slate-700/80 dark:bg-slate-900/85 dark:text-slate-100"
+          className="flex h-11 w-11 items-center justify-center rounded-full border border-white/80 bg-white/92 text-slate-700 shadow-lg shadow-slate-900/14 backdrop-blur-xl transition active:scale-[0.95] hover:bg-white dark:border-slate-700/80 dark:bg-slate-900/92 dark:text-slate-100 dark:hover:bg-slate-800"
           style={{ touchAction: 'manipulation', userSelect: 'none' }}
         >
           <LocateFixed
-            className={`h-4 w-4 shrink-0 ${
+            className={`h-5 w-5 ${
               gps
-                ? 'text-blue-600 dark:text-blue-400'
+                ? 'text-violet-600 dark:text-violet-400'
                 : gpsPermission === 'denied'
                   ? 'text-amber-500 dark:text-amber-400'
-                  : 'text-slate-400 dark:text-slate-500'
+                  : 'text-slate-500 dark:text-slate-400'
             }`}
             aria-hidden="true"
           />
-          <span>{t('GPS', 'GPS')}</span>
         </button>
 
-        {vehicles.length > 0 && (
-          <>
-            <button
-              type="button"
-              onClick={handleFitFleet}
-              aria-label={t('Fit all live units', 'Ipakita lahat ng live unit')}
-              className="pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/85 px-3.5 text-xs font-bold text-slate-800 shadow-sm backdrop-blur-xl transition active:scale-[0.97] hover:bg-white dark:border-slate-700/80 dark:bg-slate-900/85 dark:text-slate-100"
-              style={{ touchAction: 'manipulation', userSelect: 'none' }}
-            >
-              <Maximize2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-              <span>{t('All', 'Lahat')}</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={showTrails}
-              onClick={() => setShowTrails((prev) => !prev)}
-              className={`pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold shadow-sm backdrop-blur-xl transition active:scale-[0.97] ${
-                showTrails
-                  ? 'border-emerald-300/90 bg-emerald-50/90 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/85 dark:text-emerald-300'
-                  : 'border-slate-200/80 bg-white/85 text-slate-700 dark:border-slate-700/80 dark:bg-slate-900/85 dark:text-slate-300'
-              }`}
-              style={{ touchAction: 'manipulation', userSelect: 'none' }}
-            >
-              <Route className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{t('Trails', 'Bakas')}</span>
-            </button>
-          </>
+        <button
+          type="button"
+          onClick={handleFitFleet}
+          title={t('Fit', 'Lahat')}
+          aria-label={
+            displayedVehicles.length > 0
+              ? t('Fit all units', 'Ipakita lahat ng unit')
+              : t('Fit Route 1', 'Ipakita ang Route 1')
+          }
+          className="flex h-11 w-11 items-center justify-center rounded-full border border-white/80 bg-white/92 text-slate-700 shadow-lg shadow-slate-900/14 backdrop-blur-xl transition active:scale-[0.95] hover:bg-white dark:border-slate-700/80 dark:bg-slate-900/92 dark:text-slate-100 dark:hover:bg-slate-800"
+          style={{ touchAction: 'manipulation', userSelect: 'none' }}
+        >
+          <Maximize2 className="h-4 w-4 text-slate-700 dark:text-slate-200" aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          aria-pressed={showTrails}
+          onClick={() => setShowTrails((prev) => !prev)}
+          title={t('Trails', 'Bakas')}
+          aria-label={showTrails ? t('Hide speed trails', 'Itago ang bakas') : t('Show speed trails', 'Ipakita ang bakas')}
+          className={`flex h-11 w-11 items-center justify-center rounded-full border shadow-lg backdrop-blur-xl transition active:scale-[0.95] ${
+            showTrails
+              ? 'border-violet-500 bg-violet-600 text-white shadow-violet-600/35 hover:bg-violet-700'
+              : 'border-white/80 bg-white/92 text-slate-700 shadow-slate-900/14 hover:bg-white dark:border-slate-700/80 dark:bg-slate-900/92 dark:text-slate-200 dark:hover:bg-slate-800'
+          }`}
+          style={{ touchAction: 'manipulation', userSelect: 'none' }}
+        >
+          <Route className="h-4.5 w-4.5" aria-hidden="true" />
+        </button>
+
+        {vehicles.length === 0 && (
+          <button
+            type="button"
+            aria-pressed={isDemoActive}
+            onClick={handleToggleDemo}
+            title={isDemoActive ? t('Exit Demo', 'Isara ang Demo') : t('Preview Demo', 'Tingnan ang Demo')}
+            aria-label={isDemoActive ? t('Exit demo preview', 'Isara ang demo preview') : t('Preview demo fleet', 'Tingnan ang demo fleet')}
+            className={`flex h-11 w-11 items-center justify-center rounded-full border shadow-lg backdrop-blur-xl transition active:scale-[0.95] ${
+              isDemoActive
+                ? 'border-violet-500 bg-violet-600 text-white shadow-violet-600/40 hover:bg-violet-700'
+                : 'border-white/80 bg-white/92 text-violet-600 shadow-slate-900/14 hover:bg-violet-50 dark:border-slate-700/80 dark:bg-slate-900/92 dark:text-violet-400 dark:hover:bg-slate-800'
+            }`}
+            style={{ touchAction: 'manipulation', userSelect: 'none' }}
+          >
+            {isDemoActive ? (
+              <Eye className="h-4.5 w-4.5" aria-hidden="true" />
+            ) : (
+              <Play className="h-4 w-4 translate-x-[1px]" aria-hidden="true" />
+            )}
+          </button>
         )}
       </div>
+
+      {/* Floating Demo Preview pill at top-center */}
+      {isDemoActive && (
+        <button
+          type="button"
+          onClick={handleToggleDemo}
+          aria-label={t('Exit demo preview', 'Isara ang demo preview')}
+          className="absolute left-1/2 z-20 inline-flex min-h-9 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-violet-300/70 bg-violet-600/95 px-3.5 text-xs font-bold text-white shadow-lg shadow-violet-600/35 backdrop-blur-xl transition active:scale-[0.97] hover:bg-violet-700"
+          style={{
+            top: `calc(env(safe-area-inset-top, 0px) + ${overlayBasePx}px)`,
+            touchAction: 'manipulation',
+            userSelect: 'none',
+          }}
+        >
+          <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{t('Demo Preview · Exit', 'Demo Preview · Isara')}</span>
+        </button>
+      )}
 
       {/* Offline ?unit= deep link notice */}
       {deepLinkNotice && (
         <div
           role="status"
-          className="absolute top-16 left-3 right-3 z-20 mx-auto flex min-h-11 max-w-md items-center justify-between gap-2 rounded-2xl border border-amber-300/90 bg-amber-50/95 pl-3.5 pr-1 text-xs font-bold text-amber-950 shadow-lg backdrop-blur-xl dark:border-amber-700 dark:bg-amber-950/90 dark:text-amber-100"
+          className="absolute left-3 right-16 z-20 mx-auto flex min-h-11 max-w-md items-center justify-between gap-2 rounded-full border border-amber-300/90 bg-amber-50/95 pl-3.5 pr-1 text-xs font-bold text-amber-950 shadow-lg backdrop-blur-xl sm:right-3 dark:border-amber-700 dark:bg-amber-950/90 dark:text-amber-100"
+          style={{ top: `calc(env(safe-area-inset-top, 0px) + ${overlayBasePx + (isDemoActive ? 46 : 0)}px)` }}
         >
           <span className="truncate">{deepLinkNotice}</span>
           <button
             type="button"
             aria-label={t('Dismiss notice', 'Isara')}
             onClick={() => setDeepLinkNotice(null)}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-amber-700 transition active:scale-[0.97] hover:bg-amber-200/70 dark:text-amber-300 dark:hover:bg-amber-900"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-amber-700 transition active:scale-[0.97] hover:bg-amber-200/70 dark:text-amber-300 dark:hover:bg-amber-900"
             style={{ touchAction: 'manipulation', userSelect: 'none' }}
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -616,7 +782,10 @@ export function LiveMapTab({
       {triggeredAlert && (
         <div
           role="alert"
-          className="absolute top-16 left-3 right-3 z-20 mx-auto flex min-h-12 max-w-md items-center justify-between gap-2 rounded-2xl border border-emerald-400 bg-emerald-600/95 pl-3.5 pr-1 text-white shadow-xl backdrop-blur-xl"
+          className="absolute left-3 right-16 z-20 mx-auto flex min-h-12 max-w-md items-center justify-between gap-2 rounded-full border border-emerald-400 bg-emerald-600/95 pl-3.5 pr-1 text-white shadow-xl backdrop-blur-xl sm:right-3"
+          style={{
+            top: `calc(env(safe-area-inset-top, 0px) + ${overlayBasePx + (isDemoActive ? 46 : 0) + (deepLinkNotice ? 52 : 0)}px)`,
+          }}
         >
           <div className="flex min-w-0 items-center gap-2">
             <Bell className="h-4 w-4 shrink-0 animate-bounce" aria-hidden="true" />
@@ -629,7 +798,7 @@ export function LiveMapTab({
             type="button"
             aria-label={t('Dismiss arrival alert', 'Isara ang alerto')}
             onClick={handleCancelArrivalAlert}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-emerald-100 transition active:scale-[0.97] hover:bg-emerald-500"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-emerald-100 transition active:scale-[0.97] hover:bg-emerald-500"
             style={{ touchAction: 'manipulation', userSelect: 'none' }}
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -637,14 +806,18 @@ export function LiveMapTab({
         </div>
       )}
 
-      {/* Armed silent badge when alarm is waiting — clicking always cancels the armed alarm */}
+      {/* Armed silent badge when alarm is waiting — constrained against right rail & 390px viewport */}
       {arrivalWatch && !triggeredAlert && (
         <button
           type="button"
           onClick={handleCancelArrivalAlert}
           aria-label={t('Cancel arrival alert', 'Kanselahin ang alerto')}
-          className={`absolute left-3 z-10 inline-flex min-h-11 max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full border border-blue-300/90 bg-blue-600/92 px-3.5 text-xs font-bold tabular-nums text-white shadow-md backdrop-blur-xl transition active:scale-[0.97] hover:bg-blue-700 ${deepLinkNotice ? 'top-30' : 'top-16'}`}
-          style={{ touchAction: 'manipulation', userSelect: 'none' }}
+          className="absolute left-3 right-16 z-10 inline-flex min-h-11 max-w-[calc(100%-5rem)] items-center gap-1.5 rounded-full border border-violet-300/90 bg-violet-600/94 px-3.5 text-xs font-bold tabular-nums text-white shadow-lg shadow-violet-600/30 backdrop-blur-xl transition active:scale-[0.97] hover:bg-violet-700 sm:right-auto sm:max-w-sm"
+          style={{
+            top: `calc(env(safe-area-inset-top, 0px) + ${secondaryOffsetPx}px)`,
+            touchAction: 'manipulation',
+            userSelect: 'none',
+          }}
         >
           <Bell className="h-3.5 w-3.5 shrink-0 animate-pulse" aria-hidden="true" />
           <span className="truncate">
@@ -672,8 +845,8 @@ export function LiveMapTab({
             ? t('Alert On', 'Naka-on')
             : null
         }
-        onToggleArrivalAlert={handleToggleArrivalAlert}
-        vehicles={vehicles}
+        onToggleArrivalAlert={selectedIsDemo ? undefined : handleToggleArrivalAlert}
+        vehicles={displayedVehicles}
         selectedVehicle={selectedVehicle}
         selectedVehicleEta={selectedVehicleEta}
         onSelectVehicle={handleSelectVehicle}
@@ -690,10 +863,12 @@ export function LiveMapTab({
         onToggleTrails={() => setShowTrails((p) => !p)}
         nextUnitEta={nextUnitEta}
         activeRide={activeRide}
-        onSelectRide={onSelectRide}
+        onSelectRide={handleSelectRideSafe}
         onEndRide={onEndRide}
         onOpenGuidelines={onOpenGuidelines}
         onOpenRidePicker={onOpenRidePicker}
+        demoMode={isDemoActive}
+        onToggleDemo={vehicles.length === 0 ? handleToggleDemo : undefined}
       />
     </div>
   );

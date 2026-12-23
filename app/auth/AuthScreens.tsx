@@ -122,13 +122,13 @@ export function AuthScreens({ initialMode = 'login' }: AuthScreensProps) {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <header className="safe-pt sticky top-0 z-10 border-b border-slate-200/80 bg-white/80 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/80">
+    <div className="flex min-h-dvh flex-col bg-[#F7F5FC] text-slate-900 dark:bg-[#0B0914] dark:text-slate-100">
+      <header className="safe-pt sticky top-0 z-10 border-b border-violet-200/60 bg-[#F7F5FC]/85 backdrop-blur-xl dark:border-violet-950/60 dark:bg-[#0B0914]/85">
         <div className="mx-auto flex max-w-md items-center justify-between px-3 py-2">
           <button
             type="button"
             onClick={() => navigateTo('/')}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-slate-700 transition active:scale-[0.97] hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-slate-700 transition active:scale-[0.97] hover:bg-violet-100/70 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>{t('Map', 'Mapa')}</span>
@@ -157,7 +157,7 @@ export function AuthScreens({ initialMode = 'login' }: AuthScreensProps) {
 
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-6">
         <div className="mb-5 text-center">
-          <div className="mx-auto mb-2.5 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0066CC] text-white shadow-md shadow-blue-600/20">
+          <div className="mx-auto mb-2.5 flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-600 text-white shadow-lg shadow-violet-600/25">
             <Bus className="h-6 w-6" />
           </div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
@@ -169,9 +169,9 @@ export function AuthScreens({ initialMode = 'login' }: AuthScreensProps) {
         </div>
 
         {!loading && user ? (
-          <section className="rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-xl backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/90">
+          <section className="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-xl shadow-violet-950/5 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/90">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#0066CC] dark:bg-blue-500/15 dark:text-blue-300">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
                 <UserCheck className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
@@ -208,7 +208,7 @@ export function AuthScreens({ initialMode = 'login' }: AuthScreensProps) {
               <button
                 type="button"
                 onClick={() => navigateTo('/')}
-                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[#0066CC] px-4 text-sm font-extrabold text-white shadow-sm transition active:scale-[0.97] hover:bg-[#0055ad]"
+                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 px-4 text-sm font-extrabold text-white shadow-sm shadow-violet-600/25 transition active:scale-[0.97] hover:bg-violet-700"
               >
                 <MapIcon className="h-4 w-4" />
                 <span>{t('Map', 'Mapa')}</span>
@@ -229,7 +229,7 @@ export function AuthScreens({ initialMode = 'login' }: AuthScreensProps) {
                 <button
                   type="button"
                   onClick={() => navigateTo('/supervisor')}
-                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-blue-200 bg-blue-50 px-4 text-sm font-bold text-[#0066CC] transition active:scale-[0.97] hover:bg-blue-100 dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-300 dark:hover:bg-blue-500/25"
+                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-4 text-sm font-bold text-violet-700 transition active:scale-[0.97] hover:bg-violet-100 dark:border-violet-500/30 dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/25"
                 >
                   <ShieldCheck className="h-4 w-4" />
                   <span>{t('Supervisor', 'Supervisor')}</span>
@@ -247,11 +247,11 @@ export function AuthScreens({ initialMode = 'login' }: AuthScreensProps) {
             </div>
           </section>
         ) : (
-          <section className="rounded-3xl border border-slate-200/80 bg-white/90 p-5 shadow-xl backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/90">
+          <section className="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-xl shadow-violet-950/5 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/90">
             <div
               role="tablist"
               aria-label={t('Auth mode', 'Mode')}
-              className="mb-4 grid grid-cols-2 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800"
+              className="mb-4 grid grid-cols-2 rounded-2xl bg-violet-100/70 p-1 dark:bg-slate-800"
             >
               <button
                 type="button"
@@ -260,7 +260,7 @@ export function AuthScreens({ initialMode = 'login' }: AuthScreensProps) {
                 onClick={() => switchTab('login')}
                 className={`min-h-11 rounded-xl text-sm font-extrabold transition active:scale-[0.97] ${
                   authTab === 'login'
-                    ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-white'
+                    ? 'bg-white text-violet-700 shadow-sm dark:bg-slate-950 dark:text-violet-300'
                     : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
                 }`}
               >
@@ -273,7 +273,7 @@ export function AuthScreens({ initialMode = 'login' }: AuthScreensProps) {
                 onClick={() => switchTab('register')}
                 className={`min-h-11 rounded-xl text-sm font-extrabold transition active:scale-[0.97] ${
                   authTab === 'register'
-                    ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-white'
+                    ? 'bg-white text-violet-700 shadow-sm dark:bg-slate-950 dark:text-violet-300'
                     : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
                 }`}
               >
@@ -309,7 +309,7 @@ export function AuthScreens({ initialMode = 'login' }: AuthScreensProps) {
                       onClick={() => setRole('passenger')}
                       className={`flex min-h-11 items-center justify-center gap-2 rounded-2xl border px-3 text-sm font-bold transition active:scale-[0.97] ${
                         role === 'passenger'
-                          ? 'border-[#0066CC] bg-blue-50 text-[#0066CC] dark:border-blue-400 dark:bg-blue-500/15 dark:text-blue-300'
+                          ? 'border-violet-600 bg-violet-50 text-violet-700 dark:border-violet-400 dark:bg-violet-500/15 dark:text-violet-300'
                           : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300'
                       }`}
                     >
@@ -322,7 +322,7 @@ export function AuthScreens({ initialMode = 'login' }: AuthScreensProps) {
                       onClick={() => setRole('driver')}
                       className={`flex min-h-11 items-center justify-center gap-2 rounded-2xl border px-3 text-sm font-bold transition active:scale-[0.97] ${
                         role === 'driver'
-                          ? 'border-[#0066CC] bg-blue-50 text-[#0066CC] dark:border-blue-400 dark:bg-blue-500/15 dark:text-blue-300'
+                          ? 'border-violet-600 bg-violet-50 text-violet-700 dark:border-violet-400 dark:bg-violet-500/15 dark:text-violet-300'
                           : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300'
                       }`}
                     >
@@ -352,7 +352,7 @@ export function AuthScreens({ initialMode = 'login' }: AuthScreensProps) {
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="Juan Dela Cruz"
-                      className="min-h-11 w-full rounded-2xl border border-slate-200 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-[#0066CC] focus:outline-none focus:ring-2 focus:ring-[#0066CC]/20 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                      className="min-h-11 w-full rounded-2xl border border-slate-200 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-600/20 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                     />
                   </div>
                 </>
@@ -373,7 +373,7 @@ export function AuthScreens({ initialMode = 'login' }: AuthScreensProps) {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
-                  className="min-h-11 w-full rounded-2xl border border-slate-200 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-[#0066CC] focus:outline-none focus:ring-2 focus:ring-[#0066CC]/20 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  className="min-h-11 w-full rounded-2xl border border-slate-200 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-600/20 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                 />
               </div>
 
@@ -394,7 +394,7 @@ export function AuthScreens({ initialMode = 'login' }: AuthScreensProps) {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="min-h-11 w-full rounded-2xl border border-slate-200 bg-white pr-12 pl-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-[#0066CC] focus:outline-none focus:ring-2 focus:ring-[#0066CC]/20 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    className="min-h-11 w-full rounded-2xl border border-slate-200 bg-white pr-12 pl-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-600/20 sm:text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                   />
                   <button
                     type="button"
@@ -414,7 +414,7 @@ export function AuthScreens({ initialMode = 'login' }: AuthScreensProps) {
               <button
                 type="submit"
                 disabled={submitting}
-                className="min-h-11 w-full rounded-2xl bg-[#0066CC] px-4 text-sm font-extrabold text-white shadow-sm transition active:scale-[0.97] hover:bg-[#0055ad] disabled:cursor-not-allowed disabled:opacity-60"
+                className="min-h-11 w-full rounded-2xl bg-violet-600 px-4 text-sm font-extrabold text-white shadow-sm shadow-violet-600/25 transition active:scale-[0.97] hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting
                   ? t('Wait…', 'Sandali…')

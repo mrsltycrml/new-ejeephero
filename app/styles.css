@@ -3,6 +3,7 @@
 
 @layer base {
   :root {
+    --brand-primary: #7c3aed;
     --brand-cobalt: #0066cc;
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -40,13 +41,30 @@
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Life360 marker & tactile polish */
 .life360-bubble-shadow {
-  filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.28));
+  filter: drop-shadow(0 4px 8px rgba(15, 23, 42, 0.28));
 }
 
 .life360-bubble-shadow-alert {
-  filter: drop-shadow(0 4px 10px rgba(220, 38, 38, 0.42));
+  filter: drop-shadow(0 5px 12px rgba(220, 38, 38, 0.45));
+}
+
+.life360-pin-shadow {
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.34), 0 2px 8px rgba(124, 58, 237, 0.2);
+}
+
+.life360-dock-shadow {
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.2), 0 4px 12px rgba(124, 58, 237, 0.12);
 }
 
 .life360-tap {
@@ -101,6 +119,17 @@
 /* Subtle horizontal scrollbar polish for mobile strips */
 .overflow-x-auto {
   scrollbar-width: thin;
+}
+
+.no-scrollbar,
+.overflow-x-auto.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar,
+.overflow-x-auto.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Respect reduced motion without overriding MapLibre marker translate transforms */

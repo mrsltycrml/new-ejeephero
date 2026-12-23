@@ -73,14 +73,14 @@ export function SettingsDrawer({
       onClick={onClose}
     >
       <div
-        className="flex h-full w-full max-w-md flex-col bg-white/95 shadow-2xl backdrop-blur-xl dark:bg-slate-950/95"
+        className="flex h-full w-full max-w-md flex-col bg-[#F7F5FC]/95 shadow-2xl backdrop-blur-xl dark:bg-[#0B0914]/95"
         onClick={(e) => e.stopPropagation()}
         style={{
           paddingTop: 'env(safe-area-inset-top, 0px)',
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
       >
-        <div className="flex items-center justify-between border-b border-slate-200/80 px-4 py-3 dark:border-slate-800">
+        <div className="flex items-center justify-between border-b border-violet-200/70 px-4 py-3 dark:border-slate-800">
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-50">
             {t('Settings', 'Settings')}
           </h2>
@@ -88,7 +88,7 @@ export function SettingsDrawer({
             type="button"
             onClick={onClose}
             aria-label={t('Close settings', 'Isara ang settings')}
-            className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-full text-slate-500 transition active:scale-[0.97] hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-full text-slate-500 transition active:scale-[0.97] hover:bg-violet-100/70 hover:text-violet-700 dark:text-slate-400 dark:hover:bg-slate-800"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -96,11 +96,11 @@ export function SettingsDrawer({
 
         <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4">
           <section className="space-y-2">
-            <label className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400">
-              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+            <label className="flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-400">
+              <Globe className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" aria-hidden="true" />
               {t('Language', 'Wika')}
             </label>
-            <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-violet-100/70 p-1 dark:bg-slate-900">
               {(['en', 'fil'] as const).map((code) => (
                 <button
                   key={code}
@@ -109,7 +109,7 @@ export function SettingsDrawer({
                   onClick={() => setLang(code)}
                   className={`min-h-11 touch-manipulation rounded-lg px-3 text-sm font-bold transition active:scale-[0.97] ${
                     lang === code
-                      ? 'bg-white text-blue-700 shadow-xs dark:bg-slate-800 dark:text-blue-400'
+                      ? 'bg-white text-violet-700 shadow-xs dark:bg-violet-950/80 dark:text-violet-400'
                       : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'
                   }`}
                 >
@@ -120,10 +120,10 @@ export function SettingsDrawer({
           </section>
 
           <section className="space-y-2">
-            <label className="text-xs font-bold text-slate-500 dark:text-slate-400">
+            <label className="text-xs font-bold text-slate-600 dark:text-slate-400">
               {t('Theme', 'Tema')}
             </label>
-            <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-violet-100/70 p-1 dark:bg-slate-900">
               {themeOptions.map(({ value, label, icon: Icon }) => (
                 <button
                   key={value}
@@ -132,7 +132,7 @@ export function SettingsDrawer({
                   onClick={() => setMode(value)}
                   className={`flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition active:scale-[0.97] sm:text-sm ${
                     mode === value
-                      ? 'bg-white text-blue-700 shadow-xs dark:bg-slate-800 dark:text-blue-400'
+                      ? 'bg-white text-violet-700 shadow-xs dark:bg-violet-950/80 dark:text-violet-400'
                       : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'
                   }`}
                 >
@@ -143,7 +143,7 @@ export function SettingsDrawer({
             </div>
           </section>
 
-          <div className="border-t border-slate-200/80 pt-4 dark:border-slate-800">
+          <div className="border-t border-violet-200/70 pt-4 dark:border-slate-800">
             <TrustedContactsSection
               contacts={contacts}
               syncing={syncingContacts}
@@ -152,16 +152,16 @@ export function SettingsDrawer({
             />
           </div>
 
-          <div className="border-t border-slate-200/80 pt-4 dark:border-slate-800">
+          <div className="border-t border-violet-200/70 pt-4 dark:border-slate-800">
             <InstallAppCard roleLabel="Commuter" />
           </div>
 
-          <section className="space-y-2 border-t border-slate-200/80 pt-4 dark:border-slate-800">
-            <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400">
+          <section className="space-y-2 border-t border-violet-200/70 pt-4 dark:border-slate-800">
+            <h3 className="text-xs font-bold text-slate-600 dark:text-slate-400">
               {t('Portals', 'Mga Portal')}
             </h3>
             {user ? (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-violet-200/60 bg-white p-3 dark:border-slate-800 dark:bg-[#131020]">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
                     {profile?.full_name || user.email || t('Account', 'Account')}
@@ -173,7 +173,7 @@ export function SettingsDrawer({
                 <button
                   type="button"
                   onClick={() => void signOut()}
-                  className="inline-flex min-h-11 shrink-0 touch-manipulation items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 transition active:scale-[0.97] hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="inline-flex min-h-11 shrink-0 touch-manipulation items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 transition active:scale-[0.97] hover:bg-violet-50 hover:text-violet-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                   {t('Sign Out', 'Sign Out')}
@@ -183,10 +183,10 @@ export function SettingsDrawer({
               <button
                 type="button"
                 onClick={() => go('/login')}
-                className="flex min-h-11 w-full touch-manipulation items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-bold text-slate-900 transition active:scale-[0.97] hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+                className="flex min-h-11 w-full touch-manipulation items-center justify-between rounded-xl border border-violet-200/70 bg-white px-3.5 text-sm font-bold text-slate-900 transition active:scale-[0.97] hover:bg-violet-50/70 dark:border-slate-800 dark:bg-[#131020] dark:text-slate-100"
               >
                 <span className="flex items-center gap-2.5">
-                  <LogIn className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                  <LogIn className="h-4 w-4 text-violet-600 dark:text-violet-400" aria-hidden="true" />
                   {t('Sign In', 'Sign In')}
                 </span>
               </button>
@@ -196,7 +196,7 @@ export function SettingsDrawer({
               <button
                 type="button"
                 onClick={() => go('/driver')}
-                className="flex min-h-11 touch-manipulation items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 transition active:scale-[0.97] hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-200"
+                className="flex min-h-11 touch-manipulation items-center justify-center gap-2 rounded-xl border border-violet-200/60 bg-white px-3 text-sm font-bold text-slate-800 transition active:scale-[0.97] hover:bg-violet-50/60 dark:border-slate-800 dark:bg-[#131020] dark:text-slate-200"
               >
                 <BusFront className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                 <span>{t('Driver', 'Driver')}</span>
@@ -208,27 +208,27 @@ export function SettingsDrawer({
               <button
                 type="button"
                 onClick={() => go('/supervisor')}
-                className="flex min-h-11 touch-manipulation items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 transition active:scale-[0.97] hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-200"
+                className="flex min-h-11 touch-manipulation items-center justify-center gap-2 rounded-xl border border-violet-200/60 bg-white px-3 text-sm font-bold text-slate-800 transition active:scale-[0.97] hover:bg-violet-50/60 dark:border-slate-800 dark:bg-[#131020] dark:text-slate-200"
               >
-                <Monitor className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+                <Monitor className="h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" aria-hidden="true" />
                 <span>{t('Supervisor', 'Supervisor')}</span>
                 {isAdmin && (
-                  <span className="h-2 w-2 rounded-full bg-indigo-500" aria-label="Admin" />
+                  <span className="h-2 w-2 rounded-full bg-violet-500" aria-label="Admin" />
                 )}
               </button>
             </div>
           </section>
 
-          <section className="flex flex-wrap gap-2 border-t border-slate-200/80 pt-3 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:text-slate-400">
-            <a href="/privacy" className="inline-flex min-h-11 touch-manipulation items-center gap-1 px-2 hover:text-blue-600">
+          <section className="flex flex-wrap gap-2 border-t border-violet-200/70 pt-3 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:text-slate-400">
+            <a href="/privacy" className="inline-flex min-h-11 touch-manipulation items-center gap-1 px-2 hover:text-violet-700 dark:hover:text-violet-400">
               <Shield className="h-3.5 w-3.5" aria-hidden="true" />
               {t('Privacy', 'Privacy')}
             </a>
-            <a href="/support" className="inline-flex min-h-11 touch-manipulation items-center gap-1 px-2 hover:text-blue-600">
+            <a href="/support" className="inline-flex min-h-11 touch-manipulation items-center gap-1 px-2 hover:text-violet-700 dark:hover:text-violet-400">
               <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
               {t('Support', 'Suporta')}
             </a>
-            <a href="/fare-matrix" className="inline-flex min-h-11 touch-manipulation items-center gap-1 px-2 hover:text-blue-600">
+            <a href="/fare-matrix" className="inline-flex min-h-11 touch-manipulation items-center gap-1 px-2 hover:text-violet-700 dark:hover:text-violet-400">
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               {t('LTFRB', 'LTFRB')}
             </a>

@@ -1,4 +1,4 @@
-import { BusFront, Cloud, CloudLightning, CloudRain, Flame, Monitor, Settings, ShieldAlert, Sun } from 'lucide-react';
+import { BusFront, Cloud, CloudLightning, CloudRain, Flame, Monitor, Route, Settings, ShieldAlert, Sun } from 'lucide-react';
 import { useAuth } from '../core/auth';
 import { useI18n } from '../core/i18n';
 import { navigateTo } from '../core/transitStore';
@@ -10,6 +10,7 @@ interface CommuterHeaderProps {
   weather?: MakatiWeatherSnapshot | null;
   onOpenSettings: () => void;
   onOpenSos: () => void;
+  floating?: boolean;
 }
 
 export function CommuterHeader({
@@ -18,6 +19,7 @@ export function CommuterHeader({
   weather,
   onOpenSettings,
   onOpenSos,
+  floating = false,
 }: CommuterHeaderProps) {
   const { t } = useI18n();
   const { isAdmin, isApprovedDriver } = useAuth();
@@ -25,31 +27,70 @@ export function CommuterHeader({
 
   const weatherMeta = weather
     ? {
-        storm: { Icon: CloudLightning, cls: 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300' },
-        rain: { Icon: CloudRain, cls: 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300' },
-        heat: { Icon: Flame, cls: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300' },
-        cloudy: { Icon: Cloud, cls: 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300' },
-        clear: { Icon: Sun, cls: 'border-amber-200/80 bg-amber-50/70 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300' },
+        storm: {
+          Icon: CloudLightning,
+          cls: floating
+            ? 'border-red-200/90 bg-red-50/92 text-red-700 shadow-lg shadow-slate-900/12 dark:border-red-800/80 dark:bg-red-950/88 dark:text-red-300'
+            : 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300',
+        },
+        rain: {
+          Icon: CloudRain,
+          cls: floating
+            ? 'border-sky-200/90 bg-sky-50/92 text-sky-700 shadow-lg shadow-slate-900/12 dark:border-sky-800/80 dark:bg-sky-950/88 dark:text-sky-300'
+            : 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300',
+        },
+        heat: {
+          Icon: Flame,
+          cls: floating
+            ? 'border-amber-200/90 bg-amber-50/92 text-amber-800 shadow-lg shadow-slate-900/12 dark:border-amber-800/80 dark:bg-amber-950/88 dark:text-amber-300'
+            : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+        },
+        cloudy: {
+          Icon: Cloud,
+          cls: floating
+            ? 'border-white/80 bg-white/92 text-slate-700 shadow-lg shadow-slate-900/12 dark:border-slate-700/80 dark:bg-slate-900/92 dark:text-slate-200'
+            : 'border-slate-200 bg-white/80 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300',
+        },
+        clear: {
+          Icon: Sun,
+          cls: floating
+            ? 'border-white/80 bg-white/92 text-amber-700 shadow-lg shadow-slate-900/12 dark:border-slate-700/80 dark:bg-slate-900/92 dark:text-amber-300'
+            : 'border-amber-200/80 bg-amber-50/75 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300',
+        },
       }[weather.severity]
     : null;
 
+  const pillSurface = floating
+    ? 'border-white/80 bg-white/92 shadow-lg shadow-slate-900/12 backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/92'
+    : 'border-slate-200/80 bg-white/85 shadow-xs backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-900/85';
+
   return (
     <header
-      className="no-print sticky top-0 z-30 border-b border-slate-200/80 bg-white/80 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/80"
+      className={
+        floating
+          ? 'no-print pointer-events-none absolute inset-x-0 top-0 z-30'
+          : 'no-print sticky top-0 z-30 border-b border-violet-200/50 bg-[#F7F5FC]/90 backdrop-blur-xl dark:border-slate-800/80 dark:bg-[#0B0914]/90'
+      }
       style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
     >
-      <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-2 px-3 sm:px-5">
-        {/* Left: Brand, live count dot pill, compact weather pill */}
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          <div className="flex min-w-0 items-center gap-2 rounded-full border border-slate-200/80 bg-white/75 px-3 py-1.5 shadow-xs backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-900/75">
-            <span className="whitespace-nowrap text-[14px] font-bold tracking-tight text-slate-900 dark:text-slate-50">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-2.5 sm:px-5">
+        {/* Left: Brand pill with Life360 violet icon, live count dot pill, compact weather pill */}
+        <div className="pointer-events-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <div className={`flex min-w-0 items-center gap-1.5 rounded-full border py-1 pl-1 pr-2 sm:gap-2 sm:pr-2.5 ${pillSurface}`}>
+            <span
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-600 text-white shadow-sm shadow-violet-600/35"
+              aria-hidden="true"
+            >
+              <Route className="h-4 w-4" />
+            </span>
+            <span className="whitespace-nowrap text-[13px] font-extrabold tracking-tight text-slate-900 sm:text-[14px] dark:text-slate-50">
               e-Sakay
             </span>
             <span
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums sm:gap-1.5 sm:px-2 ${
                 hasLive
-                  ? 'bg-emerald-100/90 text-emerald-800 dark:bg-emerald-950/90 dark:text-emerald-300'
-                  : 'bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                  ? 'bg-emerald-100/95 text-emerald-800 dark:bg-emerald-950/90 dark:text-emerald-300'
+                  : 'bg-slate-200/85 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
               }`}
               aria-live="polite"
             >
@@ -74,22 +115,22 @@ export function CommuterHeader({
           {weather && weatherMeta && (
             <span
               title={`${weather.conditionLabel} · Feels like ${Math.round(weather.feelsLikeC)}°C · Humidity ${weather.humidityPct}%`}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs font-semibold tabular-nums backdrop-blur-md ${weatherMeta.cls}`}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1.5 text-xs font-bold tabular-nums backdrop-blur-xl sm:px-2.5 ${weatherMeta.cls}`}
             >
               <weatherMeta.Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{Math.round(weather.tempC)}°C</span>
+              <span>{Math.round(weather.tempC)}°</span>
             </span>
           )}
         </div>
 
-        {/* Right: Portal pill (driver/admin), icon-only Settings (44x44), bold red SOS */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        {/* Right: Portal pill (driver/admin), circular frosted Settings (44x44), vivid red SOS */}
+        <div className="pointer-events-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
           {isAdmin && (
             <button
               type="button"
               onClick={() => navigateTo('/supervisor')}
               aria-label={t('Open Supervisor Portal', 'Buksan ang Supervisor Portal')}
-              className="hidden h-11 min-h-11 items-center justify-center gap-1.5 rounded-full border border-indigo-200/90 bg-indigo-50/90 px-3.5 text-xs font-bold text-indigo-700 backdrop-blur-md transition active:scale-[0.97] hover:bg-indigo-100 sm:inline-flex dark:border-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300"
+              className="hidden h-11 min-h-11 items-center justify-center gap-1.5 rounded-full border border-violet-200/90 bg-violet-50/92 px-3.5 text-xs font-bold text-violet-700 shadow-md shadow-slate-900/10 backdrop-blur-xl transition active:scale-[0.97] hover:bg-violet-100 sm:inline-flex dark:border-violet-800 dark:bg-violet-950/85 dark:text-violet-300"
               style={{ touchAction: 'manipulation', userSelect: 'none' }}
             >
               <Monitor className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -101,7 +142,7 @@ export function CommuterHeader({
               type="button"
               onClick={() => navigateTo('/driver')}
               aria-label={t('Open Driver Cockpit', 'Buksan ang Driver Cockpit')}
-              className="hidden h-11 min-h-11 items-center justify-center gap-1.5 rounded-full border border-emerald-200/90 bg-emerald-50/90 px-3.5 text-xs font-bold text-emerald-700 backdrop-blur-md transition active:scale-[0.97] hover:bg-emerald-100 sm:inline-flex dark:border-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
+              className="hidden h-11 min-h-11 items-center justify-center gap-1.5 rounded-full border border-emerald-200/90 bg-emerald-50/92 px-3.5 text-xs font-bold text-emerald-700 shadow-md shadow-slate-900/10 backdrop-blur-xl transition active:scale-[0.97] hover:bg-emerald-100 sm:inline-flex dark:border-emerald-800 dark:bg-emerald-950/85 dark:text-emerald-300"
               style={{ touchAction: 'manipulation', userSelect: 'none' }}
             >
               <BusFront className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -113,7 +154,7 @@ export function CommuterHeader({
             type="button"
             onClick={onOpenSettings}
             aria-label={t('Settings', 'Settings')}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-200/90 bg-white/85 text-slate-700 shadow-xs backdrop-blur-md transition active:scale-[0.97] hover:bg-slate-50 dark:border-slate-700/90 dark:bg-slate-900/85 dark:text-slate-200 dark:hover:bg-slate-800"
+            className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-slate-700 transition active:scale-[0.97] hover:bg-white dark:text-slate-200 dark:hover:bg-slate-800 ${pillSurface}`}
             style={{ touchAction: 'manipulation', userSelect: 'none' }}
           >
             <Settings className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -123,7 +164,7 @@ export function CommuterHeader({
             type="button"
             onClick={onOpenSos}
             aria-label={t('Emergency SOS', 'Emergency SOS')}
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-red-600 px-4 text-sm font-bold tracking-wide text-white shadow-sm shadow-red-600/30 transition active:scale-[0.97] hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 dark:bg-red-600 dark:hover:bg-red-500"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-red-600 px-3.5 text-sm font-bold tracking-wide text-white shadow-lg shadow-red-600/35 transition active:scale-[0.97] hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 sm:px-4 dark:bg-red-600 dark:hover:bg-red-500"
             style={{ touchAction: 'manipulation', userSelect: 'none' }}
           >
             <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />

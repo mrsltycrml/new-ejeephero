@@ -60,6 +60,7 @@ import {
 } from '../app/driver/telemetryQueue.ts';
 import { buildLocalHeroBotReply, getOldLtfrbRate } from '../app/commuter/commuterHelpers.ts';
 import { detectInstallPlatform } from '../app/core/pwaPlatform.ts';
+import { buildDemoFleetVehicles, isDemoVehicleId } from '../app/core/demoFleet.ts';
 import type {
   GeoPoint,
   GpsFix,
@@ -998,4 +999,25 @@ test('getOldLtfrbRate matches SEPT_2026_FALLBACK_BRACKETS across all 1-50 km ent
     assert.equal(old.discounted, bracket.old_discounted);
   }
 });
+
+test('isDemoVehicleId and buildDemoFleetVehicles produce 2 safe live-gliding demo units', () => {
+  assert.equal(isDemoVehicleId('demo-ej-01'), true);
+  assert.equal(isDemoVehicleId('1234-real'), false);
+  assert.equal(isDemoVehicleId(null), false);
+
+  const fleet = buildDemoFleetVehicles([], [], Date.parse('2026-12-23T12:00:00Z'));
+  assert.equal(fleet.length, 2);
+  assert.deepEqual(fleet.map((v) => v.body_number), ['DEMO-01', 'DEMO-02']);
+
+  const validStates = new Set(['stopped', 'cruising', 'caution', 'overspeed']);
+  for (const v of fleet) {
+    assert.equal(isDemoVehicleId(v.id), true);
+    assert.equal(Number.isFinite(v.latitude), true);
+    assert.equal(Number.isFinite(v.longitude), true);
+    assert.equal(v.trail.length, 12);
+    assert.equal(validStates.has(v.speedState), true);
+    assert.equal(v.signalFreshness, 'live');
+  }
+});
+
 

@@ -97,7 +97,7 @@ export function SosIncidentsPage({ incidents, onIncidentsSynced, onLocateOnMap }
   const statusTone = (status: string) => {
     if (status === 'open') return 'red' as const;
     if (status === 'acknowledged') return 'amber' as const;
-    if (status === 'dispatched') return 'blue' as const;
+    if (status === 'dispatched') return 'violet' as const;
     return 'green' as const;
   };
 
@@ -114,7 +114,7 @@ export function SosIncidentsPage({ incidents, onIncidentsSynced, onLocateOnMap }
         title={t('SOS Inbox', 'SOS Inbox')}
         actions={
           <Button variant="secondary" size="sm" disabled={refreshing} onClick={() => void fetchInbox()} className="min-h-11 touch-manipulation active:scale-[0.97] sm:min-h-10">
-            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-3.5 w-3.5 text-violet-600 dark:text-violet-400 ${refreshing ? 'animate-spin' : ''}`} />
             <span>{t('Refresh', 'I-refresh')}</span>
           </Button>
         }
@@ -123,7 +123,7 @@ export function SosIncidentsPage({ incidents, onIncidentsSynced, onLocateOnMap }
       {error && <Notice tone="red">{error}</Notice>}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="overflow-x-auto">
+        <div className="no-scrollbar max-w-full overflow-x-auto">
           <Segmented<IncidentFilter>
             label={t('Filter incidents', 'Salain ang insidente')}
             value={filter}
@@ -144,7 +144,7 @@ export function SosIncidentsPage({ incidents, onIncidentsSynced, onLocateOnMap }
       </div>
 
       {filtered.length === 0 ? (
-        <Card>
+        <Card className="border-violet-200/60 dark:border-violet-500/15 dark:bg-[#110E1E]">
           <EmptyState>{t('No incidents', 'Walang insidente')}</EmptyState>
         </Card>
       ) : (
@@ -157,7 +157,7 @@ export function SosIncidentsPage({ incidents, onIncidentsSynced, onLocateOnMap }
             return (
               <Card
                 key={inc.id}
-                className={inc.status === 'open' ? 'border-red-300 dark:border-red-500/40' : undefined}
+                className={inc.status === 'open' ? 'border-red-300 dark:border-red-500/40 dark:bg-[#110E1E]' : 'border-violet-200/60 dark:border-violet-500/15 dark:bg-[#110E1E]'}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1 space-y-2">
@@ -186,7 +186,7 @@ export function SosIncidentsPage({ incidents, onIncidentsSynced, onLocateOnMap }
                     </div>
 
                     {inc.notes && (
-                      <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
+                      <p className="rounded-xl bg-[#F7F5FC] px-3 py-2 text-xs text-slate-700 dark:bg-[#0B0914]/70 dark:text-slate-200">
                         {inc.notes}
                       </p>
                     )}
@@ -196,7 +196,7 @@ export function SosIncidentsPage({ incidents, onIncidentsSynced, onLocateOnMap }
                         <button
                           type="button"
                           onClick={() => onLocateOnMap(inc)}
-                          className="inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl bg-blue-50 px-3 font-semibold text-[#0066CC] transition-all hover:bg-blue-100 active:scale-[0.97] dark:bg-blue-950/60 dark:text-blue-300"
+                          className="inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl bg-violet-50 px-3 font-semibold text-violet-700 transition-all hover:bg-violet-100 active:scale-[0.97] dark:bg-violet-950/60 dark:text-violet-300 dark:hover:bg-violet-900/60"
                         >
                           <MapPin className="h-3.5 w-3.5" />
                           <span>{t('Locate', 'Hanapin')}</span>
@@ -206,7 +206,7 @@ export function SosIncidentsPage({ incidents, onIncidentsSynced, onLocateOnMap }
                         href={mapsUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 font-semibold text-slate-700 transition-all hover:bg-slate-50 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        className="inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl border border-violet-200/70 bg-white px-3 font-semibold text-slate-700 transition-all hover:bg-violet-50/70 active:scale-[0.97] dark:border-violet-500/20 dark:bg-[#0B0914]/60 dark:text-slate-200 dark:hover:bg-violet-500/10"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                         <span>{t('Maps', 'Maps')}</span>
@@ -214,7 +214,7 @@ export function SosIncidentsPage({ incidents, onIncidentsSynced, onLocateOnMap }
                       <button
                         type="button"
                         onClick={() => void handleCopyCoords(inc)}
-                        className="inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl px-2.5 font-semibold text-slate-500 transition-all hover:bg-slate-100 hover:text-slate-900 active:scale-[0.97] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                        className="inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl px-2.5 font-semibold text-slate-500 transition-all hover:bg-violet-50 hover:text-violet-700 active:scale-[0.97] dark:text-slate-400 dark:hover:bg-violet-500/10 dark:hover:text-violet-300"
                       >
                         <Copy className="h-3.5 w-3.5" />
                         <span>{copiedId === inc.id ? t('Copied', 'Nakopya') : t('Copy', 'Kopya')}</span>
@@ -228,7 +228,7 @@ export function SosIncidentsPage({ incidents, onIncidentsSynced, onLocateOnMap }
                         variant={next.next === 'resolved' ? 'success' : 'primary'}
                         disabled={busy}
                         onClick={() => void handleAdvance(inc)}
-                        className="min-h-11 touch-manipulation active:scale-[0.97]"
+                        className={next.next === 'resolved' ? 'min-h-11 touch-manipulation active:scale-[0.97]' : 'min-h-11 touch-manipulation !bg-violet-600 hover:!bg-violet-700 focus-visible:!outline-violet-600 active:scale-[0.97]'}
                       >
                         {next.next === 'acknowledged' && <Check className="h-4 w-4" />}
                         {next.next === 'dispatched' && <Send className="h-4 w-4" />}
