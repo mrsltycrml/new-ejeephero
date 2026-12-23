@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Megaphone, X } from 'lucide-react';
 import { useAuth } from '../core/auth';
 import { useI18n } from '../core/i18n';
 import { useMakatiWeather } from '../core/useMakatiWeather';
@@ -53,11 +53,37 @@ export function DriverApp() {
     return <DriverRestrictedGate profile={profile} onSignOut={signOut} />;
   }
 
+  const noticeBanner = engine.activeNotice ? (
+    <div
+      role="status"
+      className="flex items-start justify-between gap-2 rounded-xl border border-amber-500/50 bg-amber-950/75 px-3.5 py-2.5 text-xs text-amber-100"
+    >
+      <div className="flex items-start gap-2 min-w-0">
+        <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+        <div className="min-w-0">
+          <p className="font-bold uppercase tracking-wide text-amber-200">{engine.activeNotice.title}</p>
+          {engine.activeNotice.body && (
+            <p className="mt-0.5 leading-snug text-amber-100/90">{engine.activeNotice.body}</p>
+          )}
+        </div>
+      </div>
+      <button
+        type="button"
+        aria-label={t('Dismiss notice', 'Isara ang abiso')}
+        onClick={engine.dismissNotice}
+        className="shrink-0 rounded-full p-1 text-amber-300 hover:bg-amber-900/70"
+      >
+        <X className="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
+    </div>
+  ) : null;
+
   // 2. Pre-Shift Setup Card (no open `vehicles` shift for `user.id`)
   if (!engine.activeShift) {
     return (
       <div className="min-h-dvh bg-slate-950 text-slate-50 flex flex-col">
         <DriverTopChrome isAdmin={isAdmin} signedIn onSignOut={() => void signOut()} />
+        {noticeBanner && <div className="mx-auto w-full max-w-lg px-4 pt-3">{noticeBanner}</div>}
 
         {engine.toast && (
           <div className="mx-auto w-full max-w-lg px-4 pt-3">
@@ -116,6 +142,7 @@ export function DriverApp() {
       />
 
       <main className="mx-auto w-full max-w-lg flex-1 px-4 py-3.5 space-y-3.5 pb-8">
+        {noticeBanner}
         {engine.toast && (
           <div
             role="status"

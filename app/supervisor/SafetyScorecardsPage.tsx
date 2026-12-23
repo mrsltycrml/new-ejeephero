@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Award, Download, Printer } from 'lucide-react';
+import { supabase } from '../core/supabase';
 import { computeDriverScorecards, downloadCsv } from '../core/transitMath';
 import { useI18n } from '../core/i18n';
-import type { SpeedEventRecord, TripViolationRecord, UserProfile } from '../core/types';
+import type { DriverScorecard, SpeedEventRecord, TripViolationRecord, UserProfile } from '../core/types';
 import type { PeriodFilter } from './supervisorConstants';
 import { Badge, Button, Card, EmptyState, PageHeader, Segmented, tdClass, thClass } from './ui';
 
@@ -15,11 +16,51 @@ interface SafetyScorecardsPageProps {
 export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: SafetyScorecardsPageProps) {
   const { t } = useI18n();
   const [period, setPeriod] = useState<PeriodFilter>('30d');
+  const [serverCards, setServerCards] = useState<DriverScorecard[] | null>(null);
 
-  const scorecards = useMemo(
+  useEffect(() => {
+    let active = true;
+    void supabase
+      .rpc('get_driver_safety_report_cards', { p_period: period })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error || !Array.isArray(data)) {
+          setServerCards(null);
+          return;
+        }
+        const mapped: DriverScorecard[] = data.map((raw) => {
+          const row = raw as Record<string, unknown>;
+          return {
+            driverId: String(row.driver_id ?? ''),
+            driverName: String(row.driver_name ?? 'Unnamed Driver'),
+            email: typeof row.email === 'string' ? row.email : null,
+            status: String(row.driver_status ?? 'approved') as DriverScorecard['status'],
+            score: Number(row.score ?? 100),
+            speedEventCount: Number(row.speed_event_count ?? 0),
+            speedDeductions: Number(row.speed_deductions ?? 0),
+            confirmedTripCuts: Number(row.confirmed_trip_cuts ?? 0),
+            pendingTripCuts: Number(row.pending_trip_cuts ?? 0),
+            tripCutDeductions: Number(row.trip_cut_deductions ?? 0),
+            totalDeductions: Number(row.total_deductions ?? 0),
+          };
+        });
+        // Guard against legacy 0-arg RPC response shape missing p_period columns.
+        if (mapped.length > 0 && !('speed_event_count' in (data[0] as Record<string, unknown>))) {
+          setServerCards(null);
+          return;
+        }
+        setServerCards(mapped);
+      });
+    return () => {
+      active = false;
+    };
+  }, [period, drivers.length, speedEvents.length, tripViolations.length]);
+
+  const fallbackCards = useMemo(
     () => computeDriverScorecards(drivers, speedEvents, tripViolations, period),
     [drivers, speedEvents, tripViolations, period],
   );
+  const scorecards = serverCards ?? fallbackCards;
 
   const summary = useMemo(() => {
     const activeDrivers = scorecards.filter(d => d.status !== 'pending');

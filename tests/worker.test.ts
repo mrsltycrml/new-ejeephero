@@ -27,6 +27,12 @@ test('asset gateway returns R2 JSON and genuine missing-file errors, never the a
   assert.ok(csp.includes("object-src 'none'"));
   assert.ok(csp.includes("frame-ancestors 'none'"));
   assert.ok(csp.includes("worker-src 'self' blob:"));
+  assert.ok(!csp.includes('openweathermap.org'), 'Browser CSP should not expose direct OpenWeather requests');
+
+  const weatherBadMethod=await worker.fetch(new Request('https://app.example/api/weather',{method:'POST'}),env);
+  assert.equal(weatherBadMethod.status,405);
+  const weatherMissingKey=await worker.fetch(new Request('https://app.example/api/weather'),env);
+  assert.equal(weatherMissingKey.status,503);
 
   const geoBadMethod=await worker.fetch(new Request('https://app.example/api/reverse-geocode?lat=14.5655&lon=121.0266',{method:'POST'}),env);
   assert.equal(geoBadMethod.status,405);

@@ -327,8 +327,37 @@ function buildCompactRatePromptAppendix(catalog: TransitCatalogSnapshot, now: nu
   ].join("\n");
 }
 
-function buildSmartTransitFallback(message: string, catalog: TransitCatalogSnapshot, now = Date.now()): string {
-  const tl = isTaglish(message);
+interface HeroBotExtraContext {
+  lang?: "en" | "fil";
+  weather?: { tempC: number; conditionLabel: string; advisory?: string } | null;
+  gps?: { latitude: number; longitude: number } | null;
+}
+
+function findNearestStopFromGps(
+  gps: { latitude: number; longitude: number } | null | undefined,
+  stops: Array<Record<string, unknown>>,
+): { name: string; meters: number } | null {
+  if (!gps || !Number.isFinite(gps.latitude) || !Number.isFinite(gps.longitude)) return null;
+  let best: { name: string; meters: number } | null = null;
+  for (const s of stops) {
+    const lat = Number(s.latitude);
+    const lng = Number(s.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    const meters = Math.round(haversineKm(gps.latitude, gps.longitude, lat, lng) * 1000);
+    if (!best || meters < best.meters) {
+      best = { name: String(s.name ?? "Designated stop"), meters };
+    }
+  }
+  return best;
+}
+
+function buildSmartTransitFallback(
+  message: string,
+  catalog: TransitCatalogSnapshot,
+  now = Date.now(),
+  extra?: HeroBotExtraContext,
+): string {
+  const tl = extra?.lang === "fil" || (extra?.lang !== "en" && isTaglish(message));
   const lower = message.toLowerCase();
   const activeRoutes = catalog.routes.filter(isPublishedRoute);
   const primaryRoute = activeRoutes[0] ?? null;
@@ -343,6 +372,16 @@ function buildSmartTransitFallback(message: string, catalog: TransitCatalogSnaps
     .sort((a, b) => Number(a.sequence_order ?? 0) - Number(b.sequence_order ?? 0));
 
   const vehicles = catalog.vehicles;
+
+  // 0. Live Weather query
+  if (extra?.weather && /\b(weather|panahon|rain|ulan|temp|temperature|forecast|hot|init)\b/i.test(lower)) {
+    const w = extra.weather;
+    const temp = Math.round(w.tempC);
+    const advisory = w.advisory ? ` ${w.advisory}` : "";
+    return tl
+      ? `Panahon sa Makati ngayon: ${temp}°C, ${w.conditionLabel}.${advisory}`
+      : `Makati weather right now: ${temp}°C, ${w.conditionLabel}.${advisory}`;
+  }
 
   // 1. Emergency / SOS / Hotlines
   if (/\b(sos|emergency|tulong|saklolo|accident|aksidente|breakdown|nasira|hotline|police|pulis|hospital|911)\b/i.test(lower)) {
@@ -477,6 +516,16 @@ function buildSmartTransitFallback(message: string, catalog: TransitCatalogSnaps
 
   // 5. Stops / Boarding / Loading Zones / Geofence
   if (/\b(stop|stops|terminal|sakayan|babaan|loading|board|boarding|geofence|nearest|malapit|legal|saan)\b/i.test(lower)) {
+    const nearest = findNearestStopFromGps(extra?.gps, routeStops);
+    if (nearest && /\b(nearest|pinakamalapit|closest|malapit)\b/i.test(lower)) {
+      const distLabel = nearest.meters >= 1000
+        ? `${(nearest.meters / 1000).toFixed(2)} km`
+        : `${nearest.meters} m`;
+      return tl
+        ? `Pinakamalapit na opisyal na sakayan mula sa iyong GPS: ${nearest.name} (~${distLabel}). Sumakay at bumaba lamang sa mga opisyal na designated stop.`
+        : `Nearest official loading stop from your GPS: ${nearest.name} (~${distLabel}). Please board and alight only at designated stops.`;
+    }
+
     const stopList = routeStops
       .slice(0, 12)
       .map((s, idx) => `${idx + 1}. ${String(s.name)}`)
@@ -521,7 +570,7 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "Request payload exceeds 16 KB limit." }, 413);
     }
 
-    let payload: { message?: unknown; history?: unknown };
+    let payload: { message?: unknown; history?: unknown; lang?: unknown; weather?: unknown; gps?: unknown };
     try {
       payload = JSON.parse(rawBody);
     } catch {
@@ -532,6 +581,45 @@ Deno.serve(async (req) => {
     if (!trimmedMessage || trimmedMessage.length > 2000) {
       return jsonResponse({ error: "Message is required (1 to 2000 characters)." }, 400);
     }
+
+    const preferredLang: "en" | "fil" | undefined =
+      payload?.lang === "fil" ? "fil" : payload?.lang === "en" ? "en" : undefined;
+
+    const rawWeather = payload?.weather as Record<string, unknown> | undefined;
+    const weatherContext =
+      rawWeather &&
+      typeof rawWeather === "object" &&
+      Number.isFinite(Number(rawWeather.tempC)) &&
+      typeof rawWeather.conditionLabel === "string"
+        ? {
+            tempC: Number(rawWeather.tempC),
+            conditionLabel: rawWeather.conditionLabel.slice(0, 60),
+            advisory:
+              typeof rawWeather.advisory === "string"
+                ? rawWeather.advisory.slice(0, 200)
+                : undefined,
+          }
+        : null;
+
+    const rawGps = payload?.gps as Record<string, unknown> | undefined;
+    const gpsContext =
+      rawGps &&
+      typeof rawGps === "object" &&
+      Number.isFinite(Number(rawGps.latitude)) &&
+      Number.isFinite(Number(rawGps.longitude)) &&
+      Math.abs(Number(rawGps.latitude)) <= 90 &&
+      Math.abs(Number(rawGps.longitude)) <= 180
+        ? {
+            latitude: Number(rawGps.latitude),
+            longitude: Number(rawGps.longitude),
+          }
+        : null;
+
+    const extraContext: HeroBotExtraContext = {
+      lang: preferredLang,
+      weather: weatherContext,
+      gps: gpsContext,
+    };
 
     const recentHistory = Array.isArray(payload?.history)
       ? payload.history
@@ -674,7 +762,33 @@ Deno.serve(async (req) => {
       }
     }
 
-    const systemPrompt = contextText + buildCompactRatePromptAppendix(catalog, now);
+    const extraPromptLines: string[] = [];
+    if (preferredLang === "fil") {
+      extraPromptLines.push("- Language preference: Reply in natural, concise Filipino/Taglish.");
+    } else if (preferredLang === "en") {
+      extraPromptLines.push("- Language preference: Reply in concise English.");
+    }
+    if (weatherContext) {
+      extraPromptLines.push(
+        `- Live Makati weather: ${Math.round(weatherContext.tempC)}°C, ${weatherContext.conditionLabel}${weatherContext.advisory ? `. Advisory: ${weatherContext.advisory}` : "."}`,
+      );
+    }
+    if (gpsContext) {
+      const routeStops = catalog.terminals.filter(
+        (s) => s.is_active !== false && !s.deleted_at && !s.is_sample,
+      );
+      const nearest = findNearestStopFromGps(gpsContext, routeStops);
+      if (nearest) {
+        const distLabel = nearest.meters >= 1000
+          ? `${(nearest.meters / 1000).toFixed(2)} km`
+          : `${nearest.meters} m`;
+        extraPromptLines.push(`- Nearest official loading stop to commuter GPS: ${nearest.name} (~${distLabel}).`);
+      }
+    }
+    const systemPrompt =
+      contextText +
+      buildCompactRatePromptAppendix(catalog, now) +
+      (extraPromptLines.length > 0 ? `\n${extraPromptLines.join("\n")}` : "");
     const deepseekApiKey = Deno.env.get("DEEPSEEK_API_KEY") ?? "";
 
     // 5. Primary LLM: DeepSeek Chat with 12-second timeout + automatic smart transit fallback
@@ -715,7 +829,7 @@ Deno.serve(async (req) => {
     }
 
     // 6. Smart deterministic transit fallback (English / Taglish grounded in live Supabase data)
-    const fallbackReply = buildSmartTransitFallback(trimmedMessage, catalog, now);
+    const fallbackReply = buildSmartTransitFallback(trimmedMessage, catalog, now, extraContext);
     return jsonResponse({ reply: fallbackReply, mode: "transit_fallback" });
   } catch {
     return jsonResponse(

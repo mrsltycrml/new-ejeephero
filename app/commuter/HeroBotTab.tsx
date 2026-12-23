@@ -164,6 +164,19 @@ export function HeroBotTab({
           message: trimmed,
           history: priorHistory,
           lang,
+          weather: weather
+            ? {
+                tempC: weather.tempC,
+                conditionLabel: weather.conditionLabel,
+                advisory: lang === 'fil' ? weather.commuterTipFil : weather.commuterTipEn,
+              }
+            : null,
+          gps: gps
+            ? {
+                latitude: gps.latitude,
+                longitude: gps.longitude,
+              }
+            : null,
         }),
         signal: AbortSignal.timeout(15000),
       });

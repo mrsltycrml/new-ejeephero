@@ -3,8 +3,6 @@ import { buildMakatiWeatherSnapshot, type MakatiWeatherSnapshot } from './weathe
 
 const WEATHER_CACHE_KEY = 'ejeephero_makati_weather_v1';
 const CACHE_TTL_MS = 10 * 60 * 1000;
-const MAKATI_LAT = 14.5665;
-const MAKATI_LON = 121.0298;
 
 function readCachedWeather(): MakatiWeatherSnapshot | null {
   if (typeof window === 'undefined') return null;
@@ -35,8 +33,6 @@ export function useMakatiWeather(enabled = true): MakatiWeatherSnapshot | null {
 
   useEffect(() => {
     if (!enabled) return;
-    const apiKey = import.meta.env.EXPO_PUBLIC_OPENWEATHER_API_KEY;
-    if (!apiKey || typeof apiKey !== 'string') return;
 
     let cancelled = false;
 
@@ -47,10 +43,10 @@ export function useMakatiWeather(enabled = true): MakatiWeatherSnapshot | null {
         return;
       }
       try {
-        const res = await fetch(
-          `https://api.openweathermap.org/data/2.5/weather?lat=${MAKATI_LAT}&lon=${MAKATI_LON}&units=metric&appid=${encodeURIComponent(apiKey)}`,
-          { signal: AbortSignal.timeout(8000) },
-        );
+        const res = await fetch('/api/weather', {
+          headers: { Accept: 'application/json' },
+          signal: AbortSignal.timeout(8000),
+        });
         if (!res.ok) return;
         const json = (await res.json()) as Parameters<typeof buildMakatiWeatherSnapshot>[0];
         const snapshot = buildMakatiWeatherSnapshot(json, Date.now());

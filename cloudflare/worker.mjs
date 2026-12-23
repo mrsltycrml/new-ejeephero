@@ -15,7 +15,7 @@ const CONTENT_SECURITY_POLICY = [
   "img-src 'self' data: blob: https://*.openfreemap.org",
   "font-src 'self' data: https://*.openfreemap.org",
   "worker-src 'self' blob:",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.openfreemap.org https://api.openweathermap.org",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.openfreemap.org",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -29,6 +29,53 @@ function applySecurityHeaders(headers) {
   headers.set('Content-Security-Policy', CONTENT_SECURITY_POLICY);
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   headers.set('Permissions-Policy', 'geolocation=(self), camera=(), microphone=()');
+}
+
+async function handleMakatiWeather(request, env) {
+  if (!['GET', 'HEAD'].includes(request.method)) {
+    return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+  }
+  const apiKey = env?.OPENWEATHER_API_KEY;
+  if (!apiKey || typeof apiKey !== 'string') {
+    const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    applySecurityHeaders(headers);
+    return new Response(JSON.stringify({ error: 'Weather service not configured.' }), {
+      status: 503,
+      headers,
+    });
+  }
+
+  const upstreamUrl = `https://api.openweathermap.org/data/2.5/weather?lat=14.5665&lon=121.0298&units=metric&appid=${encodeURIComponent(
+    apiKey,
+  )}`;
+
+  try {
+    const upstream = await fetch(upstreamUrl, {
+      cf: { cacheTtl: 600, cacheEverything: true },
+    });
+    const headers = new Headers({
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': upstream.ok ? 'public, max-age=600' : 'no-store',
+    });
+    applySecurityHeaders(headers);
+    if (!upstream.ok) {
+      return new Response(JSON.stringify({ error: 'Weather provider unavailable.' }), {
+        status: 502,
+        headers,
+      });
+    }
+    return new Response(request.method === 'HEAD' ? null : upstream.body, {
+      status: 200,
+      headers,
+    });
+  } catch {
+    const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    applySecurityHeaders(headers);
+    return new Response(JSON.stringify({ error: 'Weather request failed.' }), {
+      status: 502,
+      headers,
+    });
+  }
 }
 
 async function handleReverseGeocode(request, url) {
@@ -85,6 +132,10 @@ async function handleReverseGeocode(request, url) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    if (url.pathname === '/api/weather') {
+      return handleMakatiWeather(request, env);
+    }
 
     if (url.pathname === '/api/reverse-geocode') {
       return handleReverseGeocode(request, url);

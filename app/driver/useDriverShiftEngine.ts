@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../core/i18n';
+import { supabase } from '../core/supabase';
 import { fetchTransitCatalog, useBrowserGps } from '../core/transitStore';
 import type { GpsFix, RouteRecord, StopRecord } from '../core/types';
 import {
@@ -49,6 +50,13 @@ export function useDriverShiftEngine(params: {
   const [shiftDeductions, setShiftDeductions] = useState(0);
   const [overspeedCount, setOverspeedCount] = useState(0);
   const [toast, setToast] = useState<DriverToast | null>(null);
+  const [serviceNotice, setServiceNotice] = useState<{
+    id: string;
+    notice_type: string;
+    title: string;
+    body: string | null;
+  } | null>(null);
+  const [dismissedNoticeId, setDismissedNoticeId] = useState<string | null>(null);
   const [audioMuted, setAudioMuted] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem('ejeephero_driver_audio_muted_v1') === '1';
@@ -56,6 +64,39 @@ export function useDriverShiftEngine(params: {
       return false;
     }
   });
+
+  useEffect(() => {
+    if (!authorized) {
+      setServiceNotice(null);
+      return;
+    }
+    let alive = true;
+    const refreshNotices = async () => {
+      try {
+        const { data } = await supabase
+          .from('service_notices')
+          .select('id, notice_type, title, body')
+          .is('cancelled_at', null)
+          .gt('expires_at', new Date().toISOString())
+          .order('created_at', { ascending: false })
+          .limit(1);
+        if (!alive) return;
+        if (Array.isArray(data) && data.length > 0) {
+          setServiceNotice(data[0] as { id: string; notice_type: string; title: string; body: string | null });
+        } else {
+          setServiceNotice(null);
+        }
+      } catch {
+        // Optional notice fetch
+      }
+    };
+    void refreshNotices();
+    const timer = window.setInterval(() => void refreshNotices(), 60_000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [authorized]);
 
   const pendingOccupancyRef = useRef<number | null>(null);
   const occupancyFlushTimerRef = useRef<number | null>(null);
@@ -300,6 +341,12 @@ export function useDriverShiftEngine(params: {
   const activeRouteName =
     routes.find((r) => r.id === (activeShift?.route_id || selectedRouteId))?.name || 'Makati Route 1';
 
+  const activeNotice =
+    serviceNotice && serviceNotice.id !== dismissedNoticeId ? serviceNotice : null;
+  const dismissNotice = useCallback(() => {
+    setDismissedNoticeId(serviceNotice?.id ?? null);
+  }, [serviceNotice?.id]);
+
   return {
     routes, units, unitsLoading, selectedRouteId, setSelectedRouteId, bodyNumber, plateNumber,
     setUnitSelection, maxCapacity, setMaxCapacity, activeShift, activeRouteName, checkingShift,
@@ -317,6 +364,8 @@ export function useDriverShiftEngine(params: {
     weakGpsNearNextStop: telemetry.weakGpsNearNextStop,
     broadcastLocationLabel: telemetry.broadcastLocationLabel,
     headingLabel: telemetry.headingLabel,
+    activeNotice,
+    dismissNotice,
     toast, refreshUnits, handleEnableGps,
     handleStartShift, handleChangeOccupancy, handleDispatchIncident, handleConfirmEndShift,
   };
