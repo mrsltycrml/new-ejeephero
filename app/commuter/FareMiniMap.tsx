@@ -27,10 +27,29 @@ export function FareMiniMap({ routeCoords, originStop, destStop }: FareMiniMapPr
       style: MAP_STYLE_URL,
       center: [originStop.longitude, originStop.latitude],
       zoom: 13.5,
-      attributionControl: { compact: true },
+      attributionControl: false,
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-    map.on('load', () => setLoaded(true));
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
+
+    const collapseAttribution = () => {
+      requestAnimationFrame(() => {
+        containerRef.current?.querySelectorAll('.maplibregl-ctrl-attrib').forEach((el) => {
+          el.classList.remove('maplibregl-compact-show');
+          el.removeAttribute('open');
+        });
+      });
+    };
+    collapseAttribution();
+
+    map.on('style.load', () => {
+      collapseAttribution();
+      setLoaded(true);
+    });
+    map.on('load', () => {
+      collapseAttribution();
+      setLoaded(true);
+    });
     mapRef.current = map;
 
     return () => {

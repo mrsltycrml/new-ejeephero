@@ -82,6 +82,35 @@ export interface LiveVehicle extends GeoPoint {
   heading: number | null;
   accuracy: number | null;
   recorded_at: string;
+  driver_id?: string | null;
+  driver_name?: string | null;
+  shift_started_at?: string | null;
+}
+
+export type SpeedState = 'stopped' | 'cruising' | 'caution' | 'overspeed';
+
+export type SignalFreshness = 'live' | 'weak' | 'stale';
+
+export interface TrailPoint extends GeoPoint {
+  speedKph: number;
+  heading: number | null;
+  accuracy: number | null;
+  timestamp: number;
+}
+
+export interface TrackedVehicleTelemetry extends LiveVehicle {
+  speedState: SpeedState;
+  speedGaugePct: number;
+  peakSpeedKph: number;
+  headingDeg: number | null;
+  compassLabel: string | null;
+  nearestStop: StopRecord | null;
+  nearestStopMeters: number | null;
+  corridorPlaceLabel: string;
+  streetSegment: string | null;
+  signalFreshness: SignalFreshness;
+  ageSeconds: number;
+  trail: TrailPoint[];
 }
 
 export interface FareQuoteResult {

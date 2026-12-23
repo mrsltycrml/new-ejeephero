@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ejeephero-pwa-v1';
+const CACHE_NAME = 'ejeephero-pwa-v2';
 const PRECACHE_URLS = [
   '/manifest.json',
   '/icon-192.png',

@@ -1,5 +1,7 @@
-import { Settings, ShieldAlert } from 'lucide-react';
+import { BusFront, Monitor, Settings, ShieldAlert } from 'lucide-react';
+import { useAuth } from '../core/auth';
 import { useI18n } from '../core/i18n';
+import { navigateTo } from '../core/transitStore';
 
 interface CommuterHeaderProps {
   liveCount: number;
@@ -15,6 +17,7 @@ export function CommuterHeader({
   onOpenSos,
 }: CommuterHeaderProps) {
   const { t } = useI18n();
+  const { isAdmin, isApprovedDriver } = useAuth();
   const hasLive = liveCount > 0;
 
   return (
@@ -54,8 +57,31 @@ export function CommuterHeader({
           </div>
         </div>
 
-        {/* Right: Settings & high-contrast 1-tap SOS */}
-        <div className="flex shrink-0 items-center gap-2">
+        {/* Right: Optional quick portal switcher, Settings & high-contrast 1-tap SOS */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => navigateTo('/supervisor')}
+              aria-label={t('Open Supervisor Portal', 'Buksan ang Supervisor Portal')}
+              className="hidden h-10 items-center justify-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100 sm:inline-flex dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
+            >
+              <Monitor className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Supervisor</span>
+            </button>
+          )}
+          {!isAdmin && isApprovedDriver && (
+            <button
+              type="button"
+              onClick={() => navigateTo('/driver')}
+              aria-label={t('Open Driver Cockpit', 'Buksan ang Driver Cockpit')}
+              className="hidden h-10 items-center justify-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 sm:inline-flex dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+            >
+              <BusFront className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Driver</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onOpenSettings}

@@ -1,44 +1,91 @@
-# EjeepHero deployment checklist
+# EjeepHero Deployment & Cross-Platform Guide
 
-The Expo client, Supabase migrations, and build profiles are prepared in this repository. A production release still depends on applying the database migration and configuring operator-owned service data and accounts.
+EjeepHero v2 is a unified **Vite + React 19 + TypeScript + Tailwind CSS + MapLibre GL** Progressive Web App (PWA) deployed to **Cloudflare Workers + Static Assets** (`https://ejeephero.carlosbusuego15.workers.dev`) and backed by **Supabase** (`neifadvftploburrtfmb`).
 
-## Local checks
+One deployed HTTPS URL serves every role and device:
+- **Commuter:** `/` (no login required)
+- **Driver Cockpit:** `/driver` (requires approved driver account)
+- **Supervisor Portal:** `/supervisor` (requires approved admin/supervisor account)
+- **Account Sign-In / Sign-Up:** `/login` and `/register`
 
-For the Codex desktop browser, run `npm run preview:codex` from this directory. Once Metro is ready, open `http://localhost:8091` in the Codex browser. Keep the command running while using the preview. If port 8091 is already in use, use the existing preview or stop the process that owns it. CI mode disables automatic reload; refresh the browser to see changes. This browser preview cannot replace device testing for GPS or SMS.
+> **Important:** Live GPS (`navigator.geolocation`), Service Worker offline caching, Screen Wake Lock (`/driver`), and PWA "Install App" prompts all require **HTTPS** (or `localhost` during local development). Always test real mobile devices against the deployed Cloudflare Workers HTTPS URL.
+
+---
+
+## 1. Local Development & Checks
 
 ```sh
-npm ci
-npm test
-npx tsc --noEmit
-npx expo-doctor
+npm install
+npm run typecheck
+npm run test
+npm run build
 ```
 
-Copy `.env.example` to `.env` for local work. `.env` is ignored by Git. Only Supabase URL/publishable key and the OpenWeather key are read by the Expo client. Never put DeepSeek, Twilio, or Supabase service-role credentials in `EXPO_PUBLIC_*` variables or a mobile bundle.
+- Start dev server: `npm run dev`
+- Preview built bundle on LAN (note: HTTP LAN IPs disable GPS/install on phones unless tunnelled over HTTPS): `npm run preview:lan`
 
-## Supabase setup
+Copy `.env.example` to `.env` for local development. `.env` is ignored by Git. Only expose public client variables (`EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_OPENWEATHER_API_KEY`, `EXPO_PUBLIC_R2_PUBLIC_URL`, `EXPO_PUBLIC_PWA_URL`) in frontend builds. Never expose server-side secrets (`DEEPSEEK_API_KEY`, `CLERK_SECRET_KEY`, Twilio credentials, or Supabase service-role keys).
 
-Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` separately in the EAS `preview` and `production` environments. Use different Supabase projects and configure each environment's Clerk and R2 values independently. The repository does not create these projects or prevent two environments from being assigned the same URL; compare their values before building. The existing project is not automatically assigned to either environment.
+---
 
-1. Review the target project's migration history and apply the pending migrations in order. The fleet monitor uses measured GPS fields and the `vehicle_positions` Realtime publication. See [Supabase migration guidance](supabase/MIGRATIONS.md).
-2. Confirm the `routes` and `terminals` tables contain operator-verified stops, coordinates, fare rates, discount fares, and an effective date/source for each fare. The checked-in route data is starter data and must be verified before public use.
-3. Confirm eSAKAY's configured 20 km/h operator cap with the operator before the pilot. The current detector records operator-cap events after two eligible measured readings above 22 km/h. Road-specific monitoring would require official limits, their geographic coverage, and detector support.
-4. Create the initial admin through Supabase Authentication, verify the email, then promote that specific trusted account from the SQL Editor by setting its `profiles.is_admin` to `true` and `status` to `approved`. Do not allow public sign-up to assign admin access.
-5. Email confirmation is currently required. Configure the production Auth site URL, redirect URLs, email provider, and password reset settings before testing account creation.
-6. Deploy both Edge Functions: `herobot-chat` and `emergency-dispatch`. Add `DEEPSEEK_API_KEY` as a Supabase Function secret. For automated SOS SMS, add `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER` as Function secrets. Configure a Twilio sender approved for the destination countries. Set `SOS_AUTO_DISPATCH_ENABLED=true` only after operator approval. Otherwise, users can open the Messages composer and send the SMS themselves. Provider acceptance does not confirm delivery; partial or uncertain results offer the Messages fallback and may produce duplicates.
-7. Verify Edge Function JWT checks are enabled. The functions validate the signed-in user and use the user-scoped Supabase client; no service-role key is required in the app.
+## 2. Deploy to Cloudflare Workers (`npm run deploy`)
 
-## Native builds
+`wrangler.toml` deploys `./dist` via `cloudflare/worker.mjs` with SPA fallback routing, security headers, and R2 static asset support (`ejeephero-static`).
 
-The app identifiers are `com.ejeephero.mobile` for Android and iOS. Confirm ownership and store availability before publishing. Create EAS environment variables for the production and preview environments, then use the `preview` profile for internal APK distribution and `production` for store builds.
+```sh
+# 1. Authenticate Wrangler once (if not already signed in)
+npx wrangler login
 
-Store submissions also need signed store accounts, privacy disclosures for location and emergency-contact data, final icons/screenshots, and a user-facing privacy policy. Location collection is foreground-only in this release; do not describe the app as tracking drivers in the background.
+# 2. Build and deploy the v2 PWA to https://ejeephero.carlosbusuego15.workers.dev
+npm run deploy
+```
 
-## Objective validation
+After deploying, all connected devices pick up the updated service worker (`ejeephero-pwa-v2`) automatically on reload.
 
-- Fares use effective route-specific matrices and sourced ride distances. Load operator-approved LTFRB matrices, ride segments, and walking links before testing the fare, nearby boarding, and Walk & Save flows.
-- Waiting alerts use repeated stationary foreground GPS fixes inside sourced no-loading zones. Measure zone boundaries and verify designated stop guidance in the field.
-- Fleet accident and breakdown reports require passenger consent to share a current GPS fix. Verify the supervisor inbox, acknowledge and dispatch actions, and the resolution flow using approved staging accounts.
-- At shift close, each measured departure is checked separately against verified stop order. Uncertain trails or interrupted runs go to supervisor review. Use the disposable database fixture to test above-cap events and compare live speed with the vehicle speedometer during an authorized drive within the cap.
-- HeroBot uses the current fare matrix and verified route and stop data. A live arrival estimate requires a fresh, accurate, moving GPS fix on the verified direction. Check arrival predictions against observed arrivals in both directions.
-- Run `load-tests/supabase-read-load.js` against the passenger fleet snapshot with k6, a dedicated approved test account, and a production-like non-production project before claiming the 500-request-per-second target. Do not run load traffic against the live commuter database without operator approval.
-- Conduct field GPS tests, SMS delivery tests on real devices, integration tests against the deployed Supabase schema, and UAT/SUS with actual commuters and supervisors. These require real devices, production-like service configuration, and participants and cannot be established by a local bundle build.
+---
+
+## 3. Running & Installing on Each Platform
+
+### Android (Commuter, Driver, and Supervisor)
+1. Open **Google Chrome** or **Microsoft Edge** on Android.
+2. Visit:
+   - **Commuter:** `https://ejeephero.carlosbusuego15.workers.dev/`
+   - **Supervisor:** `https://ejeephero.carlosbusuego15.workers.dev/supervisor`
+   - **Driver:** `https://ejeephero.carlosbusuego15.workers.dev/driver`
+3. Install as an app:
+   - Tap **Settings → Install EjeepHero** (Commuter) or the **Install App** card inside the Supervisor sign-in gate / drawer (`Menu → Install EjeepHero Supervisor`).
+   - Or tap Chrome's menu (**⋮**) → **Install app** / **Add to Home screen**.
+4. Allow **Location (Precise)** when prompted for live GPS, geofence alerts, and Driver broadcasting. On mobile, Supervisor uses a compact KPI pill row, a stacked map + Life360 driver inspector, and a bottom navigation bar (`Live Map`, `SOS`, `Logs`, `Menu`).
+5. Long-pressing the installed app icon exposes quick shortcuts to **Live Map**, **Fare Matrix**, **Driver**, and **Supervisor**.
+
+*(Optional Android APK: if a native store-free `.apk` wrapper is needed, wrap the deployed HTTPS URL using PWABuilder — the manifest already includes `id`, `any`+`maskable` icons, `shortcuts`, and `display: standalone`.)*
+
+### iOS / iPadOS (Commuter, Driver, and Supervisor — Safari)
+No paid Apple Developer account is required.
+1. Open the URL directly in **Safari** (not an in-app browser like Messenger/Facebook/Chrome, which cannot add PWAs to the Home Screen):
+   - **Commuter:** `https://ejeephero.carlosbusuego15.workers.dev/`
+   - **Supervisor:** `https://ejeephero.carlosbusuego15.workers.dev/supervisor`
+   - **Driver:** `https://ejeephero.carlosbusuego15.workers.dev/driver`
+2. Tap the **Share** button (`⬆`) in Safari.
+3. Scroll down and tap **Add to Home Screen** → **Add**.
+4. Launch **EjeepHero** from your Home Screen and allow **Precise Location** when prompted.
+   - *Note on iOS SOS:* After the 5-second countdown, the alert dispatches to the Supervisor inbox automatically; if iOS Safari blocks an async `sms:` redirect, tap the large **"Tap to Send Cellular SMS Now"** button to open Messages pre-filled.
+   - *Note on Driver mode:* Keep the phone awake on its dashboard mount during shifts (Screen Wake Lock is requested automatically while the app is open).
+
+### Windows (Supervisor & Commuter Desktop App)
+1. Open **Microsoft Edge** or **Google Chrome** on Windows 10/11.
+2. Visit `https://ejeephero.carlosbusuego15.workers.dev/supervisor` (or `/` for Commuter preview).
+3. Install as a standalone Windows desktop app:
+   - Click the **Install** button inside the **Install EjeepHero Supervisor** card, or click the **Install icon** in the address bar (Edge: `Apps → Install this site as an app`; Chrome: `⋮ → Cast, save, and share → Install page as app`).
+4. Windows creates a dedicated app window (resizable across monitors with `orientation: any` and `window-controls-overlay` support) plus a Start Menu / taskbar shortcut for full-screen Life360 fleet monitoring, SOS dispatch, compliance logs, scorecards, roster management, and the QA & Defense Lab.
+
+---
+
+## 4. Supabase Backend Checklist
+
+1. Apply database migrations in order from `supabase/migrations/` (including `20261206030000_guest_passenger_read_access.sql` for guest commuter live tracking and `20261216010000_remake_auth_sos_and_qa.sql` for auth approval gates, guest `report_commuter_sos`, and `purge_qa_test_data`).
+2. Verify `routes.coordinates` and `terminals` contain operator-verified coordinates, radii, and fare matrices (`passenger_fare_matrices`). While `routes.coordinates` is empty, the app displays the verified fallback Route 1 reference polyline.
+3. Ensure Realtime is enabled for `vehicle_positions`, `vehicles`, `sos_events`, `speed_events`, and `trip_violations`.
+4. To create a Supervisor account: sign up via `/register`, verify email if required, then promote that trusted user in the Supabase SQL Editor by setting `profiles.is_admin = true`, `role = 'supervisor'` (or `'admin'`), and `status = 'approved'`.
+5. Keep `herobot-chat` Edge Function deployed with `DEEPSEEK_API_KEY` set as a Supabase Function secret.
+6. Use **Supervisor → QA & Defense Lab → 1 · Life360 Replay (`TEST-01`)** to test smooth gliding markers, heading cones, trails, and overspeed alerts indoors across Windows, Android, and iOS simultaneously, then click **Purge All `[TEST-01]` Data** when finished.

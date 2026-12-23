@@ -36,7 +36,7 @@ export function ActiveShiftHeader({
         : t('Waiting GPS', 'Walang GPS');
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-slate-950/95 backdrop-blur px-4 py-3 space-y-2.5">
+    <header className="safe-pt sticky top-0 z-30 space-y-2.5 border-b border-slate-800/90 bg-slate-950/95 px-4 py-3 backdrop-blur">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 ring-1 ring-emerald-400/40 text-emerald-300">

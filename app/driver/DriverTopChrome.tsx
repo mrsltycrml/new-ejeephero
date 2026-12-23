@@ -18,7 +18,7 @@ export function DriverTopChrome({
   const { lang, setLang, t } = useI18n();
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 bg-slate-950/95 px-4 py-3">
+    <header className="safe-pt flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 bg-slate-950/95 px-4 py-3">
       <div className="flex items-center gap-2.5 min-w-0">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 ring-1 ring-sky-400/35 text-sky-400">
           <Bus className="h-5 w-5" />

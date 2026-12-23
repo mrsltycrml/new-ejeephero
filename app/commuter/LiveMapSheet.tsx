@@ -1,5 +1,11 @@
-import { Bus, ChevronDown, ChevronUp, Clock, Info, Navigation } from 'lucide-react';
-import type { ActiveRideLink, LiveVehicle, StopRecord } from '../core/types';
+import { Bus, ChevronDown, ChevronLeft, ChevronUp, Clock, Info, Navigation } from 'lucide-react';
+import { Life360DriverCard } from '../core/Life360DriverCard';
+import { formatLiveAge } from '../core/liveTracking';
+import type {
+  ActiveRideLink,
+  StopRecord,
+  TrackedVehicleTelemetry,
+} from '../core/types';
 import { useI18n } from '../core/i18n';
 import { ROUTE1_OPERATING_HOURS } from './commuterHelpers';
 
@@ -7,29 +13,110 @@ interface LiveMapSheetProps {
   expanded: boolean;
   onToggle: () => void;
   hasGps: boolean;
+  stops: StopRecord[];
   activeStop: StopRecord | undefined;
+  activeStopNumber: number;
   walkDistanceLabel: string | null;
-  nextUnitEta: { vehicle: LiveVehicle; etaMinutes: number | null } | null;
+  vehicles: TrackedVehicleTelemetry[];
+  selectedVehicle: TrackedVehicleTelemetry | null;
+  selectedVehicleEta: number | null;
+  onSelectVehicle: (vehicle: TrackedVehicleTelemetry) => void;
+  onClearSelectedVehicle: () => void;
+  isFollowingSelected: boolean;
+  onToggleFollowSelected: () => void;
+  showTrails: boolean;
+  onToggleTrails: () => void;
+  nextUnitEta: { vehicle: TrackedVehicleTelemetry; etaMinutes: number | null } | null;
   activeRide: ActiveRideLink | null;
+  onSelectRide: (ride: ActiveRideLink) => void;
+  onEndRide: () => void;
   onOpenGuidelines: () => void;
   onOpenRidePicker: () => void;
 }
+
+const SPEED_DOT_CLASS = {
+  stopped: 'bg-slate-500',
+  cruising: 'bg-emerald-500',
+  caution: 'bg-amber-500',
+  overspeed: 'bg-red-600 animate-pulse',
+} as const;
+
+const SPEED_BADGE_CLASS = {
+  stopped: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
+  cruising: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+  caution: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300',
+  overspeed: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
+} as const;
 
 export function LiveMapSheet({
   expanded,
   onToggle,
   hasGps,
+  stops,
   activeStop,
+  activeStopNumber,
   walkDistanceLabel,
+  vehicles,
+  selectedVehicle,
+  selectedVehicleEta,
+  onSelectVehicle,
+  onClearSelectedVehicle,
+  isFollowingSelected,
+  onToggleFollowSelected,
+  showTrails,
+  onToggleTrails,
   nextUnitEta,
   activeRide,
+  onSelectRide,
+  onEndRide,
   onOpenGuidelines,
   onOpenRidePicker,
 }: LiveMapSheetProps) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+
+  if (selectedVehicle) {
+    const isLinkedRide = activeRide?.vehicleId === selectedVehicle.id;
+    return (
+      <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 mx-auto max-w-2xl px-3">
+        <div className="pointer-events-auto max-h-[62dvh] overflow-y-auto overscroll-contain rounded-3xl border border-slate-200/90 bg-white/97 p-4 shadow-2xl backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/97">
+          <button
+            type="button"
+            onClick={onClearSelectedVehicle}
+            className="mb-2 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+            <span>{t('All Live E-Jeeps & Stop', 'Lahat ng E-Jeep at Sakayan')}</span>
+          </button>
+
+          <Life360DriverCard
+            vehicle={selectedVehicle}
+            stops={stops}
+            variant="commuter"
+            isFollowing={isFollowingSelected}
+            onToggleFollow={onToggleFollowSelected}
+            showTrails={showTrails}
+            onToggleTrails={onToggleTrails}
+            onClose={onClearSelectedVehicle}
+            etaMinutes={selectedVehicleEta}
+            isLinkedRide={isLinkedRide}
+            onRecordRide={() =>
+              onSelectRide({
+                vehicleId: selectedVehicle.id,
+                bodyNumber: selectedVehicle.body_number,
+                plateNumber: selectedVehicle.plate_number,
+                autoDetected: false,
+                linkedAt: new Date().toISOString(),
+              })
+            }
+            onEndRide={onEndRide}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-7 z-20 mx-auto max-w-2xl px-3">
+    <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 mx-auto max-w-2xl px-3">
       <div className="pointer-events-auto overflow-hidden rounded-3xl border border-slate-200/90 bg-white/95 shadow-xl backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/95">
         <button
           type="button"
@@ -41,7 +128,7 @@ export function LiveMapSheet({
           <div className="flex w-full items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">
-                {activeStop?.sequence_order ?? 1}
+                {activeStopNumber}
               </span>
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
@@ -68,26 +155,50 @@ export function LiveMapSheet({
         </button>
 
         {expanded && (
-          <div className="space-y-2.5 border-t border-slate-200/80 px-4 py-3 dark:border-slate-800">
-            {nextUnitEta ? (
-              <div className="flex items-center justify-between gap-3 rounded-2xl bg-blue-50/90 px-3.5 py-2.5 dark:bg-blue-950/50">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <Bus className="h-5 w-5 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-blue-900 dark:text-blue-200">
-                      {t('Next E-Jeep:', 'Susunod na E-Jeep:')} {nextUnitEta.vehicle.body_number} ·{' '}
-                      {nextUnitEta.vehicle.plate_number}
-                    </p>
-                    <p className="text-[11px] tabular-nums text-blue-700 dark:text-blue-300">
-                      {Math.round(nextUnitEta.vehicle.speed ?? 0)} km/h ·{' '}
-                      {nextUnitEta.vehicle.passenger_count ?? 0}/{nextUnitEta.vehicle.max_capacity ?? 22}{' '}
-                      {t('passengers', 'sakay')}
-                    </p>
-                  </div>
+          <div className="max-h-[42dvh] space-y-2.5 overflow-y-auto overscroll-contain border-t border-slate-200/80 px-4 py-3 dark:border-slate-800">
+            {vehicles.length > 0 ? (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between px-0.5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    {t('Live E-Jeeps · Tap to track', 'Mga Live na E-Jeep · Pindutin')}
+                  </p>
+                  {nextUnitEta && nextUnitEta.etaMinutes != null && (
+                    <span className="text-[11px] font-bold tabular-nums text-blue-700 dark:text-blue-400">
+                      {t('Next ETA', 'Susunod')}: ~{nextUnitEta.etaMinutes} min
+                    </span>
+                  )}
                 </div>
-                <p className="shrink-0 text-base font-extrabold tabular-nums text-blue-700 dark:text-blue-300">
-                  {nextUnitEta.etaMinutes != null ? `~${nextUnitEta.etaMinutes}\u00A0min` : t('Live', 'Live')}
-                </p>
+
+                <div className="space-y-1.5">
+                  {vehicles.map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => onSelectVehicle(v)}
+                      className="flex w-full items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/90 px-3 py-2 text-left transition hover:border-blue-400 hover:bg-blue-50/70 dark:border-slate-800 dark:bg-slate-900/90 dark:hover:border-blue-600 dark:hover:bg-blue-950/40"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${SPEED_DOT_CLASS[v.speedState]}`} />
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-slate-900 dark:text-slate-50">
+                            {v.body_number} · <span className="font-mono font-medium text-slate-500 dark:text-slate-400">{v.plate_number}</span>
+                          </p>
+                          <p className="truncate text-[11px] text-slate-600 dark:text-slate-300">
+                            {v.corridorPlaceLabel}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${SPEED_BADGE_CLASS[v.speedState]}`}>
+                          {v.speedState === 'stopped' ? t('Stopped', 'Tigil') : `${Math.round(v.speed)} km/h`}
+                        </span>
+                        <p className="mt-0.5 text-[10px] tabular-nums text-slate-500 dark:text-slate-400">
+                          {v.passenger_count}/{v.max_capacity} · {formatLiveAge(v.recorded_at, Date.now(), lang)}
+                        </p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : (
               <div className="flex items-start gap-2 rounded-2xl bg-slate-100/90 px-3.5 py-2.5 text-xs text-slate-700 dark:bg-slate-900 dark:text-slate-300">
@@ -119,6 +230,11 @@ export function LiveMapSheet({
                   <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
                   {t('Record Ride', 'I-rekord ang Sakay')}
                 </button>
+              )}
+              {nextUnitEta && !vehicles.length && (
+                <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                  <Bus className="h-3.5 w-3.5" />
+                </span>
               )}
             </div>
           </div>

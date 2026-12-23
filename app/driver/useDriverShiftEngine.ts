@@ -73,6 +73,7 @@ export function useDriverShiftEngine(params: {
     visitedStopIds,
     setVisitedStopIds,
     onOverspeedLogged: handleOverspeedLogged,
+    onRequestGpsRefresh: gps.requestOnce,
     showToast,
   });
 
@@ -236,7 +237,10 @@ export function useDriverShiftEngine(params: {
     gpsFix: gps.fix, gpsError: gps.error, publishAgeSeconds: telemetry.publishAgeSeconds,
     telemetryError: telemetry.telemetryError, currentSpeedKph: telemetry.currentSpeedKph,
     safetyScore: Math.max(0, 100 - shiftDeductions), overspeedCount,
-    stopChecklistRows: telemetry.stopChecklistRows, toast, refreshUnits, handleEnableGps,
+    stopChecklistRows: telemetry.stopChecklistRows,
+    broadcastLocationLabel: telemetry.broadcastLocationLabel,
+    headingLabel: telemetry.headingLabel,
+    toast, refreshUnits, handleEnableGps,
     handleStartShift, handleChangeOccupancy, handleDispatchIncident, handleConfirmEndShift,
   };
 }

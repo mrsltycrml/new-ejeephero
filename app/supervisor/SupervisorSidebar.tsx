@@ -2,6 +2,7 @@ import {
   Map, ShieldAlert, Gauge, Award, Bus, FlaskConical,
   Sun, Moon, Monitor, LogOut, X, ExternalLink, Compass,
 } from 'lucide-react';
+import { InstallAppCard } from '../core/InstallAppCard';
 import { useTheme } from '../core/theme';
 import { useI18n } from '../core/i18n';
 import { navigateTo } from '../core/transitStore';
@@ -118,6 +119,8 @@ export function SupervisorSidebar({
       </nav>
 
       <div className="space-y-3 border-t border-slate-100 px-3 py-3 dark:border-slate-800">
+        <InstallAppCard roleLabel="Supervisor" compact />
+
         <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
           {themes.map(th => {
             const Icon = th.icon;
@@ -201,7 +204,15 @@ export function SupervisorSidebar({
       {drawerOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px]" onClick={onCloseDrawer} />
-          <div className="relative z-10 h-full">{sidebarBody}</div>
+          <div
+            className="relative z-10 h-full bg-white dark:bg-slate-900"
+            style={{
+              paddingTop: 'env(safe-area-inset-top, 0px)',
+              paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+            }}
+          >
+            {sidebarBody}
+          </div>
         </div>
       )}
     </>

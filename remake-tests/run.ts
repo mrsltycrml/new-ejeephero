@@ -17,12 +17,28 @@ import {
   SEPT_2026_FALLBACK_BRACKETS,
   SPEED_WARN_KPH,
 } from '../app/core/transitMath.ts';
+import {
+  appendVehicleTrail,
+  buildAccuracyCircleGeoJson,
+  buildSpeedColoredTrailGeoJson,
+  classifySignalFreshness,
+  classifySpeedState,
+  computeBearingDegrees,
+  describeCorridorLocation,
+  formatLiveAge,
+  headingToCompass,
+  normalizeDisplayStopNumber,
+  speedGaugePercent,
+  speedStateColor,
+} from '../app/core/liveTracking.ts';
+import { detectInstallPlatform } from '../app/core/pwaPlatform.ts';
 import type {
   GeoPoint,
   GpsFix,
   LiveVehicle,
   SpeedEventRecord,
   StopRecord,
+  TrailPoint,
   TripViolationRecord,
   UserProfile,
 } from '../app/core/types.ts';
@@ -407,4 +423,178 @@ test('vehicle ETA computes minutes along polyline and rejects vehicles past the 
     polyline,
   );
   assert.equal(passedEta, null);
+});
+
+test('Life360 speed classification, gauge %, bearing, compass, and signal freshness', () => {
+  assert.equal(classifySpeedState(0), 'stopped');
+  assert.equal(classifySpeedState(1.2), 'stopped');
+  assert.equal(classifySpeedState(1.5), 'cruising');
+  assert.equal(classifySpeedState(15), 'cruising');
+  assert.equal(classifySpeedState(18), 'caution');
+  assert.equal(classifySpeedState(20), 'caution');
+  assert.equal(classifySpeedState(20.1), 'overspeed');
+  assert.equal(classifySpeedState(null), 'stopped');
+
+  assert.equal(speedGaugePercent(0, 28), 0);
+  assert.equal(speedGaugePercent(14, 28), 50);
+  assert.equal(speedGaugePercent(40, 28), 100);
+  assert.equal(speedGaugePercent(null, 28), 0);
+
+  assert.equal(speedStateColor('stopped'), '#475569');
+  assert.equal(speedStateColor('cruising'), '#059669');
+  assert.equal(speedStateColor('caution'), '#D97706');
+  assert.equal(speedStateColor('overspeed'), '#DC2626');
+
+  // Due north bearing (~0 deg) and due east (~90 deg)
+  const north = computeBearingDegrees(
+    { latitude: 14.555, longitude: 121.03 },
+    { latitude: 14.56, longitude: 121.03 },
+  );
+  assert.ok(north !== null && (north < 1 || north > 359), `Expected ~0 deg, got ${north}`);
+  const east = computeBearingDegrees(
+    { latitude: 14.555, longitude: 121.03 },
+    { latitude: 14.555, longitude: 121.035 },
+  );
+  assert.ok(east !== null && east > 88 && east < 92, `Expected ~90 deg, got ${east}`);
+  // Tiny stationary step returns null
+  assert.equal(
+    computeBearingDegrees(
+      { latitude: 14.555, longitude: 121.03 },
+      { latitude: 14.555005, longitude: 121.03 },
+    ),
+    null,
+  );
+
+  assert.equal(headingToCompass(0), 'N');
+  assert.equal(headingToCompass(45), 'NE');
+  assert.equal(headingToCompass(90), 'E');
+  assert.equal(headingToCompass(180), 'S');
+  assert.equal(headingToCompass(270), 'W');
+  assert.equal(headingToCompass(359), 'N');
+  assert.equal(headingToCompass(null), null);
+
+  assert.equal(classifySignalFreshness(0), 'live');
+  assert.equal(classifySignalFreshness(15), 'live');
+  assert.equal(classifySignalFreshness(25), 'weak');
+  assert.equal(classifySignalFreshness(60), 'stale');
+
+  const now = 1_700_000_000_000;
+  assert.equal(formatLiveAge(now - 2_000, now, 'en'), 'Live now');
+  assert.equal(formatLiveAge(now - 2_000, now, 'fil'), 'Live ngayon');
+  assert.equal(formatLiveAge(now - 18_000, now, 'en'), '18s ago');
+  assert.equal(formatLiveAge(now - 125_000, now, 'en'), '2m ago');
+  assert.equal(formatLiveAge(now - 7_200_000, now, 'fil'), '2h nakalipas');
+});
+
+test('Life360 1-based stop numbering and corridor location descriptions', () => {
+  const zeroBasedStops: StopRecord[] = [
+    {
+      id: 'z0',
+      route_id: 'r1',
+      name: 'MRT BUENDIA HUB',
+      latitude: 14.5545,
+      longitude: 121.0308,
+      sequence_order: 0,
+      geofence_radius_meters: 45,
+    },
+    {
+      id: 'z1',
+      route_id: 'r1',
+      name: 'SM CYBER TWO / JUPITER BAY',
+      latitude: 14.5582,
+      longitude: 121.0285,
+      sequence_order: 1,
+      geofence_radius_meters: 45,
+    },
+  ];
+  assert.equal(normalizeDisplayStopNumber(zeroBasedStops[0], 0, zeroBasedStops), 1);
+  assert.equal(normalizeDisplayStopNumber(zeroBasedStops[1], 1, zeroBasedStops), 2);
+
+  const oneBasedStops: StopRecord[] = zeroBasedStops.map((s, i) => ({
+    ...s,
+    sequence_order: i + 1,
+  }));
+  assert.equal(normalizeDisplayStopNumber(oneBasedStops[0], 0, oneBasedStops), 1);
+  assert.equal(normalizeDisplayStopNumber(oneBasedStops[1], 1, oneBasedStops), 2);
+
+  const atStop = describeCorridorLocation(
+    { latitude: 14.55455, longitude: 121.03082 },
+    zeroBasedStops,
+  );
+  assert.equal(atStop.placeLabel, 'At MRT BUENDIA HUB');
+  assert.ok(atStop.nearestMeters !== null && atStop.nearestMeters <= 45);
+  assert.ok(atStop.streetSegment !== null);
+
+  const nearStop = describeCorridorLocation(
+    { latitude: 14.5565, longitude: 121.0308 },
+    zeroBasedStops,
+  );
+  assert.ok(nearStop.placeLabel.startsWith('Near MRT BUENDIA HUB · '));
+});
+
+test('Life360 trail deduplication, teleport rejection, gap reset, and GeoJSON builders', () => {
+  const baseMs = 1_700_000_000_000;
+  const p1: TrailPoint = { latitude: 14.555, longitude: 121.03, speedKph: 14, heading: 0, accuracy: 8, timestamp: baseMs };
+  const pTiny: TrailPoint = { ...p1, latitude: 14.555005, timestamp: baseMs + 2000 }; // < 3 m
+  const pOld: TrailPoint = { ...p1, latitude: 14.556, timestamp: baseMs - 1000 };
+  const pTeleport: TrailPoint = { ...p1, latitude: 14.6, timestamp: baseMs + 2000 }; // impossible jump
+  const p2: TrailPoint = { latitude: 14.5555, longitude: 121.03, speedKph: 19, heading: 0, accuracy: 8, timestamp: baseMs + 10_000 };
+  const p3: TrailPoint = { latitude: 14.556, longitude: 121.03, speedKph: 25, heading: 0, accuracy: 8, timestamp: baseMs + 20_000 };
+
+  let trail = appendVehicleTrail([], p1);
+  assert.equal(trail.length, 1);
+  trail = appendVehicleTrail(trail, pTiny);
+  assert.equal(trail.length, 1);
+  trail = appendVehicleTrail(trail, pOld);
+  assert.equal(trail.length, 1);
+  trail = appendVehicleTrail(trail, pTeleport);
+  assert.equal(trail.length, 1);
+  trail = appendVehicleTrail(trail, p2);
+  trail = appendVehicleTrail(trail, p3);
+  assert.equal(trail.length, 3);
+
+  const colored = buildSpeedColoredTrailGeoJson(trail);
+  assert.equal(colored.type, 'FeatureCollection');
+  assert.equal(colored.features.length, 2);
+  assert.equal(colored.features[0].properties?.severity, 'caution');
+  assert.equal(colored.features[1].properties?.severity, 'overspeed');
+
+  // > 5 min gap resets trail cleanly
+  const pAfterGap: TrailPoint = { ...p3, latitude: 14.557, timestamp: baseMs + 400_000 };
+  trail = appendVehicleTrail(trail, pAfterGap);
+  assert.equal(trail.length, 1);
+
+  // Accuracy circle GeoJSON closes cleanly and clamps radius
+  const circle = buildAccuracyCircleGeoJson({ latitude: 14.555, longitude: 121.03 }, 3, 24);
+  assert.equal(circle.properties?.radiusMeters, 8);
+  assert.equal(circle.geometry.coordinates[0].length, 25);
+  assert.deepEqual(circle.geometry.coordinates[0][0], circle.geometry.coordinates[0][24]);
+
+  const clampedMax = buildAccuracyCircleGeoJson({ latitude: 14.555, longitude: 121.03 }, 500, 16);
+  assert.equal(clampedMax.properties?.radiusMeters, 120);
+});
+
+test('detectInstallPlatform classifies Android, iOS Safari/other, Windows, desktop, and installed mode', () => {
+  const iosSafariUa =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+  const iosChromeUa =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1';
+  const iosFbInAppUa =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22B83 [FBAN/FBIOS;FBAV/490.0.0.0]';
+  const androidChromeUa =
+    'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+  const windowsEdgeUa =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0';
+  const macSafariUa =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15';
+
+  assert.equal(detectInstallPlatform(iosSafariUa, false), 'ios-safari');
+  assert.equal(detectInstallPlatform(iosChromeUa, false), 'ios-other');
+  assert.equal(detectInstallPlatform(iosFbInAppUa, false), 'ios-other');
+  assert.equal(detectInstallPlatform(androidChromeUa, false), 'android');
+  assert.equal(detectInstallPlatform(windowsEdgeUa, false), 'windows');
+  assert.equal(detectInstallPlatform(macSafariUa, false), 'desktop');
+  assert.equal(detectInstallPlatform(iosSafariUa, true), 'installed');
+  assert.equal(detectInstallPlatform(androidChromeUa, true), 'installed');
+  assert.equal(detectInstallPlatform(windowsEdgeUa, true), 'installed');
 });

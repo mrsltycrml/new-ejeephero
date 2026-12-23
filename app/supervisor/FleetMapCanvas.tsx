@@ -1,18 +1,34 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
+import { normalizeDisplayStopNumber } from '../core/liveTracking';
 import { OPERATOR_SPEED_CAP_KPH, SPEED_WARN_KPH } from '../core/transitMath';
 import { useTheme } from '../core/theme';
 import { useI18n } from '../core/i18n';
-import type { LiveVehicle, RouteRecord, StopRecord } from '../core/types';
-import { normalizeRouteCoordinates, QA_BODY_NUMBER } from './supervisorConstants';
-import { cx } from './ui';
+import {
+  createVehicleMarkerEngine,
+  syncAccuracyCircleLayer,
+  syncVehicleTrailLayers,
+} from '../core/vehicleMarkerEngine';
+import type {
+  IncidentRecord,
+  RouteRecord,
+  StopRecord,
+  TrackedVehicleTelemetry,
+} from '../core/types';
+import { normalizeRouteCoordinates } from './supervisorConstants';
 
 interface FleetMapCanvasProps {
+  isActive: boolean;
   routes: RouteRecord[];
   stops: StopRecord[];
-  vehicles: LiveVehicle[];
+  vehicles: TrackedVehicleTelemetry[];
+  incidents?: IncidentRecord[];
   selectedVehicleId: string | null;
-  onSelectVehicle: (vehicle: LiveVehicle) => void;
+  followVehicleId: string | null;
+  onStopFollow: () => void;
+  showTrails: boolean;
+  fitFleetSignal: number;
+  onSelectVehicle: (vehicle: TrackedVehicleTelemetry) => void;
 }
 
 const LIGHT_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
@@ -30,15 +46,21 @@ function hasWebGlSupport(): boolean {
 export function speedBucket(speedKph: number | null | undefined): 'safe' | 'warn' | 'over' {
   const s = typeof speedKph === 'number' && Number.isFinite(speedKph) ? speedKph : 0;
   if (s > OPERATOR_SPEED_CAP_KPH) return 'over';
-  if (s > SPEED_WARN_KPH) return 'warn';
+  if (s >= SPEED_WARN_KPH) return 'warn';
   return 'safe';
 }
 
 export function FleetMapCanvas({
+  isActive,
   routes,
   stops,
   vehicles,
+  incidents = [],
   selectedVehicleId,
+  followVehicleId,
+  onStopFollow,
+  showTrails,
+  fitFleetSignal,
   onSelectVehicle,
 }: FleetMapCanvasProps) {
   const { isDark } = useTheme();
@@ -46,11 +68,16 @@ export function FleetMapCanvas({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const stopMarkersRef = useRef<maplibregl.Marker[]>([]);
-  const vehicleMarkersRef = useRef<maplibregl.Marker[]>([]);
+  const incidentMarkersRef = useRef<maplibregl.Marker[]>([]);
+  const markerEngineRef = useRef<ReturnType<typeof createVehicleMarkerEngine> | null>(null);
+  const currentStyleRef = useRef<string>(isDark ? DARK_STYLE : LIGHT_STYLE);
+  const hasFittedRef = useRef(false);
   const selectRef = useRef(onSelectVehicle);
   selectRef.current = onSelectVehicle;
+  const stopFollowRef = useRef(onStopFollow);
+  stopFollowRef.current = onStopFollow;
 
-  const [mapReady, setMapReady] = useState(false);
+  const [styleSeq, setStyleSeq] = useState(0);
   const [fallbackMode, setFallbackMode] = useState(() => !hasWebGlSupport());
 
   const routeLine = useMemo(
@@ -58,20 +85,41 @@ export function FleetMapCanvas({
     [routes],
   );
 
-  // Initialize or recreate MapLibre when theme switches.
+  const orderedStops = useMemo(
+    () => [...stops].sort((a, b) => (a.sequence_order ?? 0) - (b.sequence_order ?? 0)),
+    [stops],
+  );
+
+  const selectedVehicle = useMemo(
+    () => (selectedVehicleId ? vehicles.find((v) => v.id === selectedVehicleId) ?? null : null),
+    [vehicles, selectedVehicleId],
+  );
+
+  const openIncidents = useMemo(
+    () =>
+      incidents.filter(
+        (inc) =>
+          inc.status !== 'resolved' &&
+          Number.isFinite(inc.latitude) &&
+          Number.isFinite(inc.longitude),
+      ),
+    [incidents],
+  );
+
+  // Initialize MapLibre once
   useEffect(() => {
-    if (fallbackMode || !containerRef.current) return;
-    let cancelled = false;
-    setMapReady(false);
+    if (fallbackMode || !containerRef.current || mapRef.current) return;
+    const initialStyle = isDark ? DARK_STYLE : LIGHT_STYLE;
+    currentStyleRef.current = initialStyle;
 
     let map: maplibregl.Map;
     try {
       map = new maplibregl.Map({
         container: containerRef.current,
-        style: isDark ? DARK_STYLE : LIGHT_STYLE,
+        style: initialStyle,
         center: [121.0295, 14.5665],
-        zoom: 13.8,
-        attributionControl: { compact: true },
+        zoom: 13.6,
+        attributionControl: false,
       });
     } catch {
       setFallbackMode(true);
@@ -80,74 +128,134 @@ export function FleetMapCanvas({
 
     mapRef.current = map;
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-right');
 
-    map.once('load', () => {
-      if (cancelled) return;
-      setMapReady(true);
+    const collapseAttribution = () => {
+      requestAnimationFrame(() => {
+        containerRef.current?.querySelectorAll('.maplibregl-ctrl-attrib').forEach((el) => {
+          el.classList.remove('maplibregl-compact-show');
+          el.removeAttribute('open');
+        });
+      });
+    };
+    collapseAttribution();
+
+    map.on('style.load', () => {
+      collapseAttribution();
+      setStyleSeq((n) => n + 1);
+    });
+    map.on('load', collapseAttribution);
+    map.on('dragstart', () => {
+      stopFollowRef.current();
     });
     map.on('error', () => {
-      // Suppress noisy style tile errors in offline/headless previews without crashing.
+      // Suppress transient style/tile errors in offline/headless previews without crashing.
+    });
+
+    markerEngineRef.current = createVehicleMarkerEngine(map, {
+      showDriverName: true,
+      onSelect: (v) => selectRef.current(v),
     });
 
     return () => {
-      cancelled = true;
-      stopMarkersRef.current.forEach(m => m.remove());
+      markerEngineRef.current?.clear();
+      markerEngineRef.current = null;
+      stopMarkersRef.current.forEach((m) => m.remove());
       stopMarkersRef.current = [];
-      vehicleMarkersRef.current.forEach(m => m.remove());
-      vehicleMarkersRef.current = [];
+      incidentMarkersRef.current.forEach((m) => m.remove());
+      incidentMarkersRef.current = [];
       map.remove();
       mapRef.current = null;
+      setStyleSeq(0);
     };
-  }, [isDark, fallbackMode]);
+  }, [fallbackMode]);
 
-  // Draw Makati Route 1 polyline once map is ready.
+  // Resize MapLibre when returning from another sidebar page
+  useEffect(() => {
+    if (!isActive || !mapRef.current) return;
+    requestAnimationFrame(() => {
+      mapRef.current?.resize();
+    });
+  }, [isActive]);
+
+  // Cleanly swap light/dark style without tearing down map instance
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady) return;
+    if (!map) return;
+    const nextStyle = isDark ? DARK_STYLE : LIGHT_STYLE;
+    if (currentStyleRef.current === nextStyle) return;
+    currentStyleRef.current = nextStyle;
+    map.setStyle(nextStyle);
+  }, [isDark]);
+
+  // Draw Makati Route 1 polyline once style is ready
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || styleSeq === 0) return;
     const sourceId = 'supervisor-route1';
     const geojson = {
       type: 'Feature' as const,
       properties: {},
       geometry: { type: 'LineString' as const, coordinates: routeLine },
     };
-    const existing = map.getSource(sourceId) as maplibregl.GeoJSONSource | undefined;
-    if (existing) {
-      existing.setData(geojson);
-    } else {
-      map.addSource(sourceId, { type: 'geojson', data: geojson });
-      map.addLayer({
-        id: 'supervisor-route1-halo',
-        type: 'line',
-        source: sourceId,
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': isDark ? '#0f172a' : '#ffffff', 'line-width': 7, 'line-opacity': 0.85 },
-      });
-      map.addLayer({
-        id: 'supervisor-route1-line',
-        type: 'line',
-        source: sourceId,
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#0066CC', 'line-width': 4, 'line-opacity': 0.92 },
-      });
+    try {
+      const existing = map.getSource(sourceId) as maplibregl.GeoJSONSource | undefined;
+      if (existing) {
+        existing.setData(geojson);
+      } else {
+        map.addSource(sourceId, { type: 'geojson', data: geojson });
+        map.addLayer({
+          id: 'supervisor-route1-halo',
+          type: 'line',
+          source: sourceId,
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': isDark ? '#0f172a' : '#ffffff', 'line-width': 7, 'line-opacity': 0.85 },
+        });
+        map.addLayer({
+          id: 'supervisor-route1-line',
+          type: 'line',
+          source: sourceId,
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': '#0066CC', 'line-width': 4, 'line-opacity': 0.92 },
+        });
+      }
+    } catch {
+      // Safe guard during style transitions
     }
-  }, [mapReady, routeLine, isDark]);
+  }, [styleSeq, routeLine, isDark]);
 
-  // Render designated stop pins.
+  // Speed-colored trails & selected-vehicle GPS accuracy halo
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady) return;
-    stopMarkersRef.current.forEach(m => m.remove());
+    if (!map || styleSeq === 0) return;
+    syncVehicleTrailLayers(map, vehicles, selectedVehicleId, showTrails);
+    syncAccuracyCircleLayer(map, selectedVehicle);
+  }, [styleSeq, vehicles, selectedVehicleId, selectedVehicle, showTrails]);
+
+  // Smooth animated Life360 vehicle pins
+  useEffect(() => {
+    if (!markerEngineRef.current) return;
+    markerEngineRef.current.sync(vehicles, selectedVehicleId);
+  }, [vehicles, selectedVehicleId]);
+
+  // Designated stop pins (1-based numbering)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    stopMarkersRef.current.forEach((m) => m.remove());
     stopMarkersRef.current = [];
 
-    stops.forEach((stop, idx) => {
+    orderedStops.forEach((stop, idx) => {
       if (!Number.isFinite(stop.latitude) || !Number.isFinite(stop.longitude)) return;
+      const num = normalizeDisplayStopNumber(stop, idx, orderedStops);
       const el = document.createElement('div');
-      el.className = 'flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-emerald-600 text-[10px] font-bold text-white shadow-md dark:border-slate-900';
-      el.textContent = String(idx + 1);
+      el.className =
+        'flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-emerald-600 text-[10px] font-bold text-white shadow-md dark:border-slate-900';
+      el.textContent = String(num);
       el.title = stop.name;
 
       const popup = new maplibregl.Popup({ offset: 14, closeButton: false }).setText(
-        `#${idx + 1} ${stop.name}`,
+        `#${num} ${stop.name}`,
       );
       const marker = new maplibregl.Marker({ element: el })
         .setLngLat([stop.longitude, stop.latitude])
@@ -155,68 +263,108 @@ export function FleetMapCanvas({
         .addTo(map);
       stopMarkersRef.current.push(marker);
     });
-  }, [mapReady, stops]);
 
-  // Render color-coded live vehicle markers.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !mapReady) return;
-    vehicleMarkersRef.current.forEach(m => m.remove());
-    vehicleMarkersRef.current = [];
-
-    vehicles.forEach(v => {
-      if (!Number.isFinite(v.latitude) || !Number.isFinite(v.longitude)) return;
-      const speed = typeof v.speed === 'number' && Number.isFinite(v.speed) ? v.speed : 0;
-      const bucket = speedBucket(speed);
-      const selected = v.id === selectedVehicleId;
-      const isQa = v.body_number?.toUpperCase() === QA_BODY_NUMBER;
-
-      const el = document.createElement('button');
-      el.type = 'button';
-      el.setAttribute('aria-label', `${v.body_number} ${Math.round(speed)} km/h`);
-      const bg = bucket === 'over' ? 'bg-red-600' : bucket === 'warn' ? 'bg-amber-500 text-slate-950' : 'bg-emerald-600';
-      el.className = cx(
-        'relative flex items-center gap-1 rounded-full border-2 px-2.5 py-1 text-[11px] font-bold text-white shadow-lg transition-transform hover:scale-105',
-        bg,
-        selected ? 'border-white ring-2 ring-[#0066CC] scale-105' : 'border-white/90 dark:border-slate-900',
-      );
-
-      if (bucket === 'over') {
-        const pulse = document.createElement('span');
-        pulse.className = 'pointer-events-none absolute -inset-1.5 animate-ping rounded-full bg-red-500/60';
-        el.appendChild(pulse);
-      }
-
-      const labelSpan = document.createElement('span');
-      labelSpan.className = 'relative z-10 whitespace-nowrap tabular-nums';
-      labelSpan.textContent = `${isQa ? '[TEST] ' : ''}${v.body_number} · ${Math.round(speed)} km/h`;
-      el.appendChild(labelSpan);
-
-      el.addEventListener('click', ev => {
-        ev.stopPropagation();
-        selectRef.current(v);
+    if (orderedStops.length >= 2 && !hasFittedRef.current) {
+      hasFittedRef.current = true;
+      const bounds = new maplibregl.LngLatBounds();
+      orderedStops.forEach((s) => bounds.extend([s.longitude, s.latitude]));
+      routeLine.forEach((pt) => bounds.extend(pt));
+      map.fitBounds(bounds, {
+        padding: { top: 68, bottom: 56, left: 56, right: 64 },
+        maxZoom: 14.8,
+        duration: 0,
       });
+    }
+  }, [orderedStops, routeLine]);
 
-      const marker = new maplibregl.Marker({ element: el })
-        .setLngLat([v.longitude, v.latitude])
-        .addTo(map);
-      vehicleMarkersRef.current.push(marker);
-    });
-  }, [mapReady, vehicles, selectedVehicleId]);
-
-  // Smoothly pan to selected vehicle.
+  // Open SOS & fleet incident pins on supervisor map
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady || !selectedVehicleId) return;
-    const found = vehicles.find(v => v.id === selectedVehicleId);
+    if (!map) return;
+    incidentMarkersRef.current.forEach((m) => m.remove());
+    incidentMarkersRef.current = [];
+
+    openIncidents.forEach((inc) => {
+      const isSos = inc.incident_type === 'passenger_sos' || inc.incident_type === 'accident';
+      const el = document.createElement('div');
+      el.className = 'relative flex h-6 w-6 cursor-pointer items-center justify-center';
+      el.title = `${inc.incident_type.toUpperCase()} · ${inc.vehicle_body_number || 'Commuter'}`;
+
+      const ping = document.createElement('span');
+      ping.className = `absolute inset-0 animate-ping rounded-full ${isSos ? 'bg-red-500/60' : 'bg-amber-400/60'}`;
+
+      const dot = document.createElement('span');
+      dot.className = `relative flex h-5 w-5 items-center justify-center rounded-full border-2 border-white text-[10px] font-black text-white shadow-md ${isSos ? 'bg-red-600' : 'bg-amber-500'}`;
+      dot.textContent = '!';
+
+      el.append(ping, dot);
+
+      const popupText = [
+        inc.incident_type.replace('_', ' ').toUpperCase(),
+        inc.vehicle_body_number ? `Unit: ${inc.vehicle_body_number}` : null,
+        inc.notes || null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+
+      const popup = new maplibregl.Popup({ offset: 14, closeButton: false }).setText(popupText);
+      incidentMarkersRef.current.push(
+        new maplibregl.Marker({ element: el })
+          .setLngLat([inc.longitude, inc.latitude])
+          .setPopup(popup)
+          .addTo(map),
+      );
+    });
+  }, [openIncidents]);
+
+  // Smooth pan to selected vehicle
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !selectedVehicleId) return;
+    const found = vehicles.find((v) => v.id === selectedVehicleId);
     if (found && Number.isFinite(found.latitude) && Number.isFinite(found.longitude)) {
-      map.easeTo({ center: [found.longitude, found.latitude], zoom: Math.max(map.getZoom(), 14.5), duration: 500 });
+      map.easeTo({
+        center: [found.longitude, found.latitude],
+        zoom: Math.max(map.getZoom(), 15.2),
+        duration: 550,
+      });
     }
-  }, [selectedVehicleId, mapReady, vehicles]);
+  }, [selectedVehicleId]);
+
+  // Active camera follow lock
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !followVehicleId) return;
+    const target = vehicles.find((v) => v.id === followVehicleId);
+    if (target && Number.isFinite(target.latitude) && Number.isFinite(target.longitude)) {
+      map.easeTo({
+        center: [target.longitude, target.latitude],
+        zoom: Math.max(map.getZoom(), 15.6),
+        duration: 650,
+      });
+    }
+  }, [vehicles, followVehicleId]);
+
+  // Fit Fleet button signal
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || fitFleetSignal === 0) return;
+    if (vehicles.length === 0) {
+      map.flyTo({ center: [121.0295, 14.5665], zoom: 13.8, duration: 600 });
+      return;
+    }
+    if (vehicles.length === 1) {
+      map.flyTo({ center: [vehicles[0].longitude, vehicles[0].latitude], zoom: 15.6, duration: 650 });
+      return;
+    }
+    const bounds = new maplibregl.LngLatBounds();
+    vehicles.forEach((v) => bounds.extend([v.longitude, v.latitude]));
+    map.fitBounds(bounds, { padding: 80, maxZoom: 16, duration: 700 });
+  }, [fitFleetSignal]);
 
   if (fallbackMode) {
     return (
-      <div className="flex h-full min-h-[460px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-100 p-6 text-center dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex h-full min-h-[340px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-100 p-6 text-center sm:min-h-[460px] dark:border-slate-800 dark:bg-slate-900">
         <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
           {t('Makati Route 1 Corridor Preview (WebGL Unavailable)', 'Makati Route 1 Corridor (Walang WebGL)')}
         </p>
@@ -227,5 +375,5 @@ export function FleetMapCanvas({
     );
   }
 
-  return <div ref={containerRef} className="h-full min-h-[460px] w-full rounded-2xl overflow-hidden" />;
+  return <div ref={containerRef} className="h-full min-h-[340px] w-full overflow-hidden rounded-2xl sm:min-h-[460px]" />;
 }

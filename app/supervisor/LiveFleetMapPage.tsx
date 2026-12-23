@@ -1,40 +1,102 @@
 import { useMemo, useState } from 'react';
-import { Gauge, Users, Crosshair, Clock, ExternalLink, PowerOff, X, Radio } from 'lucide-react';
+import {
+  AlertTriangle,
+  Maximize2,
+  Radio,
+  Route,
+  Search,
+} from 'lucide-react';
+import { Life360DriverCard } from '../core/Life360DriverCard';
+import { formatLiveAge } from '../core/liveTracking';
 import { supabase } from '../core/supabase';
 import { OPERATOR_SPEED_CAP_KPH, SPEED_WARN_KPH } from '../core/transitMath';
 import { useI18n } from '../core/i18n';
-import type { LiveVehicle, RouteRecord, StopRecord } from '../core/types';
-import { FleetMapCanvas, speedBucket } from './FleetMapCanvas';
+import type {
+  IncidentRecord,
+  RouteRecord,
+  StopRecord,
+  TrackedVehicleTelemetry,
+} from '../core/types';
+import { FleetMapCanvas } from './FleetMapCanvas';
 import { ServiceNoticeBar } from './ServiceNoticeBar';
 import { QA_BODY_NUMBER } from './supervisorConstants';
-import { Badge, Button, cx, errorText, formatAge, formatTime, Notice } from './ui';
+import { Badge, cx, errorText, Notice } from './ui';
+
+type RosterFilter = 'all' | 'moving' | 'stopped' | 'overspeed';
 
 interface LiveFleetMapPageProps {
+  isActive: boolean;
   routes: RouteRecord[];
   stops: StopRecord[];
-  vehicles: LiveVehicle[];
+  vehicles: TrackedVehicleTelemetry[];
+  incidents: IncidentRecord[];
   onRefresh: () => void;
 }
 
-export function LiveFleetMapPage({ routes, stops, vehicles, onRefresh }: LiveFleetMapPageProps) {
-  const { t } = useI18n();
+const ROSTER_SPEED_CLASS = {
+  stopped: 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-100',
+  cruising: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+  caution: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300',
+  overspeed: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
+} as const;
+
+export function LiveFleetMapPage({
+  isActive,
+  routes,
+  stops,
+  vehicles,
+  incidents,
+  onRefresh,
+}: LiveFleetMapPageProps) {
+  const { lang, t } = useI18n();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [followId, setFollowId] = useState<string | null>(null);
+  const [showTrails, setShowTrails] = useState(true);
+  const [fitFleetSignal, setFitFleetSignal] = useState(0);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filter, setFilter] = useState<RosterFilter>('all');
   const [endingShift, setEndingShift] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
 
   const selectedVehicle = useMemo(
-    () => vehicles.find(v => v.id === selectedId) ?? null,
+    () => vehicles.find((v) => v.id === selectedId) ?? null,
     [vehicles, selectedId],
   );
 
-  const handleForceEndShift = async (vehicle: LiveVehicle) => {
+  const openIncidentCount = useMemo(
+    () => incidents.filter((i) => i.status !== 'resolved').length,
+    [incidents],
+  );
+
+  const filteredRoster = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return vehicles.filter((v) => {
+      if (filter === 'moving' && v.speedState === 'stopped') return false;
+      if (filter === 'stopped' && v.speedState !== 'stopped') return false;
+      if (filter === 'overspeed' && v.speedState !== 'overspeed') return false;
+      if (!q) return true;
+      return (
+        v.body_number.toLowerCase().includes(q) ||
+        (v.plate_number || '').toLowerCase().includes(q) ||
+        (v.driver_name || '').toLowerCase().includes(q) ||
+        v.corridorPlaceLabel.toLowerCase().includes(q)
+      );
+    });
+  }, [vehicles, searchQuery, filter]);
+
+  const handleForceEndShift = async (vehicle: TrackedVehicleTelemetry) => {
     setEndingShift(true);
     setActionMsg(null);
     try {
-      const { error } = await supabase.rpc('admin_force_end_shift', { target_vehicle_id: vehicle.id });
+      const { error } = await supabase.rpc('admin_force_end_shift', {
+        target_vehicle_id: vehicle.id,
+      });
       if (error) throw error;
       setSelectedId(null);
-      setActionMsg(t(`Ended shift for ${vehicle.body_number}.`, `Tinapos ang shift ng ${vehicle.body_number}.`));
+      setFollowId(null);
+      setActionMsg(
+        t(`Ended shift for ${vehicle.body_number}.`, `Tinapos ang shift ng ${vehicle.body_number}.`),
+      );
       onRefresh();
     } catch (err) {
       setActionMsg(errorText(err, t('Unable to end shift.', 'Hindi matapos ang shift.')));
@@ -43,177 +105,226 @@ export function LiveFleetMapPage({ routes, stops, vehicles, onRefresh }: LiveFle
     }
   };
 
+  const filterChips: Array<{ id: RosterFilter; label: string }> = [
+    { id: 'all', label: t('All', 'Lahat') },
+    { id: 'moving', label: t('Moving', 'Bumabiyahe') },
+    { id: 'stopped', label: t('Stopped', 'Tigil') },
+    { id: 'overspeed', label: t('Overspeed', 'Mabilis') },
+  ];
+
   return (
     <div className="flex flex-col gap-4">
       <ServiceNoticeBar routes={routes} />
       {actionMsg && <Notice tone="neutral">{actionMsg}</Notice>}
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_320px]">
-        <div className="relative h-[560px] rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 xl:h-[calc(100vh-290px)] xl:min-h-[520px]">
-          <FleetMapCanvas
-            routes={routes}
-            stops={stops}
-            vehicles={vehicles}
-            selectedVehicleId={selectedId}
-            onSelectVehicle={v => setSelectedId(v.id)}
-          />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_360px]">
+        <div className="relative flex flex-col gap-3 md:block">
+          <div className="relative h-[52dvh] min-h-[340px] rounded-2xl border border-slate-200 bg-white shadow-sm sm:h-[520px] xl:h-[calc(100vh-260px)] xl:min-h-[540px] dark:border-slate-800 dark:bg-slate-900">
+            <FleetMapCanvas
+              isActive={isActive}
+              routes={routes}
+              stops={stops}
+              vehicles={vehicles}
+              incidents={incidents}
+              selectedVehicleId={selectedId}
+              followVehicleId={followId}
+              onStopFollow={() => setFollowId(null)}
+              showTrails={showTrails}
+              fitFleetSignal={fitFleetSignal}
+              onSelectVehicle={(v) => setSelectedId(v.id)}
+            />
 
-          <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-white/95 px-3 py-1.5 text-[11px] font-semibold shadow-sm backdrop-blur dark:border-slate-700/80 dark:bg-slate-900/95">
-            <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-              &le; {SPEED_WARN_KPH} km/h
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
-              <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
-              {SPEED_WARN_KPH}–{OPERATOR_SPEED_CAP_KPH} km/h
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-red-700 dark:text-red-400">
-              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-600" />
-              &gt; {OPERATOR_SPEED_CAP_KPH} km/h
-            </span>
+            {/* Top-left speed legend + toolbar */}
+            <div className="pointer-events-none absolute top-3 left-3 right-14 z-10 flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/85 bg-white/95 px-2.5 py-1.5 text-[10px] font-semibold shadow-sm backdrop-blur sm:gap-2.5 sm:px-3 sm:text-[11px] dark:border-slate-700/80 dark:bg-slate-900/95">
+                <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                  <span className="h-2.5 w-2.5 rounded-full bg-slate-500" />
+                  {t('Stopped', 'Tigil')}
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                  &lt; {SPEED_WARN_KPH}
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
+                  <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                  {SPEED_WARN_KPH}–{OPERATOR_SPEED_CAP_KPH}
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-red-700 dark:text-red-400">
+                  <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-600" />
+                  &gt; {OPERATOR_SPEED_CAP_KPH} km/h
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setFollowId(null);
+                  setFitFleetSignal((n) => n + 1);
+                }}
+                className="pointer-events-auto inline-flex items-center gap-1.5 rounded-xl border border-slate-200/85 bg-white/95 px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 shadow-sm backdrop-blur hover:bg-slate-50 dark:border-slate-700/80 dark:bg-slate-900/95 dark:text-slate-100"
+              >
+                <Maximize2 className="h-3.5 w-3.5 text-[#0066CC] dark:text-blue-400" />
+                <span>{t('Fit Fleet', 'Ipakita Lahat')}</span>
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={showTrails}
+                onClick={() => setShowTrails((prev) => !prev)}
+                className={cx(
+                  'pointer-events-auto inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold shadow-sm backdrop-blur',
+                  showTrails
+                    ? 'border-emerald-300 bg-emerald-50/95 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/90 dark:text-emerald-300'
+                    : 'border-slate-200/85 bg-white/95 text-slate-700 dark:border-slate-700/80 dark:bg-slate-900/95 dark:text-slate-300',
+                )}
+              >
+                <Route className="h-3.5 w-3.5" />
+                <span>{t('Trails', 'Bakas')}</span>
+              </button>
+
+              {openIncidentCount > 0 && (
+                <span className="pointer-events-auto inline-flex items-center gap-1 rounded-xl border border-red-300 bg-red-50/95 px-2.5 py-1.5 text-[11px] font-bold text-red-700 shadow-sm dark:border-red-800 dark:bg-red-950/90 dark:text-red-300">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  {openIncidentCount} {t('SOS / Alert', 'SOS / Alerto')}
+                </span>
+              )}
+            </div>
           </div>
 
+          {/* Life360 Driver Inspector Card: stacked below map on phones, floating bottom-left on md+ */}
           {selectedVehicle && (
-            <div className="absolute bottom-3 left-3 right-3 z-20 max-w-md rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-xl backdrop-blur dark:border-slate-700 dark:bg-slate-900/95">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <h3 className="text-base font-bold text-slate-900 dark:text-slate-50">
-                      {selectedVehicle.body_number}
-                    </h3>
-                    {selectedVehicle.body_number?.toUpperCase() === QA_BODY_NUMBER && (
-                      <Badge tone="violet">SUPERVISOR TEST LAB</Badge>
-                    )}
-                    <Badge
-                      tone={
-                        speedBucket(selectedVehicle.speed) === 'over'
-                          ? 'red'
-                          : speedBucket(selectedVehicle.speed) === 'warn'
-                            ? 'amber'
-                            : 'green'
-                      }
-                    >
-                      {speedBucket(selectedVehicle.speed) === 'over'
-                        ? t('OVERSPEED', 'MABILIS')
-                        : speedBucket(selectedVehicle.speed) === 'warn'
-                          ? t('CAUTION', 'BABALA')
-                          : t('COMPLIANT', 'LIGTAS')}
-                    </Badge>
-                  </div>
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    {t('Plate', 'Plaka')}: <span className="font-mono text-slate-800 dark:text-slate-200">{selectedVehicle.plate_number || '—'}</span>
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedId(null)}
-                  aria-label={t('Close inspector', 'Isara')}
-                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
-                <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/70">
-                  <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400">
-                    <Gauge className="h-3.5 w-3.5" /> {t('Live Speed', 'Bilis')}
-                  </span>
-                  <p className="mt-1 text-lg font-bold tabular-nums text-slate-900 dark:text-slate-50">
-                    {(selectedVehicle.speed ?? 0).toFixed(1)} <span className="text-xs font-medium">km/h</span>
-                  </p>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/70">
-                  <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400">
-                    <Users className="h-3.5 w-3.5" /> {t('Occupancy', 'Sakay')}
-                  </span>
-                  <p className="mt-1 text-lg font-bold tabular-nums text-slate-900 dark:text-slate-50">
-                    {selectedVehicle.passenger_count ?? 0} / {selectedVehicle.max_capacity ?? 23}
-                  </p>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/70">
-                  <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400">
-                    <Crosshair className="h-3.5 w-3.5" /> {t('GPS Accuracy', 'Katumpakan')}
-                  </span>
-                  <p className="mt-1 font-semibold tabular-nums text-slate-800 dark:text-slate-100">
-                    {selectedVehicle.accuracy != null ? `±${Math.round(selectedVehicle.accuracy)} m` : '—'}
-                  </p>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/70">
-                  <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400">
-                    <Clock className="h-3.5 w-3.5" /> {t('Last Seen', 'Huling Kuha')}
-                  </span>
-                  <p className="mt-1 font-semibold tabular-nums text-slate-800 dark:text-slate-100">
-                    {formatAge(selectedVehicle.recorded_at)} · {formatTime(selectedVehicle.recorded_at)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <a
-                  href={`https://www.google.com/maps?q=${selectedVehicle.latitude},${selectedVehicle.longitude}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0066CC] hover:underline dark:text-blue-400"
-                >
-                  <span>{selectedVehicle.latitude.toFixed(5)}, {selectedVehicle.longitude.toFixed(5)}</span>
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-                <Button variant="danger" size="sm" disabled={endingShift} onClick={() => void handleForceEndShift(selectedVehicle)}>
-                  <PowerOff className="h-3.5 w-3.5" />
-                  <span>{endingShift ? t('Ending…', 'Tinatapos…') : t('End Shift', 'Tapusin Shift')}</span>
-                </Button>
-              </div>
+            <div className="rounded-2xl border border-slate-200 bg-white/97 p-4 shadow-xl backdrop-blur md:absolute md:bottom-3 md:left-3 md:right-3 md:z-20 md:max-h-[65%] md:max-w-md md:overflow-y-auto md:shadow-2xl dark:border-slate-700 dark:bg-slate-900/97">
+              <Life360DriverCard
+                vehicle={selectedVehicle}
+                stops={stops}
+                variant="supervisor"
+                isFollowing={followId === selectedVehicle.id}
+                onToggleFollow={() =>
+                  setFollowId((curr) => (curr === selectedVehicle.id ? null : selectedVehicle.id))
+                }
+                showTrails={showTrails}
+                onToggleTrails={() => setShowTrails((prev) => !prev)}
+                onClose={() => {
+                  setSelectedId(null);
+                  setFollowId(null);
+                }}
+                onForceEndShift={() => void handleForceEndShift(selectedVehicle)}
+                endingShift={endingShift}
+              />
             </div>
           )}
         </div>
 
-        <aside className="flex flex-col rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
-              <Radio className="h-4 w-4 text-emerald-500" />
-              <span>{t('Active Units', 'Aktibong Yunit')}</span>
-            </h2>
-            <Badge tone={vehicles.length > 0 ? 'green' : 'neutral'}>{vehicles.length}</Badge>
+        {/* Right-hand Life360 Active Drivers Roster */}
+        <aside className="flex max-h-[580px] flex-col rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 xl:max-h-[calc(100vh-280px)] xl:min-h-[540px]">
+          <div className="space-y-2.5 border-b border-slate-100 p-3.5 dark:border-slate-800">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
+                <Radio className="h-4 w-4 text-emerald-500" />
+                <span>{t('Active Drivers', 'Mga Aktibong Drayber')}</span>
+              </h2>
+              <Badge tone={vehicles.length > 0 ? 'green' : 'neutral'}>
+                {vehicles.length} {t('live', 'live')}
+              </Badge>
+            </div>
+
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t('Search driver, unit, plate, street…', 'Hanapin ang drayber, yunit, plaka…')}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0066CC] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {filterChips.map((chip) => {
+                const active = filter === chip.id;
+                return (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={() => setFilter(chip.id)}
+                    className={cx(
+                      'rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors',
+                      active
+                        ? 'bg-[#0066CC] text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700',
+                    )}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
+
           <div className="flex-1 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
-            {vehicles.length === 0 ? (
+            {filteredRoster.length === 0 ? (
               <div className="px-4 py-10 text-center">
                 <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-                  {t('0 live e-jeeps reporting', '0 aktibong e-jeep ngayon')}
+                  {vehicles.length === 0
+                    ? t('0 live e-jeeps reporting', '0 aktibong e-jeep ngayon')
+                    : t('No units match this filter', 'Walang yunit sa filter na ito')}
                 </p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {t(
-                    'Active units appear automatically when drivers start a shift or during a QA Lab TEST-01 run.',
-                    'Lalabas dito ang mga yunit kapag nagsimula ang shift ng drayber o sa QA Lab TEST-01.',
-                  )}
-                </p>
+                {vehicles.length === 0 && (
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    {t(
+                      'Active drivers appear here automatically when a shift starts or during a QA Lab TEST-01 run.',
+                      'Lalabas dito ang mga drayber kapag nagsimula ang shift o sa QA Lab TEST-01.',
+                    )}
+                  </p>
+                )}
               </div>
             ) : (
-              vehicles.map(v => {
-                const bucket = speedBucket(v.speed);
+              filteredRoster.map((v) => {
                 const active = v.id === selectedId;
+                const isFollowing = v.id === followId;
+                const isQa = v.body_number?.toUpperCase() === QA_BODY_NUMBER;
                 return (
                   <button
                     key={v.id}
                     type="button"
                     onClick={() => setSelectedId(v.id)}
                     className={cx(
-                      'flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60',
-                      active && 'bg-blue-50/70 dark:bg-blue-500/10',
+                      'flex w-full items-start justify-between gap-2.5 px-3.5 py-3 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60',
+                      active && 'bg-blue-50/80 dark:bg-blue-500/10',
                     )}
                   >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-slate-900 dark:text-slate-50">{v.body_number}</p>
-                      <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                        {v.plate_number || '—'} · {v.passenger_count ?? 0}/{v.max_capacity ?? 23} {t('pax', 'sakay')}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="truncate text-sm font-bold text-slate-900 dark:text-slate-50">
+                          {v.driver_name || v.body_number}
+                        </p>
+                        {isQa && <Badge tone="violet">LAB</Badge>}
+                        {isFollowing && (
+                          <span className="rounded bg-blue-600 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+                            {t('Following', 'Sinusundan')}
+                          </span>
+                        )}
+                      </div>
+                      <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        {v.body_number} · <span className="font-mono">{v.plate_number || '—'}</span> ·{' '}
+                        {v.passenger_count}/{v.max_capacity} {t('pax', 'sakay')}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-slate-700 dark:text-slate-300">
+                        {v.corridorPlaceLabel}
                       </p>
                     </div>
-                    <div className="text-right">
-                      <Badge tone={bucket === 'over' ? 'red' : bucket === 'warn' ? 'amber' : 'green'}>
-                        {(v.speed ?? 0).toFixed(0)} km/h
-                      </Badge>
-                      <p className="mt-0.5 text-[11px] text-slate-400 tabular-nums">{formatAge(v.recorded_at)}</p>
+                    <div className="shrink-0 text-right">
+                      <span
+                        className={cx(
+                          'inline-block rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums',
+                          ROSTER_SPEED_CLASS[v.speedState],
+                        )}
+                      >
+                        {v.speedState === 'stopped' ? t('Stopped', 'Tigil') : `${Math.round(v.speed)} km/h`}
+                      </span>
+                      <p className="mt-1 text-[10px] tabular-nums text-slate-500 dark:text-slate-400">
+                        {formatLiveAge(v.recorded_at, Date.now(), lang)}
+                      </p>
                     </div>
                   </button>
                 );

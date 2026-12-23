@@ -4,19 +4,18 @@ import type {
   FareMatrixRecord,
   GeofenceAlert,
   GpsFix,
-  LiveVehicle,
   RouteRecord,
   StopRecord,
 } from '../core/types';
 import { supabase } from '../core/supabase';
 import { detectCoMovingVehicle, evaluateCommuterGeofence } from '../core/transitMath';
 import {
-  fetchFleetSnapshot,
   fetchTransitCatalog,
   loadActiveRideLink,
   saveActiveRideLink,
   useBrowserGps,
 } from '../core/transitStore';
+import { useLiveFleetTracker } from '../core/useLiveFleetTracker';
 import type { ActiveServiceNotice } from './ContextualBanners';
 import { ROUTE1_FALLBACK_STOPS, extractRouteCoords } from './commuterHelpers';
 
@@ -24,9 +23,7 @@ export function useCommuterTransit() {
   const [routes, setRoutes] = useState<RouteRecord[]>([]);
   const [stops, setStops] = useState<StopRecord[]>([]);
   const [fareMatrix, setFareMatrix] = useState<FareMatrixRecord | null>(null);
-  const [vehicles, setVehicles] = useState<LiveVehicle[]>([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
-  const [loadingFleet, setLoadingFleet] = useState(true);
   const [activeRide, setActiveRide] = useState<ActiveRideLink | null>(() => loadActiveRideLink());
   const [serviceNotice, setServiceNotice] = useState<ActiveServiceNotice | null>(null);
   const [dismissedNoticeId, setDismissedNoticeId] = useState<string | null>(null);
@@ -43,6 +40,13 @@ export function useCommuterTransit() {
   );
   const routeCoords = useMemo(() => extractRouteCoords(primaryRoute), [primaryRoute]);
   const displayStops = stops.length ? stops : ROUTE1_FALLBACK_STOPS;
+
+  const fleetTracker = useLiveFleetTracker({
+    stops: displayStops,
+    includeSupervisorMetadata: false,
+    enabled: true,
+  });
+  const vehicles = fleetTracker.vehicles;
 
   useEffect(() => {
     let alive = true;
@@ -68,17 +72,7 @@ export function useCommuterTransit() {
 
   useEffect(() => {
     let alive = true;
-    async function refreshLive() {
-      try {
-        const snap = await fetchFleetSnapshot();
-        if (!alive) return;
-        setVehicles(snap.vehicles);
-      } catch {
-        if (alive) setVehicles([]);
-      } finally {
-        if (alive) setLoadingFleet(false);
-      }
-
+    async function refreshNotices() {
       try {
         const { data } = await supabase
           .from('service_notices')
@@ -97,8 +91,8 @@ export function useCommuterTransit() {
       }
     }
 
-    void refreshLive();
-    const timer = window.setInterval(() => void refreshLive(), 6000);
+    void refreshNotices();
+    const timer = window.setInterval(() => void refreshNotices(), 20000);
     return () => {
       alive = false;
       window.clearInterval(timer);
@@ -156,7 +150,8 @@ export function useCommuterTransit() {
     fareMatrix,
     vehicles,
     loadingCatalog,
-    loadingFleet,
+    loadingFleet: fleetTracker.loading,
+    realtimeConnected: fleetTracker.realtimeConnected,
     gps,
     gpsPermission: gpsState.permissionState,
     activeRide,

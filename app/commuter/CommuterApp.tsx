@@ -80,8 +80,9 @@ export function CommuterApp() {
       />
 
       <main className="relative min-h-0 flex-1 overflow-hidden">
-        {activeTab === 'map' && (
+        <div className={activeTab === 'map' ? 'h-full w-full' : 'hidden'}>
           <LiveMapTab
+            isActive={activeTab === 'map'}
             routeCoords={transit.routeCoords}
             stops={transit.stops}
             vehicles={transit.vehicles}
@@ -92,10 +93,11 @@ export function CommuterApp() {
             focusSeq={focusSeq}
             activeRide={transit.activeRide}
             onSelectRide={transit.selectRide}
+            onEndRide={transit.endRide}
             onOpenRidePicker={() => setRidePickerOpen(true)}
             onOpenGuidelines={() => setGuidelinesOpen(true)}
           />
-        )}
+        </div>
         {activeTab === 'fare' && (
           <FareSaverTab
             routeCoords={transit.routeCoords}

@@ -1,3 +1,4 @@
+import { computeBearingDegrees } from '../core/liveTracking';
 import { supabase } from '../core/supabase';
 import { QA_BODY_NUMBER, QA_PLATE_NUMBER } from './supervisorConstants';
 
@@ -5,6 +6,14 @@ export interface QaWaypoint {
   name: string;
   latitude: number;
   longitude: number;
+}
+
+export interface QaInterpolatedStep {
+  name: string;
+  latitude: number;
+  longitude: number;
+  speed: number;
+  heading: number;
 }
 
 export const FALLBACK_QA_STOPS: QaWaypoint[] = [
@@ -17,6 +26,61 @@ export const FALLBACK_QA_STOPS: QaWaypoint[] = [
 ];
 
 export const sleepMs = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
+
+/**
+ * Generates smooth interpolated steps along Route 1 waypoints with true headings
+ * and realistic speed transitions (12–19 km/h + brief 0 km/h dwell at an intermediate stop)
+ * to showcase Life360 gliding markers, heading cones, and speed-colored trails indoors.
+ */
+export function buildSmoothQaRouteSteps(
+  waypoints: readonly QaWaypoint[],
+  substepsPerLeg = 4,
+): QaInterpolatedStep[] {
+  if (waypoints.length === 0) return [];
+  if (waypoints.length === 1) {
+    return [{ ...waypoints[0], speed: 0, heading: 0 }];
+  }
+
+  const steps: QaInterpolatedStep[] = [];
+  let lastHeading = 35;
+
+  for (let i = 0; i < waypoints.length - 1; i++) {
+    const a = waypoints[i];
+    const b = waypoints[i + 1];
+    const legHeading = computeBearingDegrees(a, b) ?? lastHeading;
+    lastHeading = legHeading;
+
+    for (let s = 0; s < substepsPerLeg; s++) {
+      const t = s / substepsPerLeg;
+      const lat = a.latitude + (b.latitude - a.latitude) * t;
+      const lng = a.longitude + (b.longitude - a.longitude) * t;
+
+      // Brief stopped state when boarding at stop index 2, caution speed on leg 3, cruising otherwise
+      let speed = 13 + ((i * 2 + s) % 5);
+      if (i === 2 && s === 0) speed = 0;
+      else if (i === 3 && s >= 1) speed = 19;
+
+      steps.push({
+        name: s === 0 ? a.name : `${a.name} → ${b.name}`,
+        latitude: Number(lat.toFixed(6)),
+        longitude: Number(lng.toFixed(6)),
+        speed,
+        heading: legHeading,
+      });
+    }
+  }
+
+  const last = waypoints[waypoints.length - 1];
+  steps.push({
+    name: last.name,
+    latitude: last.latitude,
+    longitude: last.longitude,
+    speed: 0,
+    heading: lastHeading,
+  });
+
+  return steps;
+}
 
 export async function activateQaTestVehicle(routeId: string, driverId: string): Promise<string> {
   const nowIso = new Date().toISOString();

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../core/i18n';
+import { describeCorridorLocation, headingToCompass } from '../core/liveTracking';
 import { OPERATOR_SPEED_CAP_KPH, haversineMeters } from '../core/transitMath';
 import type { GpsFix, StopRecord } from '../core/types';
 import { logOverspeedEvent, publishVehicleTelemetry } from './driverTelemetryService';
@@ -10,7 +11,11 @@ import {
   type StopChecklistRow,
 } from './driverTypes';
 
-const TELEMETRY_INTERVAL_MS = 3_500;
+const TELEMETRY_INTERVAL_MS = 3_000;
+const MIN_PUBLISH_GAP_MS = 2_000;
+const GPS_REFRESH_STALE_MS = 12_000;
+const STATIONARY_HEARTBEAT_GAP_MS = 8_000;
+const MAX_HEARTBEAT_FIX_AGE_MS = 5 * 60 * 1000;
 const OVERSPEED_COOLDOWN_MS = 30_000;
 const OVERSPEED_BEEP_INTERVAL_MS = 4_000;
 
@@ -49,6 +54,7 @@ interface UseShiftTelemetryParams {
   visitedStopIds: string[];
   setVisitedStopIds: (ids: string[]) => void;
   onOverspeedLogged: () => void;
+  onRequestGpsRefresh?: () => void;
   showToast: (tone: DriverToast['tone'], message: string) => void;
 }
 
@@ -61,6 +67,7 @@ export function useShiftTelemetry({
   visitedStopIds,
   setVisitedStopIds,
   onOverspeedLogged,
+  onRequestGpsRefresh,
   showToast,
 }: UseShiftTelemetryParams) {
   const { t } = useI18n();
@@ -72,13 +79,18 @@ export function useShiftTelemetry({
   latestFixRef.current = gpsFix;
 
   const publishingRef = useRef(false);
+  const lastPublishAttemptRef = useRef(0);
+  const lastGpsRefreshRef = useRef(0);
   const lastOverspeedLogAtRef = useRef(0);
   const lastBeepAtRef = useRef(0);
+  const refreshCbRef = useRef(onRequestGpsRefresh);
+  refreshCbRef.current = onRequestGpsRefresh;
 
   // Reset per-shift timers when shift changes
   useEffect(() => {
     setLastPublishMs(null);
     setTelemetryError(null);
+    lastPublishAttemptRef.current = 0;
     lastOverspeedLogAtRef.current = 0;
   }, [activeShift?.id]);
 
@@ -89,39 +101,63 @@ export function useShiftTelemetry({
     return () => window.clearInterval(id);
   }, [activeShift]);
 
-  // 3.5-second live telemetry publisher into `public.vehicle_positions`
-  useEffect(() => {
-    if (!activeShift) return;
-    let disposed = false;
-
-    const sendFix = async () => {
+  const sendFix = useCallback(
+    async (opts?: { forceHeartbeat?: boolean }) => {
+      if (!activeShift || publishingRef.current) return;
       const fix = latestFixRef.current;
-      if (!fix || publishingRef.current || disposed) return;
-      if (Date.now() - fix.timestamp > 60_000) return;
+      if (!fix) return;
+
+      const now = Date.now();
+      const fixAgeMs = Math.max(0, now - fix.timestamp);
+
+      // Proactively nudge the browser GPS chip if fixes pause while stationary indoors/parked
+      if (fixAgeMs > GPS_REFRESH_STALE_MS && now - lastGpsRefreshRef.current >= GPS_REFRESH_STALE_MS) {
+        lastGpsRefreshRef.current = now;
+        refreshCbRef.current?.();
+      }
+
+      if (fixAgeMs > MAX_HEARTBEAT_FIX_AGE_MS) return;
+
+      const isHeartbeat = fixAgeMs > 60_000 || Boolean(opts?.forceHeartbeat);
+      const minGap = isHeartbeat ? STATIONARY_HEARTBEAT_GAP_MS : MIN_PUBLISH_GAP_MS;
+      if (now - lastPublishAttemptRef.current < minGap) return;
+
+      const payloadFix: GpsFix = isHeartbeat
+        ? { ...fix, speedKph: 0, timestamp: now }
+        : fix;
 
       publishingRef.current = true;
+      lastPublishAttemptRef.current = now;
       try {
-        await publishVehicleTelemetry(activeShift.id, fix);
-        if (!disposed) {
-          setLastPublishMs(Date.now());
-          setTelemetryError(null);
-        }
+        await publishVehicleTelemetry(activeShift.id, payloadFix);
+        setLastPublishMs(Date.now());
+        setTelemetryError(null);
       } catch (err) {
-        if (!disposed) {
-          setTelemetryError(err instanceof Error ? err.message : 'Telemetry sync paused.');
-        }
+        setTelemetryError(err instanceof Error ? err.message : 'Telemetry sync paused.');
       } finally {
         publishingRef.current = false;
       }
-    };
+    },
+    [activeShift],
+  );
 
+  // Immediate debounced publish on every fresh GPS fix
+  useEffect(() => {
+    if (!activeShift || !gpsFix) return;
     void sendFix();
-    const timer = window.setInterval(() => void sendFix(), TELEMETRY_INTERVAL_MS);
-    return () => {
-      disposed = true;
-      window.clearInterval(timer);
-    };
-  }, [activeShift]);
+  }, [activeShift, gpsFix, sendFix]);
+
+  // 3-second interval ticker (ensures stationary heartbeat keeps driver live on maps)
+  useEffect(() => {
+    if (!activeShift) return;
+    const timer = window.setInterval(() => {
+      const fix = latestFixRef.current;
+      if (!fix) return;
+      const stale = Date.now() - fix.timestamp > 8_000;
+      void sendFix({ forceHeartbeat: stale });
+    }, TELEMETRY_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [activeShift, sendFix]);
 
   // Current speed (0.0 when stationary)
   const currentSpeedKph =
@@ -199,6 +235,18 @@ export function useShiftTelemetry({
     });
   }, [activeRouteStops, visitedStopIds, gpsFix]);
 
+  const broadcastLocationLabel = useMemo(() => {
+    if (!gpsFix) return null;
+    const desc = describeCorridorLocation(gpsFix, activeRouteStops.length ? activeRouteStops : stops);
+    return desc.placeLabel;
+  }, [gpsFix, activeRouteStops, stops]);
+
+  const headingLabel = useMemo(() => {
+    if (!gpsFix || gpsFix.heading == null || !Number.isFinite(gpsFix.heading)) return null;
+    const compass = headingToCompass(gpsFix.heading);
+    return `${compass ?? ''} ${Math.round(((gpsFix.heading % 360) + 360) % 360)}°`.trim();
+  }, [gpsFix]);
+
   const publishAgeSeconds =
     lastPublishMs != null ? Math.max(0, Math.floor((nowMs - lastPublishMs) / 1000)) : null;
 
@@ -207,5 +255,7 @@ export function useShiftTelemetry({
     publishAgeSeconds,
     telemetryError,
     stopChecklistRows,
+    broadcastLocationLabel,
+    headingLabel,
   };
 }

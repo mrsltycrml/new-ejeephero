@@ -78,8 +78,8 @@ export function SupervisorKpiHeader({
   ];
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 lg:px-6">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <header className="safe-pt sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur sm:px-4 sm:py-3 dark:border-slate-800 dark:bg-slate-900/95 lg:px-6">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 sm:mb-3">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -93,7 +93,7 @@ export function SupervisorKpiHeader({
             <p className="text-xs font-semibold uppercase tracking-wider text-[#0066CC] dark:text-blue-400">
               {t('Makati Route 1 Command Deck', 'Makati Route 1 Kontrol')}
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] text-slate-500 sm:text-xs dark:text-slate-400">
               {t('Synced:', 'Huling update:')} <span className="tabular-nums">{formatTime(lastSyncedAt)}</span>
             </p>
           </div>
@@ -110,7 +110,41 @@ export function SupervisorKpiHeader({
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+      {/* Slim single-row KPI pills on narrow phones (< sm) */}
+      <div className="flex gap-1.5 overflow-x-auto pb-0.5 sm:hidden">
+        {[
+          { key: 'units', label: t('Active', 'Aktibo'), value: metrics.activeUnits, page: 'map' as SupervisorPageId, cls: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800' },
+          { key: 'speed', label: t('Speed', 'Bilis'), value: metrics.overspeedEvents, page: 'compliance' as SupervisorPageId, cls: 'bg-amber-50 text-amber-900 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800' },
+          { key: 'cuts', label: t('Cuts', 'Putol'), value: metrics.tripCuttingFlags, page: 'compliance' as SupervisorPageId, cls: 'bg-orange-50 text-orange-900 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-800' },
+          {
+            key: 'sos',
+            label: 'SOS',
+            value: metrics.openIncidents,
+            page: 'incidents' as SupervisorPageId,
+            cls: metrics.openIncidents > 0
+              ? 'bg-red-50 text-red-800 border-red-300 dark:bg-red-950/70 dark:text-red-300 dark:border-red-800'
+              : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+          },
+        ].map(pill => (
+          <button
+            key={pill.key}
+            type="button"
+            onClick={() => onSelectPage(pill.page)}
+            className={cx(
+              'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap tabular-nums',
+              pill.cls,
+            )}
+          >
+            <span>{pill.label}</span>
+            <span className="rounded-full bg-white/75 px-1.5 py-0.5 text-[10px] leading-none dark:bg-slate-950/60">
+              {pill.value}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {/* Full KPI card grid on tablet & Windows desktop (>= sm) */}
+      <div className="hidden grid-cols-2 gap-2.5 sm:grid xl:grid-cols-4">
         {cards.map(card => {
           const Icon = card.icon;
           const isTarget = activePage === card.targetPage && (card.key !== 'speed' && card.key !== 'cuts');

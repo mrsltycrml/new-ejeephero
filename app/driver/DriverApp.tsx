@@ -149,6 +149,9 @@ export function DriverApp() {
           overspeedCount={engine.overspeedCount}
           passengerCount={shift.passenger_count}
           maxCapacity={shift.max_capacity}
+          gpsFix={engine.gpsFix}
+          broadcastLocationLabel={engine.broadcastLocationLabel}
+          headingLabel={engine.headingLabel}
           updatingOccupancy={engine.updatingOccupancy}
           onChangeOccupancy={(n) => void engine.handleChangeOccupancy(n)}
           dispatchingIncident={engine.dispatchingIncident}
