@@ -1,7 +1,9 @@
 import { useCallback, useState } from 'react';
 import { Bot, Calculator, Map } from 'lucide-react';
+import { buildShareableTripMessage } from '../core/arrivalAlerts';
 import type { GeofenceAlert, StopRecord } from '../core/types';
 import { useI18n } from '../core/i18n';
+import { useMakatiWeather } from '../core/useMakatiWeather';
 import { ROUTE1_FALLBACK_STOPS } from './commuterHelpers';
 import { useTrustedContacts } from './useTrustedContacts';
 import { useCommuterTransit } from './useCommuterTransit';
@@ -18,7 +20,7 @@ import { SosModal } from './SosModal';
 type CommuterTab = 'map' | 'fare' | 'herobot';
 
 export function CommuterApp() {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const [activeTab, setActiveTab] = useState<CommuterTab>('map');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sosOpen, setSosOpen] = useState(false);
@@ -27,9 +29,12 @@ export function CommuterApp() {
   const [previewGeofence, setPreviewGeofence] = useState<GeofenceAlert | null>(null);
   const [focusStop, setFocusStop] = useState<StopRecord | null>(null);
   const [focusSeq, setFocusSeq] = useState(0);
+  const [dismissedWeatherAt, setDismissedWeatherAt] = useState<number | null>(null);
+  const [rideSharedFeedback, setRideSharedFeedback] = useState(false);
 
   const { contacts, syncing: syncingContacts, addContact, removeContact } = useTrustedContacts();
   const transit = useCommuterTransit();
+  const weather = useMakatiWeather(true);
 
   const handleFocusStop = useCallback((stop: StopRecord) => {
     setActiveTab('map');
@@ -47,10 +52,49 @@ export function CommuterApp() {
     });
   }, [transit.displayStops]);
 
+  const handleShareActiveRide = useCallback(async () => {
+    const ride = transit.activeRide;
+    if (!ride) return;
+    const liveMatch = transit.vehicles.find(
+      (v) => v.id === ride.vehicleId || v.body_number === ride.bodyNumber,
+    );
+    const lat = liveMatch?.latitude ?? transit.gps?.latitude ?? 14.5665;
+    const lng = liveMatch?.longitude ?? transit.gps?.longitude ?? 121.0298;
+    const msg = buildShareableTripMessage({
+      bodyNumber: ride.bodyNumber,
+      plateNumber: ride.plateNumber || 'N/A',
+      speedKph: liveMatch?.speed ?? transit.gps?.speedKph ?? 0,
+      exactLocation: liveMatch?.corridorPlaceLabel ?? 'Makati Route 1 Corridor',
+      latitude: lat,
+      longitude: lng,
+      origin: typeof window !== 'undefined' ? window.location.origin : undefined,
+      lang,
+    });
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({ title: msg.title, text: msg.text, url: msg.url });
+        setRideSharedFeedback(true);
+        window.setTimeout(() => setRideSharedFeedback(false), 2000);
+        return;
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+    }
+    try {
+      await navigator.clipboard.writeText(msg.text);
+      setRideSharedFeedback(true);
+      window.setTimeout(() => setRideSharedFeedback(false), 2000);
+    } catch {
+      // Ignore clipboard failures
+    }
+  }, [transit.activeRide, transit.vehicles, transit.gps, lang]);
+
   const effectiveGeofence = transit.liveGeofenceAlert?.inUnauthorizedCorridor
     ? transit.liveGeofenceAlert
     : previewGeofence;
   const isGeofencePreview = !transit.liveGeofenceAlert?.inUnauthorizedCorridor && Boolean(previewGeofence);
+  const visibleWeatherAdvisory =
+    weather && weather.fetchedAt !== dismissedWeatherAt ? weather : null;
 
   const tabs: { id: CommuterTab; label: string; icon: typeof Map }[] = [
     { id: 'map', label: t('Live Map', 'Live Map'), icon: Map },
@@ -63,6 +107,7 @@ export function CommuterApp() {
       <CommuterHeader
         liveCount={transit.vehicles.length}
         loadingFleet={transit.loadingFleet}
+        weather={weather}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenSos={() => setSosOpen(true)}
       />
@@ -75,13 +120,18 @@ export function CommuterApp() {
         activeRide={transit.activeRide}
         onOpenRidePicker={() => setRidePickerOpen(true)}
         onEndRide={transit.endRide}
+        onShareActiveRide={() => void handleShareActiveRide()}
+        rideSharedFeedback={rideSharedFeedback}
         serviceNotice={transit.visibleNotice}
         onDismissNotice={transit.dismissNotice}
+        weather={visibleWeatherAdvisory}
+        onDismissWeather={() => setDismissedWeatherAt(weather?.fetchedAt ?? null)}
       />
 
       <main className="relative min-h-0 flex-1 overflow-hidden">
-        {activeTab === 'map' && (
+        <div className={activeTab === 'map' ? 'h-full w-full' : 'hidden'}>
           <LiveMapTab
+            isActive={activeTab === 'map'}
             routeCoords={transit.routeCoords}
             stops={transit.stops}
             vehicles={transit.vehicles}
@@ -92,10 +142,11 @@ export function CommuterApp() {
             focusSeq={focusSeq}
             activeRide={transit.activeRide}
             onSelectRide={transit.selectRide}
+            onEndRide={transit.endRide}
             onOpenRidePicker={() => setRidePickerOpen(true)}
             onOpenGuidelines={() => setGuidelinesOpen(true)}
           />
-        )}
+        </div>
         {activeTab === 'fare' && (
           <FareSaverTab
             routeCoords={transit.routeCoords}
@@ -111,13 +162,14 @@ export function CommuterApp() {
             vehicles={transit.vehicles}
             fareMatrix={transit.fareMatrix}
             gps={transit.gps}
+            weather={weather}
           />
         )}
       </main>
 
       <nav
         aria-label={t('Commuter navigation', 'Nabigasyon ng pasahero')}
-        className="z-30 border-t border-slate-200/90 bg-white/95 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/95"
+        className="no-print z-30 border-t border-slate-200/90 bg-white/95 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/95"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
         <div className="mx-auto grid max-w-md grid-cols-3 gap-1 px-2 py-1.5">

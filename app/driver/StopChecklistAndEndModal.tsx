@@ -1,5 +1,6 @@
 import { CheckCircle2, Navigation, Square } from 'lucide-react';
 import { useI18n } from '../core/i18n';
+import { normalizeDisplayStopNumber } from '../core/liveTracking';
 import type { StopChecklistRow } from './driverTypes';
 import { EndShiftWarningModal } from './EndShiftWarningModal';
 
@@ -34,7 +35,16 @@ export function StopChecklistAndEndModal({
 
   const visitedCount = stops.filter((s) => s.visited).length;
   const unvisitedStops = stops.filter((s) => !s.visited);
-  const nextRequired = stops.find((s) => s.isNextRequired) || unvisitedStops[0] || null;
+  const nextRequiredIdx = stops.findIndex((s) => s.isNextRequired);
+  const nextRequired =
+    nextRequiredIdx >= 0 ? stops[nextRequiredIdx] : unvisitedStops[0] || null;
+  const nextDisplayNum = nextRequired
+    ? normalizeDisplayStopNumber(
+        nextRequired,
+        Math.max(0, stops.indexOf(nextRequired)),
+        stops,
+      )
+    : 1;
   const allComplete = stops.length > 0 && unvisitedStops.length === 0;
 
   return (
@@ -64,7 +74,7 @@ export function StopChecklistAndEndModal({
           <div className="rounded-xl border border-sky-400/50 bg-sky-500/15 p-3 flex items-center justify-between gap-3">
             <div className="flex items-start gap-2.5 min-w-0">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500 text-xs font-black text-slate-950">
-                #{nextRequired.sequence_order}
+                #{nextDisplayNum}
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-sky-300">
@@ -109,7 +119,7 @@ export function StopChecklistAndEndModal({
 
         {stops.length > 0 && (
           <ol className="space-y-1.5 max-h-56 overflow-y-auto pr-0.5">
-            {stops.map((stop) => (
+            {stops.map((stop, idx) => (
               <li
                 key={stop.id}
                 className={`flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2 text-xs ${
@@ -131,7 +141,7 @@ export function StopChecklistAndEndModal({
                           : 'bg-slate-800 text-slate-400'
                       }`}
                     >
-                      {stop.sequence_order}
+                      {normalizeDisplayStopNumber(stop, idx, stops)}
                     </span>
                   )}
                   <span className="truncate">{stop.name}</span>

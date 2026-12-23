@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../core/auth';
 import { useI18n } from '../core/i18n';
+import { useMakatiWeather } from '../core/useMakatiWeather';
 import { ActiveShiftHeader } from './ActiveShiftHeader';
 import { DriverPendingGate, DriverRestrictedGate } from './DriverApprovalGates';
 import { DriverLoadingScreen, DriverSignedOutGate } from './DriverGateScreens';
@@ -18,6 +19,7 @@ export function DriverApp() {
   const [endModalOpen, setEndModalOpen] = useState(false);
 
   const authorized = Boolean(user && (isApprovedDriver || isAdmin));
+  const weather = useMakatiWeather(authorized);
 
   const engine = useDriverShiftEngine({
     userId: user?.id ?? null,
@@ -93,6 +95,7 @@ export function DriverApp() {
 
   // 3. Active Shift Single-Screen Cockpit (Zero sub-menus while driving)
   const shift = engine.activeShift;
+  const stopsVisitedCount = engine.stopChecklistRows.filter((r) => r.visited).length;
 
   return (
     <div className="min-h-dvh bg-slate-950 text-slate-50 flex flex-col">
@@ -103,6 +106,9 @@ export function DriverApp() {
         wakeLockActive={wakeLockActive}
         gpsFix={engine.gpsFix}
         publishAgeSeconds={engine.publishAgeSeconds}
+        queuedFixCount={engine.queuedFixCount}
+        audioMuted={engine.audioMuted}
+        onToggleAudioMuted={engine.toggleAudioMuted}
         onRefreshAwakeAndGps={() => {
           void reacquireWakeLock();
           engine.handleEnableGps();
@@ -149,6 +155,15 @@ export function DriverApp() {
           overspeedCount={engine.overspeedCount}
           passengerCount={shift.passenger_count}
           maxCapacity={shift.max_capacity}
+          gpsFix={engine.gpsFix}
+          broadcastLocationLabel={engine.broadcastLocationLabel}
+          headingLabel={engine.headingLabel}
+          shiftElapsedLabel={engine.shiftElapsedLabel}
+          shiftDistanceKm={engine.shiftDistanceKm}
+          shiftPeakSpeedKph={engine.shiftPeakSpeedKph}
+          stopsVisitedCount={stopsVisitedCount}
+          totalStopsCount={engine.stopChecklistRows.length}
+          weather={weather}
           updatingOccupancy={engine.updatingOccupancy}
           onChangeOccupancy={(n) => void engine.handleChangeOccupancy(n)}
           dispatchingIncident={engine.dispatchingIncident}

@@ -1,11 +1,19 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Gauge, Keyboard, Map as MapIcon, MapPin, Menu, ShieldAlert, X } from 'lucide-react';
+import {
+  playDispatchAlertChime,
+  requestBrowserNotificationPermission,
+  sendBrowserNotification,
+} from '../core/alertSound';
 import { useAuth } from '../core/auth';
+import { useI18n } from '../core/i18n';
 import { supabase } from '../core/supabase';
-import { fetchFleetSnapshot, fetchTransitCatalog } from '../core/transitStore';
+import { fetchTransitCatalog } from '../core/transitStore';
+import { useLiveFleetTracker } from '../core/useLiveFleetTracker';
+import { useMakatiWeather } from '../core/useMakatiWeather';
 import type {
   FareMatrixRecord,
   IncidentRecord,
-  LiveVehicle,
   RouteRecord,
   SpeedEventRecord,
   StopRecord,
@@ -23,21 +31,85 @@ import { SupervisorSidebar } from './SupervisorSidebar';
 import { UnitsDriversPage } from './UnitsDriversPage';
 import type { SupervisorPageId } from './supervisorConstants';
 
+const SOUND_KEY = 'ejeephero_supervisor_alerts_sound_v1';
+const PAGE_ORDER: SupervisorPageId[] = ['map', 'incidents', 'compliance', 'scorecards', 'roster', 'qalab'];
+
+interface DispatchToast {
+  id: string;
+  severity: 'sos' | 'overspeed';
+  title: string;
+  detail: string;
+  incident?: IncidentRecord;
+}
+
 export function SupervisorApp() {
   const { user, profile, loading, isAdmin, signOut } = useAuth();
+  const { t } = useI18n();
   const [activePage, setActivePage] = useState<SupervisorPageId>('map');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [focusIncident, setFocusIncident] = useState<{ incident: IncidentRecord; seq: number } | null>(null);
+  const [dispatchToast, setDispatchToast] = useState<DispatchToast | null>(null);
+
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(SOUND_KEY) !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const [notifEnabled, setNotifEnabled] = useState<boolean>(() =>
+    typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted',
+  );
 
   const [routes, setRoutes] = useState<RouteRecord[]>([]);
   const [stops, setStops] = useState<StopRecord[]>([]);
   const [fareMatrix, setFareMatrix] = useState<FareMatrixRecord | null>(null);
-  const [vehicles, setVehicles] = useState<LiveVehicle[]>([]);
   const [incidents, setIncidents] = useState<IncidentRecord[]>([]);
   const [tripViolations, setTripViolations] = useState<TripViolationRecord[]>([]);
   const [speedEvents, setSpeedEvents] = useState<SpeedEventRecord[]>([]);
   const [drivers, setDrivers] = useState<UserProfile[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+
+  const seenIncidentIdsRef = useRef<Set<string> | null>(null);
+  const overspeedAlertCooldownRef = useRef<Map<string, number>>(new Map());
+  const soundEnabledRef = useRef(soundEnabled);
+  soundEnabledRef.current = soundEnabled;
+
+  const weather = useMakatiWeather(isAdmin);
+
+  const fleetTracker = useLiveFleetTracker({
+    stops,
+    drivers,
+    currentProfile: profile,
+    includeSupervisorMetadata: true,
+    enabled: isAdmin,
+  });
+  const vehicles = fleetTracker.vehicles;
+
+  const toggleSound = useCallback(() => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SOUND_KEY, next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
+  const handleRequestNotifications = useCallback(async () => {
+    const res = await requestBrowserNotificationPermission();
+    setNotifEnabled(res === 'granted');
+  }, []);
+
+  const handleLocateOnMap = useCallback((incident: IncidentRecord) => {
+    setActivePage('map');
+    setFocusIncident((prev) => ({ incident, seq: (prev?.seq ?? 0) + 1 }));
+    setDispatchToast(null);
+  }, []);
 
   const loadCatalog = useCallback(async () => {
     const catalog = await fetchTransitCatalog();
@@ -46,16 +118,10 @@ export function SupervisorApp() {
     setFareMatrix(catalog.activeFareMatrix);
   }, []);
 
-  const loadLiveSnapshot = useCallback(async () => {
-    const snap = await fetchFleetSnapshot();
-    setVehicles(snap.vehicles);
-  }, []);
-
   const loadOperations = useCallback(async () => {
     setRefreshing(true);
     try {
-      const [snap, incidentsRes, tripsRes, speedRes, driversRes] = await Promise.all([
-        fetchFleetSnapshot(),
+      const [incidentsRes, tripsRes, speedRes, driversRes] = await Promise.all([
         supabase.rpc('get_fleet_incidents'),
         supabase
           .from('trip_violations')
@@ -74,7 +140,6 @@ export function SupervisorApp() {
           .order('full_name', { ascending: true }),
       ]);
 
-      setVehicles(snap.vehicles);
       if (!incidentsRes.error && Array.isArray(incidentsRes.data)) {
         setIncidents(incidentsRes.data as IncidentRecord[]);
       }
@@ -93,12 +158,86 @@ export function SupervisorApp() {
     }
   }, []);
 
+  const refreshAll = useCallback(async () => {
+    await Promise.all([fleetTracker.refresh(), loadOperations()]);
+  }, [fleetTracker.refresh, loadOperations]);
+
+  // Seed & fire real-time SOS / accident / breakdown alerts
+  useEffect(() => {
+    if (!isAdmin || lastSyncedAt === null) return;
+    const openRows = incidents.filter((i) => i.status !== 'resolved');
+    if (seenIncidentIdsRef.current === null) {
+      seenIncidentIdsRef.current = new Set(openRows.map((i) => i.id));
+      return;
+    }
+    const fresh = openRows.find((i) => !seenIncidentIdsRef.current!.has(i.id));
+    openRows.forEach((i) => seenIncidentIdsRef.current!.add(i.id));
+    if (fresh) {
+      const label = fresh.incident_type.replace('_', ' ').toUpperCase();
+      const title = `NEW ${label}`;
+      const detail = `${fresh.vehicle_body_number || 'Commuter'} · ${fresh.latitude.toFixed(4)}, ${fresh.longitude.toFixed(4)}`;
+      if (soundEnabledRef.current) playDispatchAlertChime('sos');
+      sendBrowserNotification(title, detail, `ejeephero-sos-${fresh.id}`);
+      setDispatchToast({ id: `sos-${fresh.id}`, severity: 'sos', title, detail, incident: fresh });
+    }
+  }, [isAdmin, incidents, lastSyncedAt]);
+
+  // Real-time overspeed alert chime + desktop notification (30s cooldown per unit)
+  useEffect(() => {
+    if (!isAdmin || vehicles.length === 0) return;
+    const now = Date.now();
+    for (const v of vehicles) {
+      if (v.speedState !== 'overspeed') continue;
+      const last = overspeedAlertCooldownRef.current.get(v.id) ?? 0;
+      if (now - last < 30_000) continue;
+      overspeedAlertCooldownRef.current.set(v.id, now);
+      const title = `OVERSPEED: ${v.body_number}`;
+      const detail = `${v.speed.toFixed(1)} km/h · ${v.corridorPlaceLabel}`;
+      if (soundEnabledRef.current) playDispatchAlertChime('overspeed');
+      sendBrowserNotification(title, detail, `ejeephero-speed-${v.id}`);
+      setDispatchToast((curr) =>
+        curr?.severity === 'sos' ? curr : { id: `spd-${v.id}-${now}`, severity: 'overspeed', title, detail },
+      );
+      break;
+    }
+  }, [isAdmin, vehicles]);
+
+  // Desktop keyboard shortcuts (1-6 pages, r refresh, ? shortcuts modal)
+  useEffect(() => {
+    if (!isAdmin) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+        return;
+      }
+      if (e.key === 'Escape' && shortcutsOpen) {
+        setShortcutsOpen(false);
+        return;
+      }
+      if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        void refreshAll();
+        return;
+      }
+      const idx = Number(e.key) - 1;
+      if (idx >= 0 && idx < PAGE_ORDER.length) {
+        e.preventDefault();
+        setActivePage(PAGE_ORDER[idx]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isAdmin, shortcutsOpen, refreshAll]);
+
   useEffect(() => {
     if (!isAdmin) return;
     void loadCatalog();
     void loadOperations();
 
-    const fleetTimer = window.setInterval(() => void loadLiveSnapshot(), 5000);
     const opsTimer = window.setInterval(() => void loadOperations(), 20000);
 
     const channel = supabase
@@ -115,11 +254,10 @@ export function SupervisorApp() {
       .subscribe();
 
     return () => {
-      window.clearInterval(fleetTimer);
       window.clearInterval(opsTimer);
       void supabase.removeChannel(channel);
     };
-  }, [isAdmin, loadCatalog, loadLiveSnapshot, loadOperations]);
+  }, [isAdmin, loadCatalog, loadOperations]);
 
   const counts = useMemo(() => {
     const openIncidents = incidents.filter(i => i.status !== 'resolved').length;
@@ -142,21 +280,23 @@ export function SupervisorApp() {
 
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <SupervisorSidebar
-        activePage={activePage}
-        onSelectPage={setActivePage}
-        counts={{
-          activeUnits: counts.activeUnits,
-          openIncidents: counts.openIncidents,
-          pendingViolations: counts.pendingViolations,
-          pendingDrivers: counts.pendingDrivers,
-        }}
-        profile={profile}
-        userEmail={user.email}
-        onSignOut={() => void signOut()}
-        drawerOpen={drawerOpen}
-        onCloseDrawer={() => setDrawerOpen(false)}
-      />
+      <div className="no-print">
+        <SupervisorSidebar
+          activePage={activePage}
+          onSelectPage={setActivePage}
+          counts={{
+            activeUnits: counts.activeUnits,
+            openIncidents: counts.openIncidents,
+            pendingViolations: counts.pendingViolations,
+            pendingDrivers: counts.pendingDrivers,
+          }}
+          profile={profile}
+          userEmail={user.email}
+          onSignOut={() => void signOut()}
+          drawerOpen={drawerOpen}
+          onCloseDrawer={() => setDrawerOpen(false)}
+        />
+      </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
         <SupervisorKpiHeader
@@ -169,29 +309,43 @@ export function SupervisorApp() {
           activePage={activePage}
           onSelectPage={setActivePage}
           onOpenDrawer={() => setDrawerOpen(true)}
-          onRefresh={() => void loadOperations()}
+          onRefresh={() => void refreshAll()}
           refreshing={refreshing}
           lastSyncedAt={lastSyncedAt}
+          weather={weather}
+          soundEnabled={soundEnabled}
+          onToggleSound={toggleSound}
+          notifEnabled={notifEnabled}
+          onRequestNotifications={() => void handleRequestNotifications()}
+          onOpenShortcuts={() => setShortcutsOpen(true)}
         />
 
-        <main className="mx-auto w-full max-w-[1600px] flex-1 p-4 lg:p-6">
-          {activePage === 'map' && (
+        <main className="mx-auto w-full max-w-[1600px] flex-1 p-3 pb-24 sm:p-4 sm:pb-24 lg:p-6 lg:pb-6">
+          <div className={activePage === 'map' ? '' : 'hidden'}>
             <LiveFleetMapPage
+              isActive={activePage === 'map'}
               routes={routes}
               stops={stops}
               vehicles={vehicles}
-              onRefresh={() => void loadOperations()}
+              incidents={incidents}
+              weather={weather}
+              focusIncident={focusIncident}
+              onRefresh={() => void refreshAll()}
             />
-          )}
+          </div>
           {activePage === 'incidents' && (
-            <SosIncidentsPage incidents={incidents} onIncidentsSynced={setIncidents} />
+            <SosIncidentsPage
+              incidents={incidents}
+              onIncidentsSynced={setIncidents}
+              onLocateOnMap={handleLocateOnMap}
+            />
           )}
           {activePage === 'compliance' && (
             <ComplianceLogPage
               tripViolations={tripViolations}
               speedEvents={speedEvents}
               drivers={drivers}
-              onRefresh={loadOperations}
+              onRefresh={refreshAll}
             />
           )}
           {activePage === 'scorecards' && (
@@ -202,18 +356,166 @@ export function SupervisorApp() {
             />
           )}
           {activePage === 'roster' && (
-            <UnitsDriversPage drivers={drivers} onDriversChanged={loadOperations} />
+            <UnitsDriversPage drivers={drivers} onDriversChanged={refreshAll} />
           )}
           {activePage === 'qalab' && (
             <QaDefenseLabPage
               routes={routes}
               stops={stops}
               fareMatrix={fareMatrix}
-              onRefresh={loadOperations}
+              onRefresh={refreshAll}
             />
           )}
         </main>
+
+        {/* Mobile bottom navigation bar (< lg); desktop uses left sidebar */}
+        <nav
+          aria-label={t('Supervisor mobile navigation', 'Nabigasyon ng superbisor sa mobile')}
+          className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/90 bg-white/95 backdrop-blur-xl lg:hidden dark:border-slate-800 dark:bg-slate-950/95"
+          style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+        >
+          <div className="mx-auto grid max-w-md grid-cols-4 gap-1 px-2 py-1.5">
+            {[
+              { id: 'map' as const, label: t('Live Map', 'Mapa'), icon: MapIcon, badge: counts.activeUnits || undefined, tone: 'bg-blue-600' },
+              { id: 'incidents' as const, label: 'SOS', icon: ShieldAlert, badge: counts.openIncidents || undefined, tone: 'bg-red-600' },
+              { id: 'compliance' as const, label: t('Logs', 'Log'), icon: Gauge, badge: counts.pendingViolations || undefined, tone: 'bg-amber-500 text-slate-950' },
+            ].map(({ id, label, icon: Icon, badge, tone }) => {
+              const active = activePage === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => setActivePage(id)}
+                  className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1 text-[11px] font-semibold transition active:scale-[0.96] ${
+                    active
+                      ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300'
+                      : 'text-slate-500 hover:bg-slate-100/70 dark:text-slate-400 dark:hover:bg-slate-900'
+                  }`}
+                >
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                  <span>{label}</span>
+                  {badge !== undefined && (
+                    <span className={`absolute top-1 right-2.5 min-w-4 rounded-full px-1 text-center text-[9px] font-bold leading-4 text-white tabular-nums ${tone}`}>
+                      {badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1 text-[11px] font-semibold text-slate-500 transition hover:bg-slate-100/70 active:scale-[0.96] dark:text-slate-400 dark:hover:bg-slate-900"
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+              <span>{t('Menu', 'Menu')}</span>
+            </button>
+          </div>
+        </nav>
       </div>
+
+      {/* Floating Real-Time Dispatch Alert Toast */}
+      {dispatchToast && (
+        <div
+          role="alert"
+          className={`no-print fixed right-4 bottom-20 z-50 w-[min(92vw,360px)] rounded-2xl border p-3.5 text-white shadow-2xl lg:bottom-5 ${
+            dispatchToast.severity === 'sos'
+              ? 'border-red-400 bg-red-600'
+              : 'border-amber-400 bg-amber-600'
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <div className="text-xs leading-snug">
+                <p className="font-extrabold uppercase tracking-wide">{dispatchToast.title}</p>
+                <p className="mt-0.5 opacity-95">{dispatchToast.detail}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label={t('Dismiss alert', 'Isara')}
+              onClick={() => setDispatchToast(null)}
+              className="rounded-full p-1 hover:bg-white/20"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="mt-2.5 flex items-center gap-2">
+            {dispatchToast.incident && (
+              <button
+                type="button"
+                onClick={() => handleLocateOnMap(dispatchToast.incident!)}
+                className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-slate-900 hover:bg-slate-100"
+              >
+                <MapPin className="h-3 w-3" />
+                {t('Locate on Map', 'Hanapin sa Mapa')}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setActivePage(dispatchToast.severity === 'sos' ? 'incidents' : 'compliance');
+                setDispatchToast(null);
+              }}
+              className="rounded-lg border border-white/40 bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-white/25"
+            >
+              {dispatchToast.severity === 'sos' ? t('Open SOS Inbox', 'Buksan ang SOS') : t('View Speed Log', 'Tingnan ang Log')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Desktop Keyboard Shortcuts Modal */}
+      {shortcutsOpen && (
+        <div
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('Keyboard Shortcuts', 'Mga Keyboard Shortcut')}
+          onClick={() => setShortcutsOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-slate-50">
+                <Keyboard className="h-4 w-4 text-[#0066CC] dark:text-blue-400" />
+                <span>{t('Keyboard Shortcuts', 'Mga Keyboard Shortcut')}</span>
+              </div>
+              <button
+                type="button"
+                aria-label={t('Close shortcuts', 'Isara')}
+                onClick={() => setShortcutsOpen(false)}
+                className="rounded-full p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <dl className="mt-3 space-y-2 text-xs">
+              {[
+                ['1 – 6', t('Switch Supervisor pages', 'Magpalit ng pahina')],
+                ['R', t('Refresh fleet & operations data', 'I-refresh ang fleet data')],
+                ['F', t('Fit all live units on map', 'Ipakita lahat ng yunit')],
+                ['T', t('Toggle speed trails', 'Buksan/isara ang bakas')],
+                ['Esc', t('Clear driver selection / close modal', 'Isara o i-clear')],
+                ['?', t('Toggle this shortcuts guide', 'Buksan/isara ang gabay')],
+              ].map(([key, desc]) => (
+                <div key={key} className="flex items-center justify-between gap-3">
+                  <dt className="text-slate-600 dark:text-slate-300">{desc}</dt>
+                  <dd>
+                    <kbd className="rounded-md border border-slate-300 bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                      {key}
+                    </kbd>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

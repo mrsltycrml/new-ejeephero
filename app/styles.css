@@ -73,3 +73,50 @@
 .dark .maplibregl-popup-tip {
   border-top-color: #0f172a;
 }
+
+/* Subtle horizontal scrollbar polish for mobile strips */
+.overflow-x-auto {
+  scrollbar-width: thin;
+}
+
+/* Executive Print / Save PDF report styling */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root {
+    height: auto !important;
+    min-height: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 11px !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+}
+

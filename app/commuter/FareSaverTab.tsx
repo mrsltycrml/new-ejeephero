@@ -8,6 +8,7 @@ import type {
   StopRecord,
 } from '../core/types';
 import { useI18n } from '../core/i18n';
+import { normalizeDisplayStopNumber } from '../core/liveTracking';
 import {
   calculateLtfrbFare,
   findWalkAndSaveTip,
@@ -175,10 +176,9 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
                     }}
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base font-medium text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   >
-                    {displayStops.map((s) => (
+                    {displayStops.map((s, idx) => (
                       <option key={s.id} value={s.id}>
-                        {s.sequence_order ? `${s.sequence_order}. ` : ''}
-                        {s.name}
+                        {normalizeDisplayStopNumber(s, idx, displayStops)}. {s.name}
                       </option>
                     ))}
                   </select>
@@ -199,10 +199,9 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
                     }}
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base font-medium text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   >
-                    {displayStops.map((s) => (
+                    {displayStops.map((s, idx) => (
                       <option key={s.id} value={s.id}>
-                        {s.sequence_order ? `${s.sequence_order}. ` : ''}
-                        {s.name}
+                        {normalizeDisplayStopNumber(s, idx, displayStops)}. {s.name}
                       </option>
                     ))}
                   </select>

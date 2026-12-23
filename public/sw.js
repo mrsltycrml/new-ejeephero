@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ejeephero-pwa-v1';
+const CACHE_NAME = 'ejeephero-pwa-v3';
 const PRECACHE_URLS = [
   '/manifest.json',
   '/icon-192.png',
@@ -7,6 +7,12 @@ const PRECACHE_URLS = [
   '/support.html',
   '/fare-matrix.html',
 ];
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

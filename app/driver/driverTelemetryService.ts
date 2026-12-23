@@ -6,8 +6,12 @@ import type { ActiveDriverShift } from './driverTypes';
 const STALE_GPS_MS = 60_000;
 const MAKATI_ROUTE1_FALLBACK_COORD = { latitude: 14.5547, longitude: 121.0244 };
 
-export async function publishVehicleTelemetry(vehicleId: string, fix: GpsFix): Promise<string> {
-  const isoNow = new Date().toISOString();
+export async function publishVehicleTelemetry(
+  vehicleId: string,
+  fix: GpsFix,
+  capturedAtIso?: string,
+): Promise<string> {
+  const isoNow = capturedAtIso || new Date().toISOString();
   const safeSpeed = Number.isFinite(fix.speedKph)
     ? Math.max(0, Math.min(130, Number(fix.speedKph.toFixed(1))))
     : 0;

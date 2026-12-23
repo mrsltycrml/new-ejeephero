@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Send, Sparkles, User } from 'lucide-react';
+import { Bot, Send, Sparkles, Trash2, User } from 'lucide-react';
 import type { FareMatrixRecord, GeoPoint, GpsFix, LiveVehicle, StopRecord } from '../core/types';
+import type { MakatiWeatherSnapshot } from '../core/weatherAdvisory';
 import { SUPABASE_ANON_KEY, SUPABASE_URL, supabase } from '../core/supabase';
 import { useI18n } from '../core/i18n';
 import { buildLocalHeroBotReply } from './commuterHelpers';
+
+const CHAT_STORAGE_KEY = 'ejeephero_herobot_chat_v1';
+const MAX_STORED_MESSAGES = 30;
 
 interface ChatMessage {
   id: string;
@@ -18,14 +22,44 @@ interface HeroBotTabProps {
   vehicles: LiveVehicle[];
   fareMatrix: FareMatrixRecord | null;
   gps: GpsFix | null;
+  weather?: MakatiWeatherSnapshot | null;
 }
 
 const QUICK_PROMPTS: { en: string; fil: string }[] = [
-  { en: 'Next e-jeep ETA?', fil: 'Kailan susunod na e-jeep?' },
+  { en: 'Where are live e-jeeps now?', fil: 'Nasaan ang mga live e-jeep?' },
   { en: 'Student fare Buendia to Maysilo?', fil: 'Student fare Buendia to Maysilo?' },
+  { en: 'Makati weather right now?', fil: 'Panahon sa Makati ngayon?' },
   { en: 'Nearest official loading stop?', fil: 'Pinakamalapit na opisyal na sakayan?' },
   { en: 'How does Walk & Save work?', fil: 'Paano gumagana ang Walk & Save?' },
 ];
+
+function makeWelcomeMessage(t: (en: string, fil: string) => string): ChatMessage {
+  return {
+    id: 'welcome',
+    role: 'assistant',
+    content: t(
+      'Kumusta! I am HeroBot, your e-Sakay Route 1 transit assistant. Ask me about live driver locations & speeds, Sept 28, 2026 LTFRB fares, Makati weather, Walk & Save tips, or designated loading stops — no sign-in required.',
+      'Kumusta! Ako si HeroBot, ang iyong gabay sa e-Sakay Route 1. Magtanong tungkol sa live lokasyon at bilis ng drayber, Set 28, 2026 LTFRB pamasahe, panahon sa Makati, Walk & Save, o mga opisyal na sakayan — hindi kailangang mag-sign in.',
+    ),
+  };
+}
+
+function readStoredMessages(t: (en: string, fil: string) => string): ChatMessage[] {
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = window.sessionStorage.getItem(CHAT_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.slice(-MAX_STORED_MESSAGES) as ChatMessage[];
+        }
+      }
+    } catch {
+      // Ignore corrupt sessionStorage entries
+    }
+  }
+  return [makeWelcomeMessage(t)];
+}
 
 export function HeroBotTab({
   routeCoords,
@@ -33,18 +67,10 @@ export function HeroBotTab({
   vehicles,
   fareMatrix,
   gps,
+  weather,
 }: HeroBotTabProps) {
   const { lang, t } = useI18n();
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [
-    {
-      id: 'welcome',
-      role: 'assistant',
-      content: t(
-        'Kumusta! I am HeroBot, your e-Sakay Route 1 transit assistant. Ask me about live ETAs, Sept 28, 2026 LTFRB fares, Walk & Save tips, or designated Makati loading stops — no sign-in required.',
-        'Kumusta! Ako si HeroBot, ang iyong gabay sa e-Sakay Route 1. Magtanong tungkol sa live ETA, Set 28, 2026 LTFRB pamasahe, Walk & Save, o mga opisyal na sakayan sa Makati — hindi kailangang mag-sign in.',
-      ),
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => readStoredMessages(t));
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -52,6 +78,25 @@ export function HeroBotTab({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, sending]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.sessionStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages.slice(-MAX_STORED_MESSAGES)));
+    } catch {
+      // Ignore quota issues
+    }
+  }, [messages]);
+
+  function handleClearChat() {
+    const fresh = [makeWelcomeMessage(t)];
+    setMessages(fresh);
+    try {
+      window.sessionStorage.removeItem(CHAT_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+  }
 
   async function sendQuestion(rawText: string) {
     const trimmed = rawText.trim();
@@ -108,6 +153,7 @@ export function HeroBotTab({
         fareMatrix,
         routeCoords,
         gps,
+        weather,
       });
       setMessages((prev) => [
         ...prev,
@@ -136,17 +182,30 @@ export function HeroBotTab({
               <div>
                 <h2 className="text-sm font-bold text-slate-900 dark:text-slate-50">HeroBot AI</h2>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {t('English & Taglish · Live Route 1 data · Guest ready', 'English at Taglish · Live Route 1 data · Bukas kahit guest')}
+                  {t('English & Taglish · Live Route 1 & Weather · Guest ready', 'English at Taglish · Live Route 1 at Panahon · Guest ready')}
                 </p>
               </div>
             </div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-              <Sparkles className="h-3 w-3" aria-hidden="true" />
-              {t('Online', 'Online')}
-            </span>
+            <div className="flex items-center gap-1.5">
+              {messages.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleClearChat}
+                  aria-label={t('Clear chat history', 'Burahin ang usapan')}
+                  className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                  <span className="hidden sm:inline">{t('Clear', 'Burahin')}</span>
+                </button>
+              )}
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                {t('Online', 'Online')}
+              </span>
+            </div>
           </div>
 
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
+          <div className="mt-2.5 flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
             {QUICK_PROMPTS.map((chip) => {
               const label = t(chip.en, chip.fil);
               return (
@@ -155,7 +214,7 @@ export function HeroBotTab({
                   type="button"
                   disabled={sending}
                   onClick={() => void sendQuestion(label)}
-                  className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition active:scale-[0.97] hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-500 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"
+                  className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium whitespace-nowrap text-slate-700 transition active:scale-[0.97] hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-500 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"
                 >
                   {label}
                 </button>

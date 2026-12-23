@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ThemeMode, TrustedContact } from '../core/types';
+import { InstallAppCard } from '../core/InstallAppCard';
 import { useAuth } from '../core/auth';
 import { useTheme } from '../core/theme';
 import { useI18n } from '../core/i18n';
@@ -151,6 +152,10 @@ export function SettingsDrawer({
               onAdd={onAddContact}
               onRemove={onRemoveContact}
             />
+          </div>
+
+          <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
+            <InstallAppCard roleLabel="Commuter" />
           </div>
 
           <section className="space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">

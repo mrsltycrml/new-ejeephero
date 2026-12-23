@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { computeBearingDegrees } from './liveTracking';
 import { supabase } from './supabase';
 import { haversineMeters, SEPT_2026_FALLBACK_BRACKETS } from './transitMath';
 import type {
@@ -354,12 +355,21 @@ export function useBrowserGps(enabled: boolean): BrowserGpsState {
       speedKph = Number((speed * 3.6).toFixed(1));
     } else if (prevFixRef.current) {
       const dtSec = (timestamp - prevFixRef.current.timestamp) / 1000;
-      if (dtSec >= 1.5 && dtSec <= 30 && safeAccuracy <= 35 && prevFixRef.current.accuracy <= 35) {
+      if (dtSec >= 1.0 && dtSec <= 30 && safeAccuracy <= 50 && prevFixRef.current.accuracy <= 50) {
         const distM = haversineMeters(prevFixRef.current, { latitude, longitude });
         if (distM > Math.max(3, safeAccuracy * 0.4)) {
           speedKph = Math.min(120, Number(((distM / dtSec) * 3.6).toFixed(1)));
         }
       }
+    }
+    if (speedKph < 1.5 && safeAccuracy > 20) {
+      speedKph = 0;
+    }
+
+    let resolvedHeading: number | null =
+      typeof heading === 'number' && Number.isFinite(heading) ? heading : null;
+    if (resolvedHeading === null && prevFixRef.current) {
+      resolvedHeading = computeBearingDegrees(prevFixRef.current, { latitude, longitude });
     }
 
     const nextFix: GpsFix = {
@@ -367,7 +377,7 @@ export function useBrowserGps(enabled: boolean): BrowserGpsState {
       longitude,
       accuracy: Math.round(safeAccuracy),
       speedKph,
-      heading: typeof heading === 'number' && Number.isFinite(heading) ? heading : null,
+      heading: resolvedHeading,
       timestamp,
     };
 
@@ -395,7 +405,7 @@ export function useBrowserGps(enabled: boolean): BrowserGpsState {
     navigator.geolocation.getCurrentPosition(handlePosition, handleGeoError, {
       enableHighAccuracy: true,
       timeout: 15000,
-      maximumAge: 3000,
+      maximumAge: 1000,
     });
   }, [supported, handlePosition, handleGeoError]);
 
@@ -409,7 +419,7 @@ export function useBrowserGps(enabled: boolean): BrowserGpsState {
     const watchId = navigator.geolocation.watchPosition(handlePosition, handleGeoError, {
       enableHighAccuracy: true,
       timeout: 15000,
-      maximumAge: 3000,
+      maximumAge: 1000,
     });
 
     return () => {

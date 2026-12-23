@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Award, Download } from 'lucide-react';
+import { Award, Download, Printer } from 'lucide-react';
 import { computeDriverScorecards, downloadCsv } from '../core/transitMath';
 import { useI18n } from '../core/i18n';
 import type { SpeedEventRecord, TripViolationRecord, UserProfile } from '../core/types';
@@ -86,10 +86,16 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
           'Base 100 puntos bawas ang sobrang bilis at kumpirmadong putol na biyahe (-15 pts bawat isa).',
         )}
         actions={
-          <Button variant="primary" size="sm" onClick={handleExportCsv}>
-            <Download className="h-3.5 w-3.5" />
-            <span>{t('Export Scorecards CSV', 'I-export ang Scorecards CSV')}</span>
-          </Button>
+          <div className="no-print flex flex-wrap items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={() => window.print()}>
+              <Printer className="h-3.5 w-3.5" />
+              <span>{t('Print / Save PDF', 'I-print / PDF')}</span>
+            </Button>
+            <Button variant="primary" size="sm" onClick={handleExportCsv}>
+              <Download className="h-3.5 w-3.5" />
+              <span>{t('Export Scorecards CSV', 'I-export ang Scorecards CSV')}</span>
+            </Button>
+          </div>
         }
       />
 

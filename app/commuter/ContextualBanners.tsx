@@ -1,6 +1,7 @@
-import { AlertTriangle, Bus, CheckCircle2, Megaphone, Navigation, X } from 'lucide-react';
+import { AlertTriangle, Bus, Check, CheckCircle2, CloudLightning, CloudRain, Flame, Megaphone, Navigation, Share2, X } from 'lucide-react';
 import type { ActiveRideLink, GeofenceAlert, StopRecord } from '../core/types';
 import { useI18n } from '../core/i18n';
+import type { MakatiWeatherSnapshot } from '../core/weatherAdvisory';
 import { formatWalkMeters } from './commuterHelpers';
 
 export interface ActiveServiceNotice {
@@ -18,8 +19,12 @@ interface ContextualBannersProps {
   activeRide: ActiveRideLink | null;
   onOpenRidePicker: () => void;
   onEndRide: () => void;
+  onShareActiveRide?: () => void;
+  rideSharedFeedback?: boolean;
   serviceNotice: ActiveServiceNotice | null;
   onDismissNotice: () => void;
+  weather?: MakatiWeatherSnapshot | null;
+  onDismissWeather?: () => void;
 }
 
 export function ContextualBanners({
@@ -30,16 +35,23 @@ export function ContextualBanners({
   activeRide,
   onOpenRidePicker,
   onEndRide,
+  onShareActiveRide,
+  rideSharedFeedback,
   serviceNotice,
   onDismissNotice,
+  weather,
+  onDismissWeather,
 }: ContextualBannersProps) {
   const { t } = useI18n();
   const showGeofence = Boolean(geofenceAlert?.inUnauthorizedCorridor && geofenceAlert.nearestLegalStop);
+  const showWeatherAdvisory = Boolean(
+    weather && (weather.severity === 'rain' || weather.severity === 'storm' || weather.severity === 'heat'),
+  );
 
-  if (!showGeofence && !activeRide && !serviceNotice) return null;
+  if (!showGeofence && !activeRide && !serviceNotice && !showWeatherAdvisory) return null;
 
   return (
-    <div className="z-20 border-b border-slate-200/70 bg-white/95 dark:border-slate-800/80 dark:bg-slate-950/95">
+    <div className="no-print z-20 border-b border-slate-200/70 bg-white/95 dark:border-slate-800/80 dark:bg-slate-950/95">
       <div className="mx-auto flex max-w-6xl flex-col gap-2 px-3 py-2 sm:px-5">
         {showGeofence && geofenceAlert?.nearestLegalStop && (
           <div
@@ -106,6 +118,16 @@ export function ContextualBanners({
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
+              {onShareActiveRide && (
+                <button
+                  type="button"
+                  onClick={onShareActiveRide}
+                  className="inline-flex items-center gap-1 rounded-lg border border-blue-300 bg-white/85 px-2.5 py-1 text-xs font-semibold text-blue-800 hover:bg-white dark:border-blue-700 dark:bg-slate-900/80 dark:text-blue-200"
+                >
+                  {rideSharedFeedback ? <Check className="h-3 w-3 text-emerald-600" /> : <Share2 className="h-3 w-3" />}
+                  {rideSharedFeedback ? t('Copied', 'Nakopya') : t('Share', 'I-share')}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onOpenRidePicker}
@@ -121,6 +143,44 @@ export function ContextualBanners({
                 {t('End Ride', 'Tapos na')}
               </button>
             </div>
+          </div>
+        )}
+
+        {showWeatherAdvisory && weather && (
+          <div
+            className={`flex items-start justify-between gap-2 rounded-2xl border px-3.5 py-2 text-xs ${
+              weather.severity === 'storm'
+                ? 'border-red-200 bg-red-50/90 text-red-900 dark:border-red-800/80 dark:bg-red-950/60 dark:text-red-100'
+                : weather.severity === 'rain'
+                  ? 'border-sky-200 bg-sky-50/90 text-sky-900 dark:border-sky-800/80 dark:bg-sky-950/60 dark:text-sky-100'
+                  : 'border-amber-200 bg-amber-50/90 text-amber-950 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-100'
+            }`}
+          >
+            <div className="flex items-start gap-2">
+              {weather.severity === 'storm' ? (
+                <CloudLightning className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
+              ) : weather.severity === 'rain' ? (
+                <CloudRain className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+              ) : (
+                <Flame className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              )}
+              <p>
+                <strong className="font-semibold uppercase">
+                  {Math.round(weather.tempC)}°C {weather.conditionLabel}:
+                </strong>{' '}
+                {t(weather.commuterTipEn, weather.commuterTipFil)}
+              </p>
+            </div>
+            {onDismissWeather && (
+              <button
+                type="button"
+                onClick={onDismissWeather}
+                aria-label={t('Dismiss weather advisory', 'Isara ang abiso sa panahon')}
+                className="rounded-md p-1 opacity-75 hover:opacity-100"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
           </div>
         )}
 

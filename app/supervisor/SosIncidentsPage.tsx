@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ShieldAlert, Check, Send, CheckCircle2, Copy, ExternalLink, RefreshCw } from 'lucide-react';
+import { ShieldAlert, Check, Send, CheckCircle2, Copy, ExternalLink, MapPin, RefreshCw } from 'lucide-react';
 import { supabase } from '../core/supabase';
 import { useI18n } from '../core/i18n';
 import type { IncidentRecord } from '../core/types';
@@ -8,6 +8,7 @@ import { Badge, Button, Card, EmptyState, errorText, formatAge, formatTime, Noti
 interface SosIncidentsPageProps {
   incidents: IncidentRecord[];
   onIncidentsSynced: (rows: IncidentRecord[]) => void;
+  onLocateOnMap?: (incident: IncidentRecord) => void;
 }
 
 type IncidentFilter = 'active' | 'all' | 'passenger_sos' | 'accident' | 'breakdown' | 'resolved';
@@ -18,7 +19,7 @@ const NEXT_STATUS: Record<string, { next: 'acknowledged' | 'dispatched' | 'resol
   dispatched: { next: 'resolved', en: 'Resolve', fil: 'Lutasin' },
 };
 
-export function SosIncidentsPage({ incidents, onIncidentsSynced }: SosIncidentsPageProps) {
+export function SosIncidentsPage({ incidents, onIncidentsSynced, onLocateOnMap }: SosIncidentsPageProps) {
   const { t } = useI18n();
   const [filter, setFilter] = useState<IncidentFilter>('active');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -202,6 +203,16 @@ export function SosIncidentsPage({ incidents, onIncidentsSynced }: SosIncidentsP
                     )}
 
                     <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
+                      {onLocateOnMap && (
+                        <button
+                          type="button"
+                          onClick={() => onLocateOnMap(inc)}
+                          className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-1 font-semibold text-[#0066CC] hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
+                        >
+                          <MapPin className="h-3.5 w-3.5" />
+                          <span>{t('Locate on Map', 'Hanapin sa Mapa')}</span>
+                        </button>
+                      )}
                       <a
                         href={mapsUrl}
                         target="_blank"

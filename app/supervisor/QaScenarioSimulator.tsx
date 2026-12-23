@@ -7,6 +7,7 @@ import type { RouteRecord, StopRecord } from '../core/types';
 import { QA_BODY_NUMBER, QA_PLATE_NUMBER, ROUTE1_OUTBOUND_ID } from './supervisorConstants';
 import {
   activateQaTestVehicle,
+  buildSmoothQaRouteSteps,
   ensureQaOverspeedRow,
   FALLBACK_QA_STOPS,
   publishQaPosition,
@@ -60,16 +61,18 @@ export function QaScenarioSimulator({ routes, stops, onDataMutated }: QaScenario
     try {
       const vehicleId = await activateQaTestVehicle(routeId, getDriverId());
       appendLog(`Activated ${QA_BODY_NUMBER} (${QA_PLATE_NUMBER}) on Route 1.`);
-      const waypoints = routeStops.slice(0, 6);
-      for (let i = 0; i < waypoints.length; i++) {
+      const smoothSteps = buildSmoothQaRouteSteps(routeStops.slice(0, 6), 4);
+      for (let i = 0; i < smoothSteps.length; i++) {
         if (abortRef.current) break;
-        const wp = waypoints[i];
-        await publishQaPosition(vehicleId, wp.latitude, wp.longitude, 15, 35);
-        appendLog(`Step ${i + 1}/${waypoints.length}: 15 km/h at ${wp.name}`);
+        const step = smoothSteps[i];
+        await publishQaPosition(vehicleId, step.latitude, step.longitude, step.speed, step.heading);
+        appendLog(
+          `Step ${i + 1}/${smoothSteps.length}: ${step.speed} km/h (${Math.round(step.heading)}°) · ${step.name}`,
+        );
         await onDataMutated();
-        if (i < waypoints.length - 1) await sleepMs(1800);
+        if (i < smoothSteps.length - 1) await sleepMs(1200);
       }
-      appendLog('Normal approach complete. TEST-01 stays live on connected commuter maps.');
+      appendLog('Smooth Life360 replay complete. TEST-01 stays live on connected commuter & supervisor maps.');
     } catch (err) {
       setError(errorText(err, 'Normal approach scenario failed.'));
     } finally {
@@ -162,9 +165,9 @@ export function QaScenarioSimulator({ routes, stops, onDataMutated }: QaScenario
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <div className="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
-            <Badge tone="green">1 · 15 km/h</Badge>
+            <Badge tone="green">1 · Life360 Replay</Badge>
             <h3 className="mt-2 text-sm font-bold text-slate-900 dark:text-slate-50">{t('Normal Route 1 Approach', 'Normal na Biyahe')}</h3>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('Streams 6 GPS steps along Route 1 stops at 15 km/h for live approaching ETA.', 'Nagpapadala ng 6 GPS step sa 15 km/h para sa live ETA.')}</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('Smoothly streams interpolated Route 1 steps (0–19 km/h with bearings & trail) for live Life360 tracking & ETA.', 'Nagpapadala ng tuloy-tuloy na GPS steps sa Route 1 (0–19 km/h na may direksyon at bakas) para sa live Life360 tracking.')}</p>
             <Button variant="primary" size="sm" className="mt-3 w-full" disabled={running !== null} onClick={() => void runNormalApproach()}>
               <Play className="h-3.5 w-3.5" />
               <span>{running === 'normal' ? t('Streaming…', 'Nagpapadala…') : t('Run Approach', 'Patakbuhin')}</span>

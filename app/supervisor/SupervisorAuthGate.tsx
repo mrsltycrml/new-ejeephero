@@ -1,4 +1,5 @@
 import { ShieldCheck, Lock, LogIn, LogOut, Map, Car, Sun, Moon, Monitor, ExternalLink } from 'lucide-react';
+import { InstallAppCard } from '../core/InstallAppCard';
 import { useAuth } from '../core/auth';
 import { useTheme } from '../core/theme';
 import { useI18n } from '../core/i18n';
@@ -19,7 +20,7 @@ export function SupervisorAuthGate() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <header className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-4">
+      <header className="safe-pt mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-4">
         <div className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0066CC] text-white shadow-sm">
             <ShieldCheck className="h-5 w-5" />
@@ -74,7 +75,7 @@ export function SupervisorAuthGate() {
         </div>
       </header>
 
-      <main className="mx-auto flex min-h-[calc(100vh-140px)] max-w-xl items-center justify-center px-6 py-8">
+      <main className="mx-auto flex min-h-[calc(100vh-140px)] max-w-xl flex-col items-center justify-center gap-4 px-4 py-8 sm:px-6">
         {loading ? (
           <Card className="w-full">
             <div className="flex flex-col items-center gap-3 py-8 text-center">
@@ -158,9 +159,13 @@ export function SupervisorAuthGate() {
             </div>
           </Card>
         )}
+
+        <div className="w-full">
+          <InstallAppCard roleLabel="Supervisor" />
+        </div>
       </main>
 
-      <footer className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-5 px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
+      <footer className="safe-pb mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-5 px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
         <a href="/fare-matrix" className="inline-flex items-center gap-1 hover:text-[#0066CC]">
           <span>{t('LTFRB Fare Matrix', 'Taripa ng LTFRB')}</span>
           <ExternalLink className="h-3 w-3" />
