@@ -55,3 +55,7 @@ supabase/.temp/
 # One-time QA account/session helpers
 scripts/qa-signin.mjs
 scripts/verify-data-access.mjs
+
+# Brainstorming / superpowers scratch
+.superpowers/
+.playwright-cli/

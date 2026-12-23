@@ -1,0 +1,63 @@
+{
+  "id": "/",
+  "name": "EjeepHero — e-Sakay Makati Live Transit",
+  "short_name": "EjeepHero",
+  "description": "Real-time e-Sakay Makati Route 1 e-jeepney tracking, designated stop geofencing, official LTFRB fare & Walk-to-Save guide, HeroBot AI assistant, and fleet compliance.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0B1220",
+  "theme_color": "#0066CC",
+  "lang": "en",
+  "categories": ["travel", "navigation", "utilities"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Live Route 1 Map",
+      "short_name": "Live Map",
+      "description": "Track live e-Sakay Makati e-jeepneys and nearest designated stops",
+      "url": "/",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "LTFRB Fare Matrix",
+      "short_name": "Fare Matrix",
+      "description": "View the September 28, 2026 official 1-50 km LTFRB fare table",
+      "url": "/fare-matrix",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Driver Cockpit",
+      "short_name": "Driver",
+      "description": "Open the e-Sakay Driver Shift Cockpit",
+      "url": "/driver",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

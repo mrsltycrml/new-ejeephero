@@ -9,3 +9,7 @@ verify_jwt = false
 [functions.walking-directions]
 # The handler verifies Supabase sessions or signed Clerk JWTs and approved profiles.
 verify_jwt = false
+
+[functions.send-push-notification]
+# Both Supabase and Clerk sessions are cryptographically verified inside the handler.
+verify_jwt = false

@@ -33,7 +33,7 @@ The public [Sakay GTFS repository](https://github.com/sakayph/gtfs/blob/master/R
 | Stop photographs | A real photograph, source attribution and confirmation that it depicts the correct waiting area and direction |
 | Live vehicle position | A fresh device measurement with its original timestamp and reported accuracy; speed and heading may be unknown |
 
-Approved supervisors can open **Fleet → Manage routes and stops** to add a route for each direction, edit its service details, and retire it while keeping trip history. New routes start as **Coming soon** in the form. **Add stop** and **Edit stop** accept the surveyed curbside location, its HTTPS source, and the stop's position in travel order. Boarding and landmark details have a separate source. **Set verified route line** accepts a GeoJSON LineString for an in-service route and its HTTPS source.
+Approved supervisors can open **Fleet → Manage routes and stops** and use **Add route** for each new travel direction. Turn off **Coming soon** when the operator confirms the direction is in service. For directions outside the Route 1 review, choose **Set verified route line** and tap the turns and bends in travel order. Use **Undo last point** to correct the trace, or **Paste GeoJSON instead** to import an operator-provided LineString. Enter the HTTPS source and verify the direction before publishing. **Add stop** and **Edit stop** accept surveyed coordinates or **Place curb on map**, plus the location source and position in travel order. Confirm any boarding and alighting permissions against their source.
 
 An ordinary pedestrian route may have unconfirmed accessibility, which must be stated. It must never be offered as a step-free option without explicit accessibility evidence.
 
@@ -67,6 +67,8 @@ Before describing GPS as verified on a device, test permission denial, disabled 
 Any routing credential belongs on the server. An unconfigured or failing routing service must return an unavailable state. Keep coordinates and authentication tokens out of logs.
 
 ## Device GPS acceptance check
+
+For a one-vehicle pilot, use **Units → Add unit** to register the real body and plate numbers. On the assigned phone, sign in with an approved driver account, select the in-service direction and registered unit, enable precise location outdoors and choose **Start shift**. Keep the device powered, connected and in the driver app. On a second device, sign in as a supervisor and open **Fleet → Live map** and **Live speeds**. Compare the unit position, measurement time and speed against the actual vehicle during the drive. Check the last reading after coverage drops and confirm that **End shift** removes the unit from the live fleet.
 
 Run these checks with a real passenger account and an authorized driver account on the devices used in service. Record the device/OS, app version, measurement time and displayed accuracy. Do not create a synthetic vehicle or alter its coordinates to make this check pass.
 

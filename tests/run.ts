@@ -30,7 +30,21 @@ await import('./herobotBotpress.test.ts');
 await import('./anomalyLocation.test.ts');
 await import('./driverShiftStart.test.ts');
 await import('./languagePreference.test.ts');
+await import('./emailVerification.test.ts');
 await import('./sosLocation.test.ts');
 await import('./supervisorMapSelection.test.ts');
 await import('./passengerJourneyState.test.ts');
 await import('./passengerPlanningData.test.ts');
+await import('./routeReadiness.test.ts');
+await import('./backgroundLocationTask.test.ts');
+await import('./supervisorAlerts.test.ts');
+await import('./serviceNotices.test.ts');
+await import('./diagnosticsAndIncidents.test.ts');
+await import('./pushNotifications.test.ts');
+await import('./savedPlaces.test.ts');
+await import('./driverGuidance.test.ts');
+
+import './rideAlert.test.ts';
+
+import './fareMatrixAndDrawer.test.ts';
+import './life360Telemetry.test.ts';

@@ -88,7 +88,11 @@ const fixtures: Record<string, string> = {
   '/services/offlineTransitService': 'export const offlineTransit=globalThis.__shiftTransit;',
   '/services/fleetRegistryService': 'export const loadActiveFleetUnits=async()=>[{body_number:"Unit",plate_number:"TEST"}];',
   '/services/anomalyDetector': 'export const startAnomalyDetection=()=>{},stopAnomalyDetection=globalThis.__shiftStopSensor;',
+  '/services/backgroundLocationTask': 'export const startDriverBackgroundTracking=async()=>"background",stopDriverBackgroundTracking=async()=>{};',
+  '/services/diagnosticsService': 'export const recordDiagnosticEvent=async()=>{};',
+  '/services/driverGuidance': 'export const computeNextStop=()=>null,computeHeadwayPacing=()=>({status:"solo",gapMinutes:null,aheadUnit:null});',
   '/components/LeafletMap': 'export default "Map";',
+  '/components/FleetIncidentReporter': 'export default "FleetIncidentReporter";',
   '/components/AppUI': 'export const BottomSheetModal="Sheet",triggerHaptic=()=>{};',
 };
 const hooks = registerHooks({
@@ -121,8 +125,10 @@ const textOf = (node: any): string => typeof node === 'string' ? node : (node?.p
 const findStart = (node: any): any => node?.type === 'Button' && textOf(node) === 'Start shift' ? node : (node?.props?.children || []).flat(Infinity).map(findStart).find(Boolean);
 
 test('actual shift startup publishes the shared accepted fix, never an independently returned jump', async () => {
-  assert.equal(acceptFix(accepted, { ...accepted, latitude: 15, timestamp: accepted.timestamp + 1000 }, accepted.timestamp + 1000), false);
-  for (const sample of [accepted, null, { ...accepted, timestamp: Date.now() - 60000 }, { ...accepted, accuracy: null }]) {
+  const now = Date.now();
+  const freshFix = { ...accepted, timestamp: now - 1000 };
+  assert.equal(acceptFix(freshFix, { ...freshFix, latitude: 15, timestamp: now }, now), false);
+  for (const sample of [freshFix, null, { ...freshFix, timestamp: now - 60_000 }, { ...freshFix, accuracy: null }]) {
     reset(); inserted = 0; published.length = 0;
     locationState = { fix: sample, now: Date.now(), foreground: true, errorMsg: null, enableLocation: async () => {} };
     render(); const cleanup = effects.map(effect => effect());
@@ -131,11 +137,11 @@ test('actual shift startup publishes the shared accepted fix, never an independe
       const button = findStart(render());
       assert.equal(button.props.disabled, false);
       await button.props.onPress();
-      assert.equal(inserted, sample === accepted ? 1 : 0);
-      assert.equal(published.length, sample === accepted ? 1 : 0);
-      if (sample === accepted) {
+      assert.equal(inserted, sample === freshFix ? 1 : 0);
+      assert.equal(published.length, sample === freshFix ? 1 : 0);
+      if (sample === freshFix) {
         assert.equal(published[0].latitude, 14.6);
-        assert.equal(published[0].captured_at, new Date(accepted.timestamp).toISOString());
+        assert.equal(published[0].captured_at, new Date(freshFix.timestamp).toISOString());
         assert.equal(published[0].speed, 0);
       }
     } finally { cleanup.forEach(fn => { if (typeof fn === 'function') fn(); }); }

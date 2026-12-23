@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSignIn } from '@clerk/clerk-expo';
 import { Ionicons } from '@expo/vector-icons';
 import { isSupabaseConfigured, supabaseAuth } from '../../lib/supabase';
 import { isClerkConfigured } from '../../lib/clerk';
 import { Colors } from '../../constants/theme';
+import { useAppTheme } from '../../contexts/ThemeContext';
 import AppDownloadModal from '../../components/AppDownloadModal';
 import { AuthAction, AuthField, AuthLink, AuthNotice, AuthPage, authStyles } from './AuthUI';
+import { recordDiagnosticEvent } from '../../services/diagnosticsService';
 
 type CredentialsProps = {
   email: string;
@@ -116,6 +118,7 @@ function ClerkSignInForm({ navigation }: { navigation: any }) {
         err?.errors?.[0]?.message ||
         err?.message ||
         t('passenger.authLogin.failed');
+      void recordDiagnosticEvent('failed_sign_in', String(err?.errors?.[0]?.code || 'login_failed'));
       setErrorMessage(msg);
     } finally {
       setLoading(false);
@@ -147,6 +150,7 @@ function ClerkSignInForm({ navigation }: { navigation: any }) {
         err?.errors?.[0]?.message ||
         err?.message ||
         t('passenger.authLogin.codeInvalid');
+      void recordDiagnosticEvent('failed_sign_in', String(err?.errors?.[0]?.code || 'login_code_invalid'));
       setErrorMessage(msg);
     } finally {
       setLoading(false);
@@ -232,22 +236,36 @@ function SupabaseSignInForm({ navigation }: { navigation: any }) {
 
 export default function LoginScreen({ navigation }: any) {
   const { t } = useTranslation();
+  const { colors } = useAppTheme();
   const [downloadModalVisible, setDownloadModalVisible] = useState(false);
   return (
-    <AuthPage title={t('passenger.authLogin.welcome')} subtitle={t('passenger.authLogin.subtitle')}>
+    <AuthPage
+      title={t('passenger.authLogin.welcome')}
+      subtitle={t('passenger.authLogin.subtitle')}
+      onBack={navigation?.canGoBack?.() ? () => navigation.goBack() : undefined}
+      backLabel={t('passenger.authLogin.backToGuide')}
+    >
+      <View style={[styles.guestNotice, { backgroundColor: colors.actionTint }]}>
+        <Ionicons aria-hidden name="compass-outline" size={18} color={colors.action} />
+        <Text style={[styles.guestNoticeText, { color: colors.ink }]}>{t('passenger.authLogin.guestHint')}</Text>
+      </View>
       {isClerkConfigured ? <ClerkSignInForm navigation={navigation} /> : <SupabaseSignInForm navigation={navigation} />}
-      <View style={authStyles.footer}>
+      <View style={[authStyles.footer, { borderColor: colors.border }]}>
         <View style={authStyles.links}>
-          <Text style={authStyles.body}>{t('passenger.authLogin.newHere')}</Text>
+          <Text style={[authStyles.body, { color: colors.subtleGray }]}>{t('passenger.authLogin.newHere')}</Text>
           <AuthLink label={t('passenger.authLogin.create')} onPress={() => navigation.navigate('Register')} />
         </View>
-        <TouchableOpacity accessibilityRole="button" onPress={() => setDownloadModalVisible(true)} style={styles.install}>
-          <Ionicons aria-hidden name="phone-portrait-outline" size={20} color={Colors.ink} />
-          <Text style={styles.installText}>{t('passenger.authLogin.install')}</Text>
-          <Ionicons aria-hidden name="chevron-forward" size={18} color={Colors.subtleGray} />
-        </TouchableOpacity>
+        {Platform.OS === 'web' && (
+          <TouchableOpacity accessibilityRole="button" onPress={() => setDownloadModalVisible(true)} style={[styles.install, { backgroundColor: colors.sand }]}>
+            <Ionicons aria-hidden name="phone-portrait-outline" size={20} color={colors.ink} />
+            <Text style={[styles.installText, { color: colors.ink }]}>{t('passenger.authLogin.install')}</Text>
+            <Ionicons aria-hidden name="chevron-forward" size={18} color={colors.borderStrong} />
+          </TouchableOpacity>
+        )}
       </View>
-      <AppDownloadModal visible={downloadModalVisible} onClose={() => setDownloadModalVisible(false)} />
+      {Platform.OS === 'web' && (
+        <AppDownloadModal visible={downloadModalVisible} onClose={() => setDownloadModalVisible(false)} />
+      )}
     </AuthPage>
   );
 }
@@ -255,7 +273,17 @@ export default function LoginScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   forgot: { alignItems: 'flex-end', marginVertical: -10 },
   connecting: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  install: { marginTop: 10, minHeight: 48, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 8,
+  guestNotice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: Colors.actionTint,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+  },
+  guestNoticeText: { flex: 1, fontSize: 13, lineHeight: 19, color: Colors.ink, fontWeight: '600' },
+  install: { marginTop: 10, minHeight: 48, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12,
     backgroundColor: Colors.canvas, flexDirection: 'row', alignItems: 'center', gap: 10 },
   installText: { flex: 1, color: Colors.ink, fontSize: 14, fontWeight: '600' },
 });

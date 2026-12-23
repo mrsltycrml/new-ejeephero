@@ -1,11 +1,12 @@
 import React, { useId, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useSignUp } from '@clerk/clerk-expo';
 import { supabaseAuth } from '../../lib/supabase';
 import { isClerkConfigured } from '../../lib/clerk';
 import { Colors } from '../../constants/theme';
+import { PRIVACY_POLICY_URL } from '../../constants/legalUrls';
 import { AuthAction, AuthField, AuthLink, AuthNotice, AuthPage, authStyles } from './AuthUI';
 
 type Role = 'passenger' | 'driver';
@@ -310,6 +311,10 @@ export default function RegisterScreen({ navigation }: any) {
   return (
     <AuthPage title={t('passenger.authSignup.title')} onBack={() => navigation.goBack()}>
       {isClerkConfigured ? <ClerkRegisterForm /> : <SupabaseRegisterForm />}
+      <View style={styles.legalRow}>
+        <Text style={styles.legalText}>{t('passenger.legal.signupNotice')}</Text>
+        <AuthLink label={t('passenger.legal.privacyPolicy')} onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)} />
+      </View>
       <View style={[authStyles.footer, authStyles.links]}>
         <Text style={authStyles.body}>{t('passenger.authSignup.alreadyRegistered')}</Text>
         <AuthLink label={t('passenger.authLogin.signIn')} onPress={() => navigation.goBack()} />
@@ -331,4 +336,6 @@ const styles = StyleSheet.create({
   hint: { color: Colors.subtleGray, fontSize: 13, lineHeight: 19, marginTop: -10 },
   met: { color: Colors.success, fontWeight: '600' },
   connecting: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  legalRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 4 },
+  legalText: { fontSize: 13, lineHeight: 19, color: Colors.subtleGray },
 });

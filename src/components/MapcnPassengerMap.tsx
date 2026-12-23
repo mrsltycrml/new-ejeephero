@@ -15,10 +15,20 @@ export type MapcnPassengerMapProps = {
     zoomOut: string;
     routes: { coordinates: Point[]; isSelected: boolean; color_code: string; referenceDirection?: 'outbound' | 'inbound' }[];
     terminals: (Point & { id: string; name: string; role: string; isSelected: boolean })[];
-    vehicles: (Point & { id: string; body_number: string; quality: string; isSelected: boolean })[];
-    userLocation: Point | null;
+    vehicles: (Point & {
+      id: string;
+      body_number: string;
+      quality: string;
+      isSelected: boolean;
+      speed?: number | null;
+      heading?: number | null;
+      isSpeeding?: boolean;
+      status?: string | null;
+    })[];
+    userLocation: (Point & { speed?: number | null; heading?: number | null }) | null;
     destinationPlace: (Point & { name: string }) | null;
     rideCoordinates: Point[];
+    vehicleTrail?: Point[];
     walkingRoutes: WalkingRouteGeometry[];
     fitPoints: Point[];
     cameraKey: string;

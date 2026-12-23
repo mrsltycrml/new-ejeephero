@@ -1,4 +1,5 @@
 import { LIVE_FIX_MS, locationQuality, telemetryFix } from '../services/locationQuality.ts';
+import { realRows } from './realData.ts';
 
 export type FleetShift = {
   id: string;
@@ -129,4 +130,15 @@ export function pickLatestFreshPositions<T extends TelemetryRow>(positions: T[],
     }
   }
   return latest;
+}
+
+export function mergeFleetPositions<T extends TelemetryRow>(current: ReadonlyMap<string, T>, positions: T[], nowMs = Date.now()): ReadonlyMap<string, T> {
+  let latest: Map<string, T> | undefined;
+  for (const [vehicleId, position] of pickLatestFreshPositions(realRows(positions), nowMs)) {
+    const previous = current.get(vehicleId);
+    if (!previous || Date.parse(position.captured_at || '') > Date.parse(previous.captured_at || '')) {
+      (latest ??= new Map(current)).set(vehicleId, position);
+    }
+  }
+  return latest ?? current;
 }

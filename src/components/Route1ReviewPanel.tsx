@@ -7,6 +7,8 @@ import { https } from '../services/supervisorCatalogForm';
 import { activeRoute, confirmedPassengerUse, passengerUseLabel } from '../services/routeMap';
 import { PassengerSelect, passengerStyles as s } from './PassengerUI';
 import Route1ReviewMap from './Route1ReviewMap';
+import RouteReadinessChecklist from './RouteReadinessChecklist';
+import type { FareMatrix, RoadSegment } from '../services/passengerFare';
 
 type Variant = (typeof route1Variants)[number];
 export type FieldPin = (typeof route1Pins)[number];
@@ -30,8 +32,11 @@ export function savedCurbPin(stop: TerminalData, direction: ReviewSelection['dir
   };
 }
 
-export default function Route1ReviewPanel({ routes, stops, selection, onChange, onEdit, onRefresh, onBack, loading, notice }: {
-  routes: RouteData[]; stops: TerminalData[]; selection: ReviewSelection; onChange: (s: ReviewSelection) => void;
+export default function Route1ReviewPanel({ routes, stops, fareData = null, fareLoadFailed = false, selection, onChange, onEdit, onRefresh, onBack, loading, notice }: {
+  routes: RouteData[]; stops: TerminalData[];
+  fareData?: { matrices: FareMatrix[]; segments: RoadSegment[] } | null;
+  fareLoadFailed?: boolean;
+  selection: ReviewSelection; onChange: (s: ReviewSelection) => void;
   onEdit: (route: RouteData, stop?: TerminalData, reference?: FieldPin) => void;
   onRefresh: (changed: boolean) => Promise<void>; onBack: () => void; loading: boolean; notice: string;
 }) {
@@ -146,6 +151,7 @@ export default function Route1ReviewPanel({ routes, stops, selection, onChange, 
       <Text style={s.muted}>Outbound {checked.outbound?'checked':'pending'} · Return {checked.inbound?'checked':'pending'}</Text>
       {button(saving?'Activating…':'Activate both directions',()=>void activate(),!canActivate)}
     </View>}
+    <RouteReadinessChecklist route={route} stops={directionStops} fareData={fareData} fareLoadFailed={fareLoadFailed} />
     {!!notice && <Text accessibilityLiveRegion="polite" style={s.body}>{notice}</Text>}
     {!!message && <Text accessibilityLiveRegion="polite" style={s.body}>{message}</Text>}
     {button('Refresh Route 1',()=>void reload())}

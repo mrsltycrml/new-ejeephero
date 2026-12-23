@@ -187,7 +187,7 @@ export default function NotificationsScreen() {
         key={item.id}
         accessibilityRole="button"
         onPress={() => setSelectedFlag(item)}
-        style={styles.row}
+        style={[styles.row, { borderLeftWidth: 4, borderLeftColor: iconColor }]}
       >
         <Ionicons name={iconName} size={20} color={iconColor} />
         <View style={styles.message}>
@@ -210,7 +210,9 @@ export default function NotificationsScreen() {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        <Text accessibilityRole="header" style={styles.title}>Shift alerts</Text>
+        <View style={styles.masthead}>
+          <Text accessibilityRole="header" style={styles.title}>Shift alerts</Text>
+        </View>
 
         {!!loadError && <Text accessibilityRole="alert" style={styles.error}>{loadError}</Text>}
         {!!warningError && <Text accessibilityRole="alert" style={styles.error}>{warningError}</Text>}
@@ -306,11 +308,12 @@ export default function NotificationsScreen() {
 const styles = StyleSheet.create({
   container: transitStyles.page,
   content: transitStyles.content,
-  title: { ...transitStyles.heading, color: Colors.ink },
-  groupBand: { paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  groupBandText: { fontSize: 18, fontWeight: '700', color: Colors.ink },
-  groupCount: { fontSize: 14, color: Colors.subtleGray, fontVariant: ['tabular-nums'] },
-  listSection: transitStyles.panel,
+  masthead: { ...transitStyles.masthead, borderRadius: 16 },
+  title: { ...transitStyles.heading },
+  groupBand: { paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: Colors.canvas },
+  groupBandText: { fontSize: 17, fontWeight: '700', color: Colors.ink },
+  groupCount: { fontSize: 14, fontWeight: '700', color: Colors.subtleGray, fontVariant: ['tabular-nums'] },
+  listSection: { ...transitStyles.panel, borderRadius: 16, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderTopWidth: 1, borderColor: Colors.border },
   message: { flex: 1, minWidth: 0, gap: 4 },
   rowTitle: { fontSize: 16, fontWeight: '700', color: Colors.ink },

@@ -25,6 +25,7 @@ export const LocationProvider = ({ children }: { children: React.ReactNode }) =>
   const [now, setNow] = useState(Date.now());
   const [revision, setRevision] = useState(0);
   const previous = useRef<MeasuredFix | null>(null);
+  const hasLocationRef = useRef(false);
   const browserStart = useRef<(() => void) | null>(null);
   const browserRequested = useRef(false);
   const enableLocation = useCallback(async () => {
@@ -42,7 +43,7 @@ export const LocationProvider = ({ children }: { children: React.ReactNode }) =>
   useEffect(() => { setLocation(null); previous.current = null; browserRequested.current = false; }, [user?.id]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user && Platform.OS !== 'web' && revision === 0) return;
     let cancelled = false, checking = false;
     const onPosition = (loc: Location.LocationObject) => {
       if (cancelled) return;
@@ -52,6 +53,7 @@ export const LocationProvider = ({ children }: { children: React.ReactNode }) =>
         next.longitude === last.longitude && locationQuality(next) === 'live';
       if (!repeat && !acceptFix(last, next)) { setErrorMsg('Waiting for a fresh, valid GPS reading.'); return; }
       if (locationQuality(next) === 'live') previous.current = next;
+      hasLocationRef.current = true;
       setLocation(loc);
       setNow(Date.now());
       setErrorMsg(null);
@@ -59,12 +61,13 @@ export const LocationProvider = ({ children }: { children: React.ReactNode }) =>
     if (Platform.OS === 'web') {
       if (!foreground) { setErrorMsg('Tracking paused. Reopen eSAKAY to resume GPS.'); return; }
       const watch = browserLocationWatch(onPosition, message => {
+        hasLocationRef.current = false;
         setLocation(null);
         setErrorMsg(message);
       }, browserRequested);
       browserStart.current = watch.start;
       void watch.resume();
-      const timer = setInterval(() => setNow(Date.now()), 5000);
+      const timer = setInterval(() => { if (hasLocationRef.current) setNow(Date.now()); }, 5000);
       return () => { cancelled = true; browserStart.current = null; watch.stop(); clearInterval(timer); };
     }
     let subscriber: Location.LocationSubscription | null = null;

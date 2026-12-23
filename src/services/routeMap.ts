@@ -84,3 +84,62 @@ export function buildJourneyMap(input: { routes: RouteData[]; terminals: Termina
   const cameraKey = JSON.stringify([input.selectedRouteId, boarding?.id, alighting?.id, fitPoints]);
   return { routes, terminals, boarding, alighting, destinationPlace, walkingRoutes, rideCoordinates: rideLeg(route, boarding, alighting), fitPoints, cameraKey };
 }
+
+
+function projectNearest(coordinates: Point[], target: Point): { distance: number; along: number } | null {
+  if (!Array.isArray(coordinates) || coordinates.length < 2) return null;
+  let offset = 0;
+  let bestDistance = Infinity;
+  let bestAlong = 0;
+  for (let i = 1; i < coordinates.length; i++) {
+    const a = coordinates[i - 1];
+    const b = coordinates[i];
+    if (!validPoint(a) || !validPoint(b)) continue;
+    const segLen = meters(a, b);
+    const { point, fraction } = projectOntoSegment(a, b, target);
+    const dist = meters(point, target);
+    if (dist < bestDistance) {
+      bestDistance = dist;
+      bestAlong = offset + segLen * fraction;
+    }
+    offset += segLen;
+  }
+  return Number.isFinite(bestDistance) ? { distance: bestDistance, along: bestAlong } : null;
+}
+
+/** Auto-calculates distance (km) between two points, preferring snapped distance along verified/reference route lines. */
+export function estimatePairDistanceKm(
+  from: Point | null | undefined,
+  to: Point | null | undefined,
+  routeLines: Point[][] = [],
+  maxSnapMeters = 350,
+): { km: number; basis: 'route' | 'straight' } | null {
+  if (!from || !to || !validPoint(from) || !validPoint(to)) return null;
+  const directMeters = meters(from, to);
+  if (!Number.isFinite(directMeters) || directMeters < 5) return null;
+
+  let bestForward: number | null = null;
+  let bestReverse: number | null = null;
+  for (const line of routeLines) {
+    if (!Array.isArray(line) || line.length < 2) continue;
+    const a = projectNearest(line, from);
+    const b = projectNearest(line, to);
+    if (!a || !b || a.distance > maxSnapMeters || b.distance > maxSnapMeters) continue;
+    const diff = b.along - a.along;
+    if (diff > 10 && (bestForward === null || diff < bestForward)) {
+      bestForward = diff;
+    } else if (diff < -10) {
+      const span = -diff;
+      if (bestReverse === null || span < bestReverse) bestReverse = span;
+    }
+  }
+
+  const routeSpan = bestForward ?? bestReverse;
+  if (routeSpan != null && routeSpan > 0) {
+    const km = Math.round((routeSpan / 1000) * 100) / 100;
+    return km > 0 ? { km, basis: 'route' } : null;
+  }
+
+  const straightKm = Math.round((directMeters / 1000) * 100) / 100;
+  return straightKm > 0 ? { km: straightKm, basis: 'straight' } : null;
+}

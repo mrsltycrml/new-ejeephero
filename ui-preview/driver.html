@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8f5">
+  <title>eSAKAY Driver Preview</title>
+  <link rel="stylesheet" href="driver.css">
+  <script src="driver.js" defer></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="bolt" viewBox="0 0 24 24"><path d="m13 2-8 12h6l-1 8 9-12h-6l1-8z"/></symbol>
+    <symbol id="dashboard-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
+    <symbol id="record" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h4"/></symbol>
+    <symbol id="bus" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="16" rx="4"/><path d="M4 12h16M7 19v2m10-2v2M8 16h1m6 0h1"/></symbol>
+    <symbol id="route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m8 10 4 4 4-4"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="megaphone" viewBox="0 0 24 24"><path d="M4 9h5l10-4v14L9 15H4a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2zm4 6 2 5h3l-2-4"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M6 12h12m-6-6v12"/></symbol>
+  </svg>
+
+  <header class="masthead">
+    <span class="wordmark"><span class="brand-icon"><svg aria-hidden="true"><use href="#bolt"/></svg></span>eSAKAY <span class="role">Driver</span></span>
+    <span class="sample">Preview</span>
+  </header>
+
+  <main id="driver-main">
+    <section id="dashboard" aria-labelledby="dashboard-title">
+      <h1 id="dashboard-title" tabindex="-1">Your shift</h1>
+      <p class="subtitle" id="dashboard-subtitle">Get ready for your next trip.</p>
+
+      <div class="shift-card" aria-label="Assigned route">
+        <div class="shift-meta"><span id="route-label">Route 1</span><span class="shift-state" id="shift-state">Off duty</span></div>
+        <div class="route-name" id="route-name">MRT Buendia<br>to City Hall</div>
+        <div class="route-diagram" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="route-endpoints" aria-hidden="true"><span id="route-origin">MRT Buendia</span><span id="route-terminal">City Hall</span></div>
+      </div>
+
+      <form id="shift-form">
+        <h2>Shift setup</h2>
+        <div class="settings">
+          <label class="setting">
+            <span class="tile-icon"><svg aria-hidden="true"><use href="#bus"/></svg></span>
+            <span class="field"><span class="field-label">Vehicle</span><select id="vehicle"><option value="12">Unit 12 · ESK 1204</option><option value="08">Unit 08 · ESK 0837</option></select></span>
+            <svg class="field-arrow" aria-hidden="true"><use href="#chevron"/></svg>
+          </label>
+          <label class="setting">
+            <span class="tile-icon"><svg aria-hidden="true"><use href="#route"/></svg></span>
+            <span class="field"><span class="field-label">Direction</span><select id="direction"><option value="outbound">To City Hall</option><option value="inbound">To MRT Buendia</option></select></span>
+            <svg class="field-arrow" aria-hidden="true"><use href="#chevron"/></svg>
+          </label>
+        </div>
+        <button class="primary" type="submit">Start shift<svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      </form>
+
+      <div id="active-shift" hidden>
+        <h2>On board</h2>
+        <div class="settings count-settings">
+          <div><p class="field-label">Passengers</p><strong class="count-value" id="count" aria-live="polite">0 of 22</strong></div>
+          <div class="stepper">
+            <button type="button" id="decrease" aria-label="Remove a passenger"><svg aria-hidden="true"><use href="#minus"/></svg></button>
+            <button type="button" id="increase" aria-label="Add a passenger"><svg aria-hidden="true"><use href="#plus"/></svg></button>
+          </div>
+        </div>
+        <button class="secondary end-button" id="request-end" type="button">End shift</button>
+      </div>
+
+      <button class="callout" type="button" data-go="alerts">
+        <span class="tile-icon"><svg aria-hidden="true"><use href="#megaphone"/></svg></span>
+        <span><strong>Stop advisory</strong><small>Temporary boarding change on Route 1</small></span>
+        <svg class="callout-arrow" aria-hidden="true"><use href="#arrow"/></svg>
+      </button>
+      <p class="sr-only" id="shift-announcement" aria-live="polite"></p>
+    </section>
+
+    <section id="alerts" aria-labelledby="alerts-title" hidden>
+      <h1 id="alerts-title" tabindex="-1">Alerts</h1>
+      <p class="subtitle">Updates for your trips and stops.</p>
+      <h2>Today</h2>
+      <div class="settings">
+        <details class="notice" data-unread>
+          <summary>
+            <span class="tile-icon"><svg aria-hidden="true"><use href="#megaphone"/></svg></span>
+            <span><strong>Temporary boarding change</strong><small>Route 1 · 8:10 AM</small></span>
+            <i class="unread" aria-label="Unread"></i>
+            <svg class="field-arrow" aria-hidden="true"><use href="#chevron"/></svg>
+          </summary>
+          <p>Use the designated loading bay at MRT Buendia until the regular boarding area reopens.</p>
+        </details>
+        <details class="notice" data-unread>
+          <summary>
+            <span class="tile-icon"><svg aria-hidden="true"><use href="#bell"/></svg></span>
+            <span><strong>Pre-shift reminder</strong><small>Fleet operations · 7:30 AM</small></span>
+            <i class="unread" aria-label="Unread"></i>
+            <svg class="field-arrow" aria-hidden="true"><use href="#chevron"/></svg>
+          </summary>
+          <p>Check the vehicle, confirm your route, and make sure your device is securely mounted before starting a shift.</p>
+        </details>
+      </div>
+    </section>
+
+    <section id="records" aria-labelledby="records-title" hidden>
+      <h1 id="records-title" tabindex="-1">Records</h1>
+      <p class="subtitle">Review your driving activity.</p>
+      <div class="shift-card score-card">
+        <div class="shift-meta"><span>Driver score</span><span class="shift-state" id="record-period">This week</span></div>
+        <div class="score-value"><strong>100</strong><span> / 100</span></div>
+        <p>No deductions in this period.</p>
+      </div>
+      <div class="record-heading">
+        <h2>Driving activity</h2>
+        <label class="period-select"><span class="sr-only">Reporting period</span><select id="period"><option value="week">This week</option><option value="today">Today</option></select><svg aria-hidden="true"><use href="#chevron"/></svg></label>
+      </div>
+      <div class="settings">
+        <div class="record-row"><span class="tile-icon"><svg aria-hidden="true"><use href="#check"/></svg></span><span><strong>Speed events</strong><small>No events recorded</small></span></div>
+        <div class="record-row"><span class="tile-icon"><svg aria-hidden="true"><use href="#route"/></svg></span><span><strong>Route flags</strong><small>No flags recorded</small></span></div>
+      </div>
+      <div id="completed-records" hidden>
+        <h2>Completed shifts</h2>
+        <ul class="settings completed-list" id="shift-history"></ul>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabs" aria-label="Driver navigation">
+    <button type="button" data-tab="dashboard" aria-current="page"><svg aria-hidden="true"><use href="#dashboard-icon"/></svg>Dashboard</button>
+    <button type="button" data-tab="alerts"><span class="tab-icon"><svg aria-hidden="true"><use href="#bell"/></svg><i class="tab-unread" id="tab-unread" aria-label="Unread alerts"></i></span>Alerts</button>
+    <button type="button" data-tab="records"><svg aria-hidden="true"><use href="#record"/></svg>Records</button>
+  </nav>
+
+  <dialog id="end-dialog" aria-labelledby="end-title">
+    <h2 id="end-title">End this shift?</h2>
+    <p>Your sample shift will move to Records.</p>
+    <form method="dialog" class="dialog-actions">
+      <button class="secondary" value="cancel" autofocus>Keep driving</button>
+      <button class="primary" value="end">End shift</button>
+    </form>
+  </dialog>
+</body>
+</html>

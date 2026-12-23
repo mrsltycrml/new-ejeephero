@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>EjeepHero Privacy Policy — e-Sakay Makati</title>
+    <link rel="icon" href="/icon-192.png" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('ejeephero_theme');
+          var mode = saved === 'light' || saved === 'dark' || saved === 'auto' ? saved : 'auto';
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = mode === 'dark' || (mode === 'auto' && prefersDark);
+          document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+          document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --ink: #0f172a;
+        --muted: #475569;
+        --border: #e2e8f0;
+        --accent: #0066cc;
+        --accent-soft: #eff6ff;
+        --accent-border: #bfdbfe;
+        --header-bg: #0b1220;
+        --header-ink: #f8fafc;
+        --header-muted: #94a3b8;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #020617;
+          --card: #0f172a;
+          --ink: #f1f5f9;
+          --muted: #94a3b8;
+          --border: #1e293b;
+          --accent: #38bdf8;
+          --accent-soft: rgba(56, 189, 248, 0.12);
+          --accent-border: rgba(56, 189, 248, 0.3);
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #020617;
+        --card: #0f172a;
+        --ink: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #1e293b;
+        --accent: #38bdf8;
+        --accent-soft: rgba(56, 189, 248, 0.12);
+        --accent-border: rgba(56, 189, 248, 0.3);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+      }
+      header {
+        background: var(--header-bg);
+        color: var(--header-ink);
+        border-bottom: 3px solid #0066cc;
+        padding: 20px 20px 28px;
+      }
+      header .inner, main { max-width: 780px; margin: 0 auto; }
+      .back-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: #7dd3fc;
+        text-decoration: none;
+        font-size: 14px;
+        font-weight: 600;
+        margin-bottom: 14px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: rgba(56, 189, 248, 0.14);
+        border: 1px solid rgba(56, 189, 248, 0.28);
+      }
+      .back-link:hover { background: rgba(56, 189, 248, 0.24); }
+      h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -0.4px; }
+      .meta { color: var(--header-muted); font-size: 14px; margin: 0; }
+      main { padding: 24px 20px 56px; }
+      section {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 20px 22px;
+        margin-bottom: 16px;
+      }
+      h2 { margin: 0 0 10px; font-size: 18px; color: var(--ink); }
+      p { margin: 0 0 10px; color: var(--ink); }
+      p:last-child { margin-bottom: 0; }
+      ul { margin: 8px 0 0; padding-left: 20px; }
+      li { margin-bottom: 8px; }
+      a { color: var(--accent); font-weight: 600; text-decoration: none; }
+      a:hover { text-decoration: underline; }
+      .note {
+        background: var(--accent-soft);
+        border: 1px solid var(--accent-border);
+        border-left: 4px solid var(--accent);
+        padding: 12px 14px;
+        border-radius: 10px;
+        font-size: 14.5px;
+      }
+      code {
+        background: var(--accent-soft);
+        padding: 2px 6px;
+        border-radius: 6px;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="inner">
+        <a class="back-link" href="/">&larr; Back to EjeepHero</a>
+        <h1>EjeepHero Privacy Policy</h1>
+        <p class="meta">Effective date: December 16, 2026 &middot; e-Sakay Makati Commuter Guide, Driver Shift Tracking &amp; Fleet Monitoring</p>
+      </div>
+    </header>
+    <main>
+      <section>
+        <h2>1. Summary</h2>
+        <div class="note">
+          EjeepHero is a real-time commuter transit guide and fleet compliance system for e-Sakay Makati. Commuters can view live e-jeepney locations, official stops, geofence loading alerts, official LTFRB fares, Walk-to-Save tips, HeroBot AI answers, and emergency SOS tools <strong>without creating an account</strong>. We do not process payments, show third-party ads, or track you across other apps or websites.
+        </div>
+      </section>
+
+      <section>
+        <h2>2. Data We Collect</h2>
+        <ul>
+          <li><strong>Account details (optional for commuters; required for drivers and supervisors):</strong> Name, email address, role, and approval status managed securely via Supabase Authentication. Passenger accounts activate immediately; driver accounts remain pending until approved by an e-Sakay supervisor.</li>
+          <li><strong>Location data (optional for commuters; active-shift only for drivers):</strong>
+            <ul>
+              <li><em>Commuters (in-browser only while open):</em> Used on-device to center the map, detect unauthorized loading corridors, estimate nearest stop distance, auto-link your active e-jeep ride for SOS, and include GPS coordinates only if you intentionally trigger SOS or an incident report.</li>
+              <li><em>Drivers (active shift only):</em> Broadcasts live vehicle GPS position, speed, heading, and accuracy while a shift is active so commuters and supervisors can track vehicles and monitor safety compliance.</li>
+            </ul>
+          </li>
+          <li><strong>Trusted emergency contacts &amp; SOS reports:</strong> Up to 5 contact names and Philippine mobile numbers stored locally on your device (and synced to your account if signed in). When an uncancelled 5-second SOS or incident report is dispatched, live GPS coordinates, incident type, and optional vehicle body/plate details are sent to e-Sakay Supervisor Ops, and your device&rsquo;s native SMS app prepares a cellular distress message to your saved contacts.</li>
+          <li><strong>HeroBot AI messages:</strong> Transit questions you send to HeroBot are processed to return live route, stop, ETA, and LTFRB fare answers. Rate limiting uses a one-way cryptographic hash of IP address or account ID. Do not submit sensitive personal data in chat messages.</li>
+          <li><strong>Local browser preferences:</strong> Language (English/Filipino), theme (Auto/Light/Dark), saved trusted contacts, active ride badge, and static PWA cache stored in your browser.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>3. Operational Third-Party Services</h2>
+        <ul>
+          <li><strong>Supabase:</strong> Authentication, PostgreSQL database storage, real-time fleet telemetry, and Edge Functions.</li>
+          <li><strong>Cloudflare Workers:</strong> Static web hosting, TLS encryption, and HTTP security headers.</li>
+          <li><strong>OpenFreeMap / OpenStreetMap:</strong> Interactive vector street map tiles and geographic attribution.</li>
+          <li><strong>DeepSeek (HeroBot AI, when enabled):</strong> Natural-language commuter transit responses grounded in live e-Sakay operational records.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>4. No Tracking or Advertising</h2>
+        <p>We do <strong>not</strong> sell personal data, display targeted advertisements, or share analytics with third-party ad networks.</p>
+      </section>
+
+      <section>
+        <h2>5. Emergency SOS Disclaimer</h2>
+        <p>SOS alerts and pre-filled SMS messages supplement &mdash; and do not replace &mdash; calling official emergency responders directly. For immediate emergencies, dial <strong>911</strong> or Makati Command Center <strong>(02) 8870-1923</strong> / <strong>168</strong>.</p>
+      </section>
+
+      <section>
+        <h2>6. Retention, Control &amp; Contact</h2>
+        <p>Local preferences and guest contacts can be cleared anytime from your browser settings or inside the app&rsquo;s Settings drawer. Signed-in users can remove contacts or delete their account data at any time. For privacy inquiries or deletion assistance, email <a href="mailto:support@esakay-makati.ph">support@esakay-makati.ph</a> or visit the <a href="/support">EjeepHero Support page</a>.</p>
+      </section>
+    </main>
+  </body>
+</html>

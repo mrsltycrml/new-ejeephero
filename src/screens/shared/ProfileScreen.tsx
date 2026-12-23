@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert, TextInput, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert, TextInput, ActivityIndicator, Platform, Linking } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useUser } from '@clerk/clerk-expo';
 import { useAuth } from '../../contexts/AuthContext';
 import { isClerkConfigured } from '../../lib/clerk';
 import { Colors } from '../../constants/theme';
+import { PRIVACY_POLICY_URL, SUPPORT_URL } from '../../constants/legalUrls';
 import { transitStyles } from '../../constants/transitStyles';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase, supabaseAuth } from '../../lib/supabase';
@@ -11,11 +13,16 @@ import { useTranslation } from 'react-i18next';
 import { changeLanguage } from '../../locales/i18n';
 import AppDownloadModal from '../../components/AppDownloadModal';
 import { BottomSheetModal, FormScrollView } from '../../components/AppUI';
+import { ACTIVE_SHIFT_STORAGE_KEY } from '../../services/backgroundLocationLogic';
 
 export default function ProfileScreen() {
-  const { user, role, status, isAdmin, fullName, authProvider, signOut, refreshProfile } = useAuth();
+  const { user, role, status, isAdmin, fullName, authProvider, signOut, refreshProfile, getAccessToken } = useAuth();
   const { i18n, t } = useTranslation();
   const [downloadModalVisible, setDownloadModalVisible] = useState(false);
+  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   // Edit Name State
   const [isEditingName, setIsEditingName] = useState(false);
@@ -155,6 +162,63 @@ export default function ProfileScreen() {
       Alert.alert(t('common.error'), msg);
     } finally {
       setUpdatingPassword(false);
+    }
+  };
+
+  const closeDeleteModal = () => {
+    if (deletingAccount) return;
+    setDeleteModalVisible(false);
+    setDeleteConfirmText('');
+    setDeleteError('');
+  };
+
+  const handleDeleteAccount = async () => {
+    const expected = t('passenger.legal.deleteConfirmWord');
+    if (deleteConfirmText.trim() !== expected) {
+      setDeleteError(t('passenger.legal.deleteWrongWord'));
+      return;
+    }
+    setDeletingAccount(true);
+    setDeleteError('');
+    try {
+      const token = await getAccessToken();
+      if (!token) {
+        setDeleteError(t('passenger.legal.deleteFailed'));
+        return;
+      }
+      const { data, error } = await supabase.functions.invoke('delete-account', {
+        headers: { Authorization: `Bearer ${token}` },
+        body: {},
+      });
+      if (error || data?.error || !data?.ok) {
+        setDeleteError(data?.error || t('passenger.legal.deleteFailed'));
+        return;
+      }
+
+      if (!data.clerkDeleted && authProvider === 'clerk' && clerkUserHook?.user) {
+        try {
+          await clerkUserHook.user.delete();
+        } catch {
+          setDeleteError(t('passenger.legal.deletePartialClerk'));
+          return;
+        }
+      }
+
+      const uid = user?.id;
+      const keysToRemove = [
+        ACTIVE_SHIFT_STORAGE_KEY,
+        'esakay:ai-assistant-consent:v1',
+        ...(uid ? [`esakay:emergency-contacts:${uid}`, `esakay:saved-places:${uid}`] : []),
+      ];
+      await AsyncStorage.multiRemove(keysToRemove).catch(() => {});
+
+      setDeleteModalVisible(false);
+      setDeleteConfirmText('');
+      await signOut().catch(() => {});
+    } catch {
+      setDeleteError(t('passenger.legal.deleteFailed'));
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -311,17 +375,43 @@ export default function ProfileScreen() {
           <Ionicons name="chevron-forward" size={20} color={Colors.subtleGray} />
         </TouchableOpacity>
 
+        {Platform.OS === 'web' && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={styles.settingsRow}
+            onPress={() => setDownloadModalVisible(true)}
+          >
+            <Ionicons name="phone-portrait-outline" size={21} color={Colors.brandGreen} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowTitle}>{t('passenger.install.title')}</Text>
+              <Text style={styles.secondaryText}>{t('passenger.profile.installationGuide')}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={Colors.subtleGray} />
+          </TouchableOpacity>
+        )}
+
         <TouchableOpacity
-          accessibilityRole="button"
+          accessibilityRole="link"
           style={styles.settingsRow}
-          onPress={() => setDownloadModalVisible(true)}
+          onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)}
         >
-          <Ionicons name="phone-portrait-outline" size={21} color={Colors.brandGreen} />
+          <Ionicons name="document-text-outline" size={21} color={Colors.action} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.rowTitle}>{t('passenger.install.title')}</Text>
-            <Text style={styles.secondaryText}>{t('passenger.profile.installationGuide')}</Text>
+            <Text style={styles.rowTitle}>{t('passenger.legal.privacyPolicy')}</Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={Colors.subtleGray} />
+          <Ionicons name="open-outline" size={18} color={Colors.subtleGray} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          accessibilityRole="link"
+          style={styles.settingsRow}
+          onPress={() => void Linking.openURL(SUPPORT_URL)}
+        >
+          <Ionicons name="help-circle-outline" size={21} color={Colors.action} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>{t('passenger.legal.support')}</Text>
+          </View>
+          <Ionicons name="open-outline" size={18} color={Colors.subtleGray} />
         </TouchableOpacity>
 
       </View>
@@ -380,16 +470,102 @@ export default function ProfileScreen() {
         </View>
       </BottomSheetModal>
 
-      <AppDownloadModal
-        visible={downloadModalVisible}
-        onClose={() => setDownloadModalVisible(false)}
-      />
+      {Platform.OS === 'web' && (
+        <AppDownloadModal
+          visible={downloadModalVisible}
+          onClose={() => setDownloadModalVisible(false)}
+        />
+      )}
 
-      {/* Logout Button */}
-      <TouchableOpacity accessibilityRole="button" style={styles.logoutButton} onPress={handleLogout}>
-        <Ionicons name="log-out-outline" size={20} color={Colors.primaryRed} />
-        <Text style={styles.logoutText}>{t('profile.logout')}</Text>
-      </TouchableOpacity>
+      <BottomSheetModal
+        visible={deleteModalVisible}
+        onClose={closeDeleteModal}
+        scrollable={false}
+      >
+        <View style={styles.modalHeader}>
+          <Text accessibilityRole="header" style={styles.modalTitle}>{t('passenger.legal.deleteTitle')}</Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={t('common.close')}
+            disabled={deletingAccount}
+            onPress={closeDeleteModal}
+            style={styles.closeButton}
+          >
+            <Ionicons name="close" size={24} color={Colors.darkText} />
+          </TouchableOpacity>
+        </View>
+        <View style={{ gap: 12 }}>
+          <Text style={styles.secondaryText}>{t('passenger.legal.deleteBody')}</Text>
+          <Text style={styles.fieldLabel}>{t('passenger.legal.deleteTypeLabel')}</Text>
+          <TextInput
+            accessibilityLabel={t('passenger.legal.deleteTypeLabel')}
+            style={styles.input}
+            editable={!deletingAccount}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            placeholder={t('passenger.legal.deleteConfirmWord')}
+            placeholderTextColor={Colors.subtleGray}
+            value={deleteConfirmText}
+            onChangeText={value => {
+              setDeleteConfirmText(value);
+              if (deleteError) setDeleteError('');
+            }}
+          />
+          {!!deleteError && <Text accessibilityRole="alert" style={styles.deleteError}>{deleteError}</Text>}
+          <View style={styles.editActions}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityState={{ disabled: deletingAccount || deleteConfirmText.trim() !== t('passenger.legal.deleteConfirmWord'), busy: deletingAccount }}
+              disabled={deletingAccount || deleteConfirmText.trim() !== t('passenger.legal.deleteConfirmWord')}
+              onPress={() => void handleDeleteAccount()}
+              style={[
+                styles.dangerButton,
+                (deletingAccount || deleteConfirmText.trim() !== t('passenger.legal.deleteConfirmWord')) && { opacity: 0.5 },
+              ]}
+            >
+              {deletingAccount ? (
+                <ActivityIndicator size="small" color={Colors.white} />
+              ) : (
+                <Text style={styles.primaryText}>{t('passenger.legal.deleteConfirmCta')}</Text>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={deletingAccount}
+              onPress={closeDeleteModal}
+              style={styles.cancelButton}
+            >
+              <Text style={styles.actionText}>{t('common.cancel')}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </BottomSheetModal>
+
+      {/* Account Actions */}
+      <View style={styles.accountActions}>
+        <TouchableOpacity accessibilityRole="button" style={styles.logoutButton} onPress={handleLogout}>
+          <Ionicons name="log-out-outline" size={20} color={Colors.ink} />
+          <Text style={styles.logoutText}>{t('profile.logout')}</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={t('passenger.legal.deleteAccount')}
+          style={styles.deleteRowButton}
+          onPress={() => {
+            setDeleteConfirmText('');
+            setDeleteError('');
+            setDeleteModalVisible(true);
+          }}
+        >
+          <Ionicons name="trash-outline" size={20} color={Colors.primaryRed} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.deleteRowTitle}>{t('passenger.legal.deleteAccount')}</Text>
+            <Text style={styles.secondaryText}>{t('passenger.legal.deleteAccountSubtitle')}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={Colors.primaryRed} />
+        </TouchableOpacity>
+      </View>
     </FormScrollView>
   );
 }
@@ -426,6 +602,11 @@ const styles = StyleSheet.create({
   languageOptionActive: { borderColor: Colors.brandGreen, backgroundColor: Colors.paleGreen },
   languageOptionText: { flexShrink: 1, fontSize: 16, fontWeight: '600', color: Colors.ink },
   languageOptionTextActive: { color: Colors.brandGreen },
-  logoutButton: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', minHeight: 46, paddingHorizontal: 14, gap: 8, borderWidth: 1, borderColor: Colors.primaryRed, borderRadius: 6 },
-  logoutText: { color: Colors.primaryRed, fontSize: 15, fontWeight: '700' },
+  accountActions: { gap: 12 },
+  logoutButton: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 16, gap: 8, borderWidth: 1, borderColor: Colors.borderStrong, backgroundColor: Colors.paper, borderRadius: 12 },
+  logoutText: { color: Colors.ink, fontSize: 15, fontWeight: '700' },
+  deleteRowButton: { ...transitStyles.panel, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderColor: Colors.dangerBg, backgroundColor: Colors.paper },
+  deleteRowTitle: { color: Colors.primaryRed, fontSize: 15, fontWeight: '800' },
+  dangerButton: { ...transitStyles.primaryButton, backgroundColor: Colors.primaryRed, flexGrow: 1 },
+  deleteError: { color: Colors.primaryRed, fontSize: 13, lineHeight: 19, fontWeight: '600' },
 });

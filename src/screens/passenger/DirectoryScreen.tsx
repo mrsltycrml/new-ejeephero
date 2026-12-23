@@ -5,12 +5,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { passengerStyles as s } from '../../components/PassengerUI';
 import PassengerRouteRow from '../../components/PassengerRouteRow';
 import { Colors } from '../../constants/theme';
+import { useAppTheme } from '../../contexts/ThemeContext';
 import { usePassengerJourney } from '../../contexts/PassengerJourneyContext';
 import { confirmedPassengerUse, verifiedStop } from '../../services/routeMap';
 import { passengerMapOverview } from '../../services/passengerMapOverview';
 
 export default function DirectoryScreen() {
   const { transit, refreshTransit, selectedRouteId } = usePassengerJourney();
+  const { colors } = useAppTheme();
   const { t, i18n } = useTranslation();
   const [selected, setSelected] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -25,41 +27,48 @@ export default function DirectoryScreen() {
     try { await refreshTransit(); } catch { setFailed(true); } finally { setRefreshing(false); }
   };
   return (
-    <ScrollView style={s.screen} contentContainerStyle={[s.content, { maxWidth: 640 }]} keyboardShouldPersistTaps="always"
+    <ScrollView style={[s.screen, { backgroundColor: colors.canvas }]} contentContainerStyle={[s.content, { maxWidth: 640 }]} keyboardShouldPersistTaps="always"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
       {transit.routes.length > 1 && <View style={styles.choices}>
-        <Text accessibilityRole="header" style={s.label}>{t('passenger.directory.routes')}</Text>
+        <Text accessibilityRole="header" style={[s.label, { color: colors.ink }]}>{t('passenger.directory.routes')}</Text>
         {transit.routes.map(item => <TouchableOpacity key={item.id} accessibilityRole="button" accessibilityState={{ selected: item.id === route?.id }}
-          onPress={() => setSelected(item.id)} style={[styles.choice, item.id === route?.id && styles.selected]}>
-          <Text style={[s.label, { flex: 1 }]}>{item.name}</Text>
-          {item.id === route?.id && <Ionicons aria-hidden name="checkmark" size={20} color={Colors.ink} />}
+          onPress={() => setSelected(item.id)} style={[styles.choice, { backgroundColor: colors.paper, borderColor: colors.border }, item.id === route?.id && { backgroundColor: colors.actionTint, borderColor: colors.action, borderWidth: 1 }]}>
+          <Text style={[s.label, { flex: 1, color: item.id === route?.id ? colors.action : colors.ink }, item.id === route?.id && styles.selectedLabel]}>{item.name}</Text>
+          {item.id === route?.id && <Ionicons aria-hidden name="checkmark" size={19} color={colors.action} />}
         </TouchableOpacity>)}
       </View>}
-      <View style={styles.directory}>
-        <View style={[s.heroBanner, styles.routeHeader]}>
-          <Text accessibilityRole="header" style={s.heroTitle}>{route?.name || t('passenger.nav.directory')}</Text>
-          {!!route?.description && <Text style={s.heroSubtitle}>{route.description}</Text>}
-          {transit.status === 'ready' && !route && <Text style={s.heroSubtitle}>{t('passenger.directory.empty')}</Text>}
+      <View style={s.heroBanner}>
+        <View style={[styles.schedulePill, { backgroundColor: colors.actionTint }]}>
+          <Text style={[styles.scheduleText, { color: colors.action }]}>{t('passenger.home.routeBadge')}</Text>
         </View>
-        {(failed || transit.status !== 'ready') && <Text accessibilityRole="alert" style={styles.notice}>{transit.syncedAt
+        <Text accessibilityRole="header" style={[s.heroTitle, { color: colors.ink }]}>{route?.name || t('passenger.nav.directory')}</Text>
+        {!!route?.description && <Text style={[s.heroSubtitle, { color: colors.subtleGray }]}>{route.description}</Text>}
+        {transit.status === 'ready' && !route && <Text style={[s.heroSubtitle, { color: colors.subtleGray }]}>{t('passenger.directory.empty')}</Text>}
+      </View>
+      <View style={[styles.directory, { backgroundColor: colors.paper, borderColor: colors.border }]}>
+        {(failed || transit.status !== 'ready') && <Text accessibilityRole="alert" style={[styles.notice, { backgroundColor: colors.warningBg, color: colors.ink }]}>{transit.syncedAt
           ? t('passenger.directory.cached', { date: new Date(transit.syncedAt).toLocaleString(i18n.language) })
           : t('passenger.directory.unavailable')}</Text>}
         {route && <View style={styles.itinerary}>
-          <Text accessibilityRole="header" style={s.sectionTitle}>{t('passenger.directory.stops')}</Text>
-          {!stops.length && <Text style={s.muted}>{t('passenger.directory.none')}</Text>}
-          <View>{stops.map((stop, index) => <PassengerRouteRow key={stop.id} first={index === 0} last={index === stops.length - 1}>
-            <Text style={styles.stopName}>{stop.name}</Text>
-            <Text style={s.muted}>{t('passenger.directory.' + (confirmedPassengerUse(stop) || 'unknown'))}</Text>
+          <Text accessibilityRole="header" style={[s.sectionTitle, { color: colors.ink }]}>{t('passenger.directory.stops')}</Text>
+          {!stops.length && <Text style={[s.muted, { color: colors.subtleGray }]}>{t('passenger.directory.none')}</Text>}
+          <View>{stops.map((stop, index) => <PassengerRouteRow key={stop.id} first={index === 0} last={index === stops.length - 1} color={colors.action}>
+            <Text style={[styles.stopName, { color: colors.ink }]}>{stop.name}</Text>
+            <Text style={[s.muted, { color: colors.subtleGray }]}>{t('passenger.directory.' + (confirmedPassengerUse(stop) || 'unknown'))}</Text>
           </PassengerRouteRow>)}</View>
           {!!overview?.landmarks.length && <>
-            <Text accessibilityRole="header" style={s.sectionTitle}>{t('passenger.directory.reference')}</Text>
-            <Text style={s.muted}>{t('passenger.directory.referenceHint', { source: overview.variant.label })}</Text>
-            {overview.landmarks.map(pin => <Text key={pin.id} style={s.body}>{pin.name}</Text>)}
+            <Text accessibilityRole="header" style={[s.sectionTitle, { color: colors.ink }]}>{t('passenger.directory.reference')}</Text>
+            <Text style={[s.muted, { color: colors.subtleGray }]}>{t('passenger.directory.referenceHint', { source: overview.variant.label })}</Text>
+            <View>{overview.landmarks.map((pin, index) => (
+              <PassengerRouteRow key={pin.id} first={index === 0} last={index === overview.landmarks.length - 1} color={colors.brandGreen}>
+                <Text style={[styles.stopName, { color: colors.ink }]}>{pin.name}</Text>
+              </PassengerRouteRow>
+            ))}</View>
           </>}
         </View>}
-        <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: refreshing }} disabled={refreshing} onPress={refresh} style={styles.refresh}>
-          <Ionicons aria-hidden name="refresh-outline" color={Colors.brandGreen} size={18} />
-          <Text style={s.link}>{t(refreshing ? 'passenger.directory.refreshing' : 'passenger.directory.refresh')}</Text>
+        <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: refreshing }} disabled={refreshing} onPress={refresh} style={[styles.refresh, { borderTopColor: colors.border }]}>
+          <Ionicons aria-hidden name="refresh-outline" color={colors.action} size={18} />
+          <Text style={[s.link, { color: colors.action }]}>{t(refreshing ? 'passenger.directory.refreshing' : 'passenger.directory.refresh')}</Text>
         </TouchableOpacity>
       </View>
     </ScrollView>
@@ -68,12 +77,14 @@ export default function DirectoryScreen() {
 
 const styles = StyleSheet.create({
   choices: { gap: 6 },
-  choice: { minHeight: 48, flexDirection: 'row', alignItems: 'center', padding: 12, gap: 8, borderWidth: 1, borderColor: Colors.border, borderRadius: 8, backgroundColor: Colors.paper },
-  selected: { backgroundColor: Colors.signal },
-  directory: { backgroundColor: Colors.paper, borderWidth: 1, borderColor: Colors.border, borderRadius: 12, overflow: 'hidden' },
-  routeHeader: { borderRadius: 0 },
+  choice: { minHeight: 48, flexDirection: 'row', alignItems: 'center', padding: 12, gap: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: Colors.border, borderRadius: 12, backgroundColor: Colors.paper },
+  selected: { backgroundColor: Colors.actionTint, borderColor: Colors.action, borderWidth: 1 },
+  selectedLabel: { color: Colors.action, fontWeight: '600' },
+  directory: { backgroundColor: Colors.paper, borderWidth: StyleSheet.hairlineWidth, borderColor: Colors.border, borderRadius: 18, overflow: 'hidden' },
+  schedulePill: { alignSelf: 'flex-start', borderRadius: 999, backgroundColor: Colors.actionTint, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 4 },
+  scheduleText: { fontSize: 11.5, fontWeight: '600', color: Colors.action },
   notice: { ...s.body, color: Colors.ink, backgroundColor: Colors.warningBg, padding: 16 },
-  itinerary: { padding: 20, gap: 12 },
-  stopName: { ...s.body, fontWeight: '700' },
-  refresh: { minHeight: 48, paddingHorizontal: 20, borderTopWidth: 1, borderTopColor: Colors.border, flexDirection: 'row', gap: 8, alignItems: 'center' },
+  itinerary: { padding: 18, gap: 12 },
+  stopName: { ...s.body, fontWeight: '600' },
+  refresh: { minHeight: 50, paddingHorizontal: 18, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.border, flexDirection: 'row', gap: 8, alignItems: 'center' },
 });

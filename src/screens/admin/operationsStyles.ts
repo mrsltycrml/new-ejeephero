@@ -6,10 +6,11 @@ export const operationsStyles = StyleSheet.create({
   page: transitStyles.page,
   content: {
     ...transitStyles.content,
-    maxWidth: 1024,
+    maxWidth: 1240,
   },
   masthead: {
     ...transitStyles.masthead,
+    borderRadius: 16,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',

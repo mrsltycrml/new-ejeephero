@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import ESakayLogo from '../../components/ESakayLogo';
 import { passengerStyles as s } from '../../components/PassengerUI';
 import { Colors } from '../../constants/theme';
+import { PRIVACY_POLICY_URL, SUPPORT_URL } from '../../constants/legalUrls';
 import { BOARDING_EDUCATION } from '../../services/passengerSafety';
 
 export default function AboutScreen() {
@@ -27,7 +28,7 @@ export default function AboutScreen() {
         <Text accessibilityRole="header" style={s.sectionTitle}>{t('passenger.about.guide')}</Text>
         {([
           { icon: 'location-outline', label: t('passenger.nav.map'), detail: t('passenger.about.mapDetail') },
-          { icon: 'ticket-outline', label: t('passenger.nav.fare'), detail: t('passenger.about.fareDetail') },
+          { icon: 'calculator-outline', label: t('passenger.nav.fare'), detail: t('passenger.about.fareDetail') },
           { icon: 'shield-outline', label: t('passenger.nav.safety'), detail: t('passenger.about.safetyDetail') },
           { icon: 'chatbubble-outline', label: t('passenger.nav.assistant'), detail: t('passenger.about.assistantDetail') },
         ] as const).map(item => (
@@ -39,6 +40,20 @@ export default function AboutScreen() {
             </View>
           </View>
         ))}
+      </View>
+
+      <View style={s.section}>
+        <Text accessibilityRole="header" style={s.sectionTitle}>{t('passenger.legal.section')}</Text>
+        <TouchableOpacity accessibilityRole="link" onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)}
+          style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderColor: Colors.border, paddingTop: 10 }}>
+          <Text style={s.link}>{t('passenger.legal.privacyPolicy')}</Text>
+          <Ionicons aria-hidden name="open-outline" size={16} color={Colors.brandGreen} />
+        </TouchableOpacity>
+        <TouchableOpacity accessibilityRole="link" onPress={() => void Linking.openURL(SUPPORT_URL)}
+          style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderColor: Colors.border, paddingTop: 10 }}>
+          <Text style={s.link}>{t('passenger.legal.support')}</Text>
+          <Ionicons aria-hidden name="open-outline" size={16} color={Colors.brandGreen} />
+        </TouchableOpacity>
       </View>
 
       <TouchableOpacity accessibilityRole="link"

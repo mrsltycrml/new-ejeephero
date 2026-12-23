@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8f5">
+  <title>eSAKAY Supervisor</title>
+  <link rel="stylesheet" href="supervisor.css">
+  <script src="map.js" defer></script>
+  <script src="supervisor.js" defer></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="i-brand" viewBox="0 0 24 24"><path d="M13.25 2.75 5.5 13h5.6l-.35 8.25L18.5 11h-5.6l.35-8.25Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.25"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.25"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.25"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.25"/></symbol>
+    <symbol id="i-jeep" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="16" rx="3"/><path d="M4 11.5h16M8 3v8.5m8-8.5v8.5M7 19v2m10-2v2m-9.5-6.2h.01m9 0h.01"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M17.5 8a5.5 5.5 0 0 0-11 0c0 5.5-2.5 5.5-2.5 8h16c0-2.5-2.5-2.5-2.5-8Zm-8 11a2.5 2.5 0 0 0 5 0"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m10.55 4.8-7.4 13A1.5 1.5 0 0 0 4.45 20h15.1a1.5 1.5 0 0 0 1.3-2.2l-7.4-13a1.66 1.66 0 0 0-2.9 0ZM12 10v4m0 3h.01"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M7 12h10m-5-5v10"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M7 12h10"/></symbol>
+    <symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
+  </svg>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-brand"/></svg></span>
+        <div><strong>eSAKAY</strong><span>Supervisor</span></div>
+      </div>
+      <nav class="navigation" aria-label="Supervisor">
+        <button class="nav-item" data-view="overview" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-overview"/></svg><span>Overview</span></button>
+        <button class="nav-item" data-view="vehicles"><svg class="icon" aria-hidden="true"><use href="#i-jeep"/></svg><span>Vehicles</span></button>
+        <button class="nav-item" data-view="alerts"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span>Alerts</span><span class="notification" aria-label="1 open alert">1</span></button>
+      </nav>
+    </aside>
+
+    <main class="content">
+      <header class="header">
+        <div>
+          <p class="context">Makati–Mandaluyong</p>
+          <h1 id="view-title" tabindex="-1">Fleet overview</h1>
+        </div>
+        <span class="demo-label"><span></span>Demo data</span>
+      </header>
+
+      <div id="overview" class="view">
+        <section class="stats" aria-label="Fleet status">
+          <button class="stat" data-go="vehicles" data-filter="on-route"><strong>8</strong><span><i></i>On route</span></button>
+          <button class="stat" data-go="vehicles" data-filter="terminal"><strong>2</strong><span><i></i>At terminal</span></button>
+          <button class="stat stat-alert" data-go="alerts"><strong>1</strong><span><i></i>Needs attention</span></button>
+        </section>
+
+        <div class="dashboard">
+          <section class="panel map-panel" aria-labelledby="map-title">
+            <header class="panel-header">
+              <div><h2 id="map-title" tabindex="-1">Route map</h2><p>MRT Buendia ↔ Mandaluyong City Hall</p></div>
+              <span class="route-tag">Route 1</span>
+            </header>
+            <div class="map-stage">
+              <canvas id="fleet-map" role="img" aria-label="Map of Route 1 from MRT Buendia to Mandaluyong City Hall"></canvas>
+              <div class="map-controls" aria-label="Map controls">
+                <button data-map="in" aria-label="Zoom in"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+                <button data-map="out" aria-label="Zoom out"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
+                <button data-map="reset" aria-label="Reset map view"><svg class="icon" aria-hidden="true"><use href="#i-crosshair"/></svg></button>
+              </div>
+              <a class="map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
+            </div>
+          </section>
+
+          <section class="panel attention-panel" aria-labelledby="attention-title">
+            <header class="panel-header"><div><h2 id="attention-title">Needs attention</h2><p>1 open alert</p></div></header>
+            <article class="alert-card">
+              <span class="alert-icon"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg></span>
+              <div><h3>EJ-04 is off route</h3><p>Last seen near Hulo · 4 min ago</p></div>
+              <button class="primary" data-unit="EJ-04">Inspect vehicle<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+            </article>
+            <section class="recent" aria-labelledby="recent-title">
+              <div class="list-heading"><h3 id="recent-title">Recent vehicles</h3><button class="text-action" data-go="vehicles">View all</button></div>
+              <div class="vehicle-list" id="recent-vehicles"></div>
+            </section>
+          </section>
+        </div>
+      </div>
+
+      <section class="view panel list-panel" id="vehicles" aria-label="Vehicles" hidden>
+        <div class="filters" aria-label="Vehicle status filter">
+          <button data-filter="all" aria-pressed="true">All <span>11</span></button>
+          <button data-filter="on-route" aria-pressed="false">On route <span>8</span></button>
+          <button data-filter="terminal" aria-pressed="false">At terminal <span>2</span></button>
+          <button data-filter="attention" aria-pressed="false">Attention <span>1</span></button>
+        </div>
+        <div class="vehicle-list" id="all-vehicles"></div>
+      </section>
+
+      <section class="view panel alerts-view" id="alerts" aria-labelledby="open-alerts-heading" hidden>
+        <header class="panel-header"><div><h2 id="open-alerts-heading">Open alerts</h2><p>1 vehicle needs attention</p></div></header>
+        <article class="alert-card">
+          <span class="alert-icon"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg></span>
+          <div><h3>EJ-04 is off route</h3><p>Last seen near Hulo · 4 min ago</p></div>
+          <button class="primary" data-unit="EJ-04">Inspect vehicle<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="vehicle-detail" aria-labelledby="detail-title">
+    <div class="detail-header">
+      <span class="detail-icon"><svg class="icon" aria-hidden="true"><use href="#i-jeep"/></svg></span>
+      <button class="close" data-close aria-label="Close vehicle details"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <h2 id="detail-title"></h2>
+    <span class="detail-status" id="detail-status"></span>
+    <dl class="details">
+      <div><dt>Route</dt><dd>Route 1</dd></div>
+      <div><dt>Last seen near</dt><dd id="detail-location"></dd></div>
+      <div><dt>Last update</dt><dd id="detail-update"></dd></div>
+    </dl>
+    <button class="primary detail-action" data-show-map>View route map<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+  </dialog>
+</body>
+</html>

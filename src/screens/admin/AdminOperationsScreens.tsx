@@ -46,6 +46,12 @@ import {
   summarizeUnits,
   type OperationsData,
 } from '../../services/adminOperationsService';
+import {
+  loadAuditLogs,
+  loadDiagnosticEvents,
+  type AuditLogEntry,
+  type DiagnosticEventEntry,
+} from '../../services/diagnosticsService';
 
 const emptyData: OperationsData = {
   shifts: [],
@@ -1043,6 +1049,29 @@ export function AdminReportsScreen() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [readyPdf, setReadyPdf] = useState<PreparedAdminReport | null>(null);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [diagnosticEvents, setDiagnosticEvents] = useState<DiagnosticEventEntry[]>([]);
+  const [opsLogError, setOpsLogError] = useState('');
+
+  const loadDiagnosticsAndAudit = useCallback(async () => {
+    try {
+      const [audits, diagnostics] = await Promise.all([
+        loadAuditLogs(20),
+        loadDiagnosticEvents(20),
+      ]);
+      setAuditLogs(audits);
+      setDiagnosticEvents(diagnostics);
+      setOpsLogError('');
+    } catch {
+      setOpsLogError('Audit history and diagnostic logs could not be loaded.');
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadDiagnosticsAndAudit();
+    }, [loadDiagnosticsAndAudit]),
+  );
 
   useEffect(() => () => {
     if (readyPdf) URL.revokeObjectURL(readyPdf.url);
@@ -1189,6 +1218,54 @@ export function AdminReportsScreen() {
             <Text style={styles.smallHelper}>
               Includes driver safety grades, speed offenses, and route flag status for the selected period.
             </Text>
+          </View>
+        </View>
+
+        <View style={styles.reportLayout}>
+          <View style={[ops.panel, styles.reportControls]}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text accessibilityRole="header" style={styles.panelTitle}>Diagnostic alerts</Text>
+              <TouchableOpacity accessibilityRole="button" onPress={() => void loadDiagnosticsAndAudit()}>
+                <Text style={{ color: Colors.action, fontWeight: '700', fontSize: 13 }}>Refresh</Text>
+              </TouchableOpacity>
+            </View>
+            {!!opsLogError && <Text style={styles.smallHelper}>{opsLogError}</Text>}
+            {!diagnosticEvents.length ? (
+              <Text style={styles.smallHelper}>No recent failed sign-ins, missing GPS, or failed message deliveries recorded.</Text>
+            ) : (
+              diagnosticEvents.slice(0, 8).map(ev => (
+                <View key={ev.id} style={styles.kvRow}>
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    <Text style={styles.kvLabel}>{ev.category.replace(/_/g, ' ')}</Text>
+                    <Text style={styles.smallHelper}>{ev.code}</Text>
+                  </View>
+                  <Text style={styles.kvValue}>
+                    {new Date(ev.created_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                  </Text>
+                </View>
+              ))
+            )}
+          </View>
+
+          <View style={[ops.panel, styles.reportSummary]}>
+            <Text accessibilityRole="header" style={styles.panelTitle}>Audit history</Text>
+            {!auditLogs.length ? (
+              <Text style={styles.smallHelper}>No recent supervisor audit changes recorded.</Text>
+            ) : (
+              auditLogs.slice(0, 10).map(entry => (
+                <View key={entry.id} style={styles.kvRow}>
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    <Text style={styles.kvLabel}>{entry.action.replace(/_/g, ' ')}</Text>
+                    <Text style={styles.smallHelper}>
+                      {entry.actor_name || 'Supervisor'} · {entry.target_type}{entry.target_id ? ` #${entry.target_id.slice(0, 8)}` : ''}
+                    </Text>
+                  </View>
+                  <Text style={styles.kvValue}>
+                    {new Date(entry.created_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                  </Text>
+                </View>
+              ))
+            )}
           </View>
         </View>
       </ScrollView>

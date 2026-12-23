@@ -9,11 +9,15 @@ import { validPoint } from '../services/locationQuality';
 import { meters } from '../services/passengerJourney';
 import Route1ReviewPanel, { previewVariant, route1Direction, savedCurbPin, variantPins, type FieldPin, type ReviewSelection } from './Route1ReviewPanel';
 import Route1ReviewMap from './Route1ReviewMap';
-import { confirmedPassengerUse, passengerUseLabel, verifiedStop } from '../services/routeMap';
+import { confirmedPassengerUse, passengerUseLabel, verifiedRoute, verifiedStop } from '../services/routeMap';
 import { PassengerSelect, passengerStyles as s } from './PassengerUI';
 import RouteLineEditor from './RouteLineEditor';
+import LeafletMap from './LeafletMap';
+import RouteReadinessChecklist from './RouteReadinessChecklist';
+import { loadPassengerFareData } from '../services/passengerDataService';
+import type { FareMatrix, RoadSegment } from '../services/passengerFare';
 
-type Catalog = { routes: RouteData[]; route1: RouteData[]; stops: TerminalData[] };
+type Catalog = { routes: RouteData[]; route1: RouteData[]; stops: TerminalData[]; fareData: { matrices: FareMatrix[]; segments: RoadSegment[] } | null; fareLoadFailed: boolean };
 type DraftTarget<T> = { original: T } | { original?: undefined; requestId: string };
 type Draft = (DraftTarget<RouteData> & { kind: 'route'; form: ReturnType<typeof routeForm> })
   | (DraftTarget<TerminalData> & { kind: 'stop'; initial: ReturnType<typeof stopForm>; form: ReturnType<typeof stopForm>;
@@ -54,11 +58,19 @@ export default function SupervisorRouteManager({ onBack, onChanged, initialPage 
     const request = ++version.current;
     setLoading(true); setError('');
     try {
-      const [allRoutes, allStops] = await Promise.all([currentRows<RouteData>('routes'), currentRows<TerminalData>('terminals')]);
+      const [allRoutes, allStops, fareResult] = await Promise.all([
+        currentRows<RouteData>('routes'),
+        currentRows<TerminalData>('terminals'),
+        loadPassengerFareData().then(
+          data => ({ data, failed: false }),
+          () => ({ data: null, failed: true }),
+        ),
+      ]);
       if (request !== version.current) return;
       const routes = allRoutes.filter(r => !r.is_archived && !r.deleted_at).sort((a,b) => a.name.localeCompare(b.name));
       setCatalog({ routes, route1:allRoutes.filter(r=>route1Direction(r.id) && !r.deleted_at),
-        stops: allStops.filter(t => t.is_active !== false && !t.deleted_at).sort((a,b) => a.sequence_order - b.sequence_order) });
+        stops: allStops.filter(t => t.is_active !== false && !t.deleted_at).sort((a,b) => a.sequence_order - b.sequence_order),
+        fareData: fareResult.data, fareLoadFailed: fareResult.failed });
       setId(old => routes.find(r => r.id === (preferred ?? old))?.id ?? routes[0]?.id ?? '');
     } catch (cause) {
       if (request === version.current) { setCatalog(null); setError(cause instanceof Error ? cause.message : 'Route directory unavailable.'); }
@@ -156,6 +168,7 @@ export default function SupervisorRouteManager({ onBack, onChanged, initialPage 
   }
   function confirmRetire(next: Retire) { edit(null); setRetire(next); }
   if (review && catalog && !draft && !retire) return <Route1ReviewPanel routes={catalog.route1} stops={catalog.stops}
+    fareData={catalog.fareData} fareLoadFailed={catalog.fareLoadFailed}
     selection={review} onChange={v=>{setReview(v);setNotice('');}} loading={locked} notice={notice}
     onEdit={(r,t,p)=>editStop(t,r,p)} onBack={()=>{setReview(null);setNotice('');if(initialPage==='route1')onBack();}}
     onRefresh={async changed=>{await refresh(id);if(changed)await onChanged();}}/>;
@@ -171,8 +184,18 @@ export default function SupervisorRouteManager({ onBack, onChanged, initialPage 
     originalPinId = originalPin.id;
     mapPins.push(originalPin);
   }
-  const curb = draft?.kind==='stop' && draft.form.latitude.trim() && draft.form.longitude.trim()
+  const curbPoint = draft?.kind==='stop' && draft.form.latitude.trim() && draft.form.longitude.trim()
     ? {latitude:Number(draft.form.latitude),longitude:Number(draft.form.longitude)} : null;
+  const curb = curbPoint && validPoint(curbPoint) ? curbPoint : null;
+  const routeCoordinates = route && verifiedRoute(route) ? route.coordinates : [];
+  const curbPins = draft?.kind === 'stop' && !direction ? stops.filter(stop => stop.id !== draft.original?.id && verifiedStop(stop))
+    .map(({ id, name, latitude, longitude }) => ({ id, name, latitude, longitude, role: 'Curb', isSelected: false })) : [];
+  if (curb && !direction) curbPins.push({ ...curb, id: 'draft-curb', name: 'Curb being edited', role: 'Curb', isSelected: true });
+  const pickCurb = draft?.kind==='stop' && placingCurb && !locked ? (point: {latitude:number;longitude:number}) => {
+    if (!validPoint(point)) return;
+    setDraft({...draft,form:{...draft.form,latitude:String(point.latitude),longitude:String(point.longitude)}});
+    setVerified(false);setPlacingCurb(false);
+  } : undefined;
   return <ScrollView key={draft?.kind ?? 'list'} style={s.screen} contentContainerStyle={[s.content, { maxWidth: 720 }]} keyboardShouldPersistTaps="always">
     {button(inspectCreate ? 'Back and refresh directory' : draft && review ? 'Back to Route 1 review' : draft || retire ? 'Back to route directory' : 'Back to fleet', () => {
       if (!draft && !retire) return onBack();
@@ -193,18 +216,21 @@ export default function SupervisorRouteManager({ onBack, onChanged, initialPage 
     </View>}
     {draft?.kind === 'stop' && <View style={s.section}>
       <Text style={s.sectionTitle}>{route?.name}</Text>
-      {direction && <>
-        <Text style={s.label}>{variant.label} · {direction} curb review</Text>
-        <Text style={s.muted}>Reference pins mark places to inspect. Enter surveyed coordinates or place the actual curb on the map.</Text>
+      {route && <>
+        {direction && <Text style={s.label}>{variant.label} · {direction} curb review</Text>}
+        <Text style={s.muted}>Enter surveyed coordinates or place the actual curb on the map.</Text>
         <View style={s.row}><Switch accessibilityLabel="Place curb on map" value={placingCurb} disabled={locked} onValueChange={setPlacingCurb}/>
           <Text style={s.body}>Place curb on map</Text></View>
-        <Route1ReviewMap variant={variant} direction={direction} pins={mapPins} selectedPinId={draft.referenceId ?? originalPinId ?? null}
+        {direction ? <Route1ReviewMap variant={variant} direction={direction} pins={mapPins} selectedPinId={draft.referenceId ?? originalPinId ?? null}
           onSelectPin={pinId=>{if(!locked && mapPins.some(p=>p.id===pinId))setDraft({...draft,referenceId:pinId});}}
-          draftCurb={curb && validPoint(curb) ? curb : null}
-          onPickCurb={placingCurb && !locked ? p=>{if(!validPoint(p))return;
-            setDraft({...draft,form:{...draft.form,latitude:String(p.latitude),longitude:String(p.longitude)}});
-            setVerified(false);setPlacingCurb(false);
-          } : undefined}/>
+          draftCurb={curb} onPickCurb={pickCurb}/>
+          : <View style={s.editorMap}>
+            <LeafletMap preferMapcn routes={[]} terminals={[]} vehicles={[]} fieldReview={{
+              line: { id: route.id, name: route.name, color_code: route.color_code, coordinates: routeCoordinates, isSelected: true },
+              pins: curbPins, fitPoints: draft.original && curb ? [curb] : [...routeCoordinates, ...curbPins],
+              cameraKey: route.id, onSelect: () => {}, onPickCurb: pickCurb,
+            }} />
+          </View>}
       </>}
       {([['name','Stop name'],['sequence_order','Position in travel order'],['latitude','Curbside latitude'],['longitude','Curbside longitude'],
         ['location_source_url','Location source (HTTPS)'],['landmark_desc','Landmark description (optional)'],['boarding_side','Boarding side (optional)'],['travel_direction','Travel direction (optional)'],
@@ -243,6 +269,7 @@ export default function SupervisorRouteManager({ onBack, onChanged, initialPage 
           {route.is_coming_soon && <Text style={s.muted}>Publish the route line after marking the route in service.</Text>}
           {button('Retire route',()=>confirmRetire({kind:'route',id:route.id,name:route.name}),false,locked)}</>}
       </View>}
+      {route && <RouteReadinessChecklist route={route} stops={stops} fareData={catalog?.fareData ?? null} fareLoadFailed={catalog?.fareLoadFailed ?? false} />}
       {route && <View style={s.section}><Text accessibilityRole="header" style={s.sectionTitle}>Stops in travel order</Text>
         {button('Add stop',()=>editStop(),true,locked)}
         {!stops.length && <Text style={s.muted}>No current stops on this route.</Text>}

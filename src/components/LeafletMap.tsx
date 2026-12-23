@@ -29,6 +29,8 @@ export interface LeafletMapRef {
 export interface LeafletMapProps {
   passengerOverview?: PassengerMapOverview | null;
   onSelectLandmark?: (pin: Route1FieldPin) => void;
+  onPickPoint?: (point: Point) => void;
+  pickedPins?: (Point & { id: string; name: string; role: 'Board' | 'Alight'; isSelected?: boolean })[];
   fieldReview?: {
     line: { id: string; name: string; color_code: string; coordinates: Point[]; isSelected: boolean };
     pins: (Point & { id: string; name: string; role: string; isSelected: boolean })[];
@@ -38,10 +40,12 @@ export interface LeafletMapProps {
     onPickCurb?: (point: Point) => void;
   };
   preferMapcn?: boolean;
+  interactiveByDefault?: boolean;
   routes: RouteData[];
   terminals: TerminalData[];
   vehicles: VehicleData[];
-  userLocation?: { latitude: number; longitude: number } | null;
+  vehicleTrail?: Point[];
+  userLocation?: { latitude: number; longitude: number; speed?: number | null; heading?: number | null } | null;
   destinationPlace?: { name: string; latitude: number; longitude: number } | null;
   hideOccupancy?: boolean;
   geofenceResult?: GeofenceEvaluationResult | null;
@@ -63,10 +67,14 @@ const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(({
   fieldReview,
   passengerOverview,
   onSelectLandmark,
+  onPickPoint,
+  pickedPins,
   preferMapcn = false,
+  interactiveByDefault = false,
   routes,
   terminals,
   vehicles,
+  vehicleTrail,
   userLocation,
   destinationPlace,
   hideOccupancy = false,
@@ -92,7 +100,7 @@ const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(({
   const zoomIn = t('passenger.map.zoomIn', 'Zoom in');
   const zoomOut = t('passenger.map.zoomOut', 'Zoom out');
   const [moveMap, setMoveMap] = useState(false);
-  const canMove = !!fieldReview || moveMap;
+  const canMove = !!fieldReview || !!interactiveByDefault || moveMap;
   const [listOnly, setListOnly] = useState(false);
   const mapcnControls = useRef<LeafletMapRef>(null);
   const [mapcnFailed, setMapcnFailed] = useState(false);
@@ -100,7 +108,12 @@ const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(({
   const onMapcnFailure = React.useCallback(() => setMapcnFailed(true), []);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [now, setNow] = useState(Date.now());
-  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(timer); }, []);
+  const hasVehicles = vehicles.length > 0;
+  useEffect(() => {
+    if (!hasVehicles) return;
+    const timer = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(timer);
+  }, [hasVehicles]);
 
   // Expose imperative methods to parent (like recenter)
   useImperativeHandle(ref, () => ({
@@ -156,16 +169,20 @@ const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(({
     })), [journeyMap, fleetMode, geofenceResult?.currentZone?.id, selectedTerminal?.id]);
   const displayRoutes = useMemo(() => fieldReview ? [fieldReview.line] : [...(passengerOverview?.referenceLines ?? []), ...mapRoutes],
     [fieldReview, passengerOverview, mapRoutes]);
-  const displayPins = useMemo(() => fieldReview?.pins ?? [...mapTerminals, ...(passengerOverview?.landmarks ?? []).map(pin => ({
-      ...pin.point, id: pin.id, name: pin.name, role: 'Landmark', isSelected: false,
-    }))],
-    [fieldReview, mapTerminals, passengerOverview]);
+  const displayPins = useMemo(() => fieldReview?.pins ?? [
+      ...mapTerminals,
+      ...(passengerOverview?.landmarks ?? []).map(pin => ({
+        ...pin.point, id: pin.id, name: pin.name, role: 'Landmark', isSelected: false,
+      })),
+      ...(pickedPins ?? []).map(pin => ({ ...pin, isSelected: Boolean(pin.isSelected) })),
+    ],
+    [fieldReview, mapTerminals, passengerOverview, pickedPins]);
   const mapData = useMemo(() => ({
     canMove, labels, zoomIn, zoomOut,
     routes: displayRoutes,
     terminals: displayPins,
     fieldReview: !!fieldReview,
-    canPickCurb: !!fieldReview?.onPickCurb,
+    canPickCurb: Boolean(fieldReview?.onPickCurb || onPickPoint),
     vehicles: vehicles.filter(v => !v.is_sample && ['live', 'weak'].includes(locationQuality({ ...v, timestamp: Date.parse(v.recorded_at || '') }, now))).map(v => ({
       id: v.id,
       body_number: v.body_number,
@@ -176,12 +193,14 @@ const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(({
       passenger_count: v.passenger_count,
       max_capacity: v.max_capacity,
       speed: v.speed,
+      heading: v.heading ?? null,
       quality: locationQuality({ ...v, timestamp: Date.parse(v.recorded_at || '') }, now),
       measuredAt: v.recorded_at,
       accuracy: v.accuracy ?? null,
       isSpeeding: Boolean(v.isSpeeding) && locationQuality({ ...v, timestamp: Date.parse(v.recorded_at || '') }, now) === 'live',
       isSelected: selectedVehicle?.id === v.id,
     })),
+    vehicleTrail: (vehicleTrail ?? []).filter(validPoint),
     userLocation: userLocation && validPoint(userLocation) ? userLocation : null,
     destinationPlace: journeyMap.destinationPlace,
     rideCoordinates: journeyMap.rideCoordinates,
@@ -195,8 +214,9 @@ const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(({
     hideOccupancy,
     isOffline: Boolean(isOffline),
   }), [
-    fieldReview, passengerOverview, displayRoutes, displayPins, canMove, labels, zoomIn, zoomOut,
+    fieldReview, passengerOverview, displayRoutes, displayPins, canMove, labels, zoomIn, zoomOut, onPickPoint,
     vehicles,
+    vehicleTrail,
     userLocation,
     destinationPlace,
     hideOccupancy,
@@ -211,9 +231,14 @@ const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(({
   const latestMapDataRef = useRef(mapData);
   latestMapDataRef.current = mapData;
 
-  const pushLatestData = () => {
+  const lastSentJsonRef = useRef<string | null>(null);
+
+  const pushLatestData = (force = false) => {
+    if (showMapcn) return;
     const current = latestMapDataRef.current;
     const dataStr = scriptJson(current);
+    if (!force && lastSentJsonRef.current === dataStr) return;
+    lastSentJsonRef.current = dataStr;
     const js = `if (window.renderMapData) { window.renderMapData(${dataStr}); }`;
     if (isWeb && iframeRef.current?.contentWindow) {
       iframeRef.current.contentWindow.postMessage({ type: 'UPDATE_DATA', data: current }, '*');
@@ -224,8 +249,9 @@ const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(({
 
   // Push data updates dynamically to avoid reloading the page
   useEffect(() => {
+    if (showMapcn) return;
     pushLatestData();
-  }, [mapData, isWeb]);
+  }, [mapData, isWeb, showMapcn]);
 
   const htmlContent = useMemo(() => `
 <!DOCTYPE html>
@@ -587,6 +613,11 @@ const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(({
       if (data.rideCoordinates && data.rideCoordinates.length > 1) {
         L.polyline(data.rideCoordinates.map(function(p) { return [p.latitude, p.longitude]; }), {color:'#12734A',weight:10,opacity:1}).addTo(routesLayer);
       }
+      if (data.vehicleTrail && data.vehicleTrail.length > 1) {
+        var trailPts = data.vehicleTrail.map(function(p) { return [p.latitude, p.longitude]; });
+        L.polyline(trailPts, {color:'#5A92FF',weight:11,opacity:0.28}).addTo(routesLayer);
+        L.polyline(trailPts, {color:'#164BB6',weight:4.5,opacity:0.95}).addTo(routesLayer);
+      }
       (data.walkingRoutes || []).forEach(function(walk) {
         var line = L.polyline(walk.coordinates.map(function(p) { return [p.latitude,p.longitude]; }), {color:'#203B53',weight:4,dashArray:'7 7'}).addTo(routesLayer);
         var label = document.createElement('span'); label.textContent = labels.Walk + ' · ' + walk.source; line.bindTooltip(label);
@@ -647,27 +678,33 @@ const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(({
       vehiclesLayer.clearLayers();
       if (data.vehicles) {
         data.vehicles.forEach(function(veh) {
-          var isPuno = veh.status === 'Puno';
-          var isSakto = veh.status === 'Sakto';
-          var statusColor = veh.isSpeeding ? '#D32F2F' : (isPuno ? '#F44336' : (isSakto ? '#FF9800' : '#4CAF50'));
-          var vehicleStatusText = veh.quality === 'weak' ? labels['Weak GPS · accuracy unknown or poor'] : (data.hideOccupancy ? labels['GPS position'] : (veh.isSpeeding ? labels.SPEEDING : (veh.status || labels['Occupancy unavailable'])));
-          if (data.hideOccupancy) statusColor = '#B63D32';
+          var isLiveVeh = veh.quality === 'live';
+          var hasSpeed = isLiveVeh && typeof veh.speed === 'number' && isFinite(veh.speed) && veh.speed >= 0;
+          var isNearCap = hasSpeed && veh.speed >= 17 && veh.speed <= 20;
+          var isStopped = hasSpeed && veh.speed < 1.5;
+          var statusColor = !isLiveVeh ? '#636366' : (veh.isSpeeding || (hasSpeed && veh.speed > 20)) ? '#D92D20' : isNearCap ? '#D97706' : isStopped ? '#48484A' : '#067652';
+          var speedChipText = !isLiveVeh ? labels['Weak GPS'] : (hasSpeed ? (Math.round(veh.speed) + ' km/h') : (data.hideOccupancy ? labels['GPS position'] : (veh.status || labels['Occupancy unavailable'])));
+          var shortCode = String(veh.body_number || veh.plate_number || 'EJ').replace(/^(e-?jeep|unit|ej)\\s*/i, '').slice(0, 5) || 'EJ';
+          var headingHtml = (isLiveVeh && !isStopped && typeof veh.heading === 'number' && isFinite(veh.heading))
+            ? '<span style="position:absolute;inset:-8px;transform:rotate(' + Math.round(veh.heading) + 'deg);pointer-events:none;"><span style="position:absolute;top:0;left:50%;transform:translateX(-50%);border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:8px solid ' + statusColor + ';"></span></span>'
+            : '';
 
-          var vHtml = '<div class="vehicle-marker-wrapper">' +
-            '<div class="vehicle-pill" style="border-color:' + statusColor + '; color:' + statusColor + ';">' +
-            '<span class="dot" style="background-color:' + statusColor + ';"></span>' +
-            escapeHtml(veh.body_number || veh.plate_number || labels.Vehicle) + ' • ' + escapeHtml(vehicleStatusText) +
-            '</div>' +
-            '<div class="vehicle-icon-circle' + (veh.isSelected ? ' selected' : '') + '" style="border-color:' + statusColor + ';">' +
-            'EJ' +
+          var vHtml = '<div class="vehicle-marker-wrapper" title="' + escapeHtml(veh.body_number || veh.plate_number || labels.Vehicle) + '">' +
+            '<div style="position:relative;width:36px;height:36px;display:flex;align-items:center;justify-content:center;">' +
+            headingHtml +
+            '<div class="vehicle-icon-circle' + (veh.isSelected ? ' selected' : '') + '" style="width:34px;height:34px;border-radius:17px;background:' + statusColor + ';color:#FFFFFF;border:2.5px solid #FFFFFF;font-size:10px;font-weight:800;outline-color:' + statusColor + ';">' +
+            escapeHtml(shortCode) +
+            '</div></div>' +
+            '<div class="vehicle-pill" style="margin-top:-5px;background:' + (veh.isSpeeding || isNearCap ? statusColor : '#1C1C1E') + ';color:#FFFFFF;border:1.5px solid #FFFFFF;font-variant-numeric:tabular-nums;">' +
+            escapeHtml(speedChipText) +
             '</div>' +
             '</div>';
 
           var vIcon = L.divIcon({
             className: 'custom-veh-icon',
             html: vHtml,
-            iconSize: [80, 50],
-            iconAnchor: [40, 46]
+            iconSize: [86, 56],
+            iconAnchor: [43, 28]
           });
 
           var vMarker = L.marker([veh.latitude, veh.longitude], { icon: vIcon }).addTo(vehiclesLayer);
@@ -733,9 +770,9 @@ const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(({
         if (!data || typeof data !== 'object') return;
         const payload = data as { type?: string; id?: string; latitude?: number; longitude?: number };
         if (payload.type === 'MAP_READY' || payload.type === 'LIST_ONLY') { setListOnly(payload.type === 'LIST_ONLY'); return; }
-        if (fieldReview && payload.type === 'PICK_CURB' && typeof payload.latitude === 'number' && typeof payload.longitude === 'number') {
+        if ((fieldReview?.onPickCurb || onPickPoint) && payload.type === 'PICK_CURB' && typeof payload.latitude === 'number' && typeof payload.longitude === 'number') {
           const point = { latitude: payload.latitude, longitude: payload.longitude };
-          if (validPoint(point)) fieldReview.onPickCurb?.(point);
+          if (validPoint(point)) (fieldReview?.onPickCurb ?? onPickPoint)?.(point);
           return;
         }
         if (fieldReview && payload.type === 'SELECT_TERMINAL') {
@@ -757,7 +794,7 @@ const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(({
         // ignore non-map messages
       }
     },
-    [onSelectTerminal, onSelectVehicle, onSelectLandmark, passengerOverview, journeyMap.terminals, vehicles, fieldReview]
+    [onSelectTerminal, onSelectVehicle, onSelectLandmark, onPickPoint, passengerOverview, journeyMap.terminals, vehicles, fieldReview]
   );
 
   useEffect(() => {
@@ -776,14 +813,14 @@ const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(({
   return (
     <View style={styles.container}>
       {showMapcn ? (
-        <MapcnPassengerMap data={mapData} controls={mapcnControls} onFailure={onMapcnFailure} onSelect={handleRawMessage} onPickCurb={fieldReview?.onPickCurb} />
+        <MapcnPassengerMap data={mapData} controls={mapcnControls} onFailure={onMapcnFailure} onSelect={handleRawMessage} onPickCurb={fieldReview?.onPickCurb ?? onPickPoint} />
       ) : isWeb ? (
         <iframe
           ref={iframeRef as any}
           srcDoc={htmlContent}
           sandbox="allow-scripts allow-same-origin"
           referrerPolicy="strict-origin-when-cross-origin"
-          onLoad={pushLatestData}
+          onLoad={() => pushLatestData(true)}
           style={{ width: '100%', height: '100%', border: 'none' }}
           title={labels['eSAKAY street map']}
         />
@@ -795,7 +832,7 @@ const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(({
           style={styles.map}
           javaScriptEnabled={true}
           domStorageEnabled={true}
-          onLoadEnd={pushLatestData}
+          onLoadEnd={() => pushLatestData(true)}
           onMessage={handleMessage}
           scrollEnabled={canMove || listOnly}
           nestedScrollEnabled={canMove || listOnly}
@@ -803,7 +840,7 @@ const LeafletMap = forwardRef<LeafletMapRef, LeafletMapProps>(({
           overScrollMode="never"
         />
       )}
-      {!fieldReview && (showMapcn || !listOnly) && (
+      {!fieldReview && !interactiveByDefault && (showMapcn || !listOnly) && (
         <Pressable accessibilityRole="button" style={styles.moveButton} onPress={() => setMoveMap(value => !value)}>
           <Text style={styles.moveLabel}>{moveMap ? t('passenger.map.lock', 'Lock map') : t('passenger.map.move', 'Move map')}</Text>
         </Pressable>
@@ -828,8 +865,21 @@ const styles = StyleSheet.create({
     backgroundColor: '#f4f1ea',
   },
   moveButton: {
-    position: 'absolute', top: 8, left: 8, minHeight: 44, paddingHorizontal: 12, justifyContent: 'center',
-    borderWidth: 1, borderColor: '#52606d', borderRadius: 8, backgroundColor: '#fff',
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#D5DCE4',
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#0E1F36',
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
   },
-  moveLabel: { color: '#203b53', fontSize: 14, fontWeight: '700' },
+  moveLabel: { color: '#0E1F36', fontSize: 13, fontWeight: '700' },
 });

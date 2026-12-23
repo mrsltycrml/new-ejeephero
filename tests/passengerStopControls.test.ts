@@ -11,8 +11,11 @@ import * as passengerMapOverview from '../src/services/passengerMapOverview.ts';
 import * as quality from '../src/services/locationQuality.ts';
 import * as safety from '../src/services/passengerSafety.ts';
 import * as fare from '../src/services/passengerFare.ts';
+import * as fareMatrixReference from '../src/constants/fareMatrixReference.ts';
 import * as passengerTrip from '../src/services/passengerTrip.ts';
 import * as landmarks from '../src/services/stopLandmarks.ts';
+import * as rideAlert from '../src/services/rideAlert.ts';
+import * as life360Telemetry from '../src/services/life360Telemetry.ts';
 import { manilaDateKey } from '../src/utils/reportingPeriod.ts';
 
 const i18n = i18next.createInstance();
@@ -31,8 +34,25 @@ function screen(file: string, props: Record<string, any> = {}, journeyState: Rec
   options: { modules?: Record<string, any>; runEffects?: boolean; exportName?: string } = {}) {
   const slots: any[] = [];
   let cursor = 0;
+  const segmentedStub = (p: any) => ({
+    type: 'View',
+    props: {},
+    children: (p?.options || []).map((opt: any) => ({
+      type: 'Button',
+      props: {
+        accessibilityRole: 'button',
+        accessibilityState: { selected: opt.value === p.value },
+        onPress: () => p.onChange(opt.value),
+      },
+      children: [{ type: 'Text', props: {}, children: [opt.label] }],
+    })),
+  });
   const react = {
-    createElement: (type: any, props: any, ...children: any[]) => ({ type, props: props || {}, children: children.flat(Infinity) }),
+    Fragment: 'Fragment',
+    createElement: (type: any, props: any, ...children: any[]) =>
+      type === segmentedStub
+        ? segmentedStub(props)
+        : { type, props: props || {}, children: children.flat(Infinity) },
     useState(initial: any) {
       const i = cursor++;
       if (!(i in slots)) slots[i] = initial;
@@ -52,12 +72,28 @@ function screen(file: string, props: Record<string, any> = {}, journeyState: Rec
     'react-i18next': { useTranslation: () => ({ t: i18n.t, i18n }) },
     '@react-navigation/native': { useIsFocused: () => true },
     react: { ...react, default: react }, 'react-native': { View: 'View', Text: 'Text', TouchableOpacity: 'Button',
-      TextInput: 'Input', ScrollView: 'ScrollView', Platform: { OS: 'web' }, StyleSheet: { create: (s: any) => s }, useWindowDimensions: () => ({ width: 400 }) },
+      TextInput: 'Input', ScrollView: 'ScrollView', Platform: { OS: 'web' }, StyleSheet: { create: (s: any) => s, hairlineWidth: 1 }, useWindowDimensions: () => ({ width: 400 }) },
     PassengerUI: { PassengerSelect: 'Select', passengerStyles: {} }, AppUI: { FormScrollView: 'Scroll', triggerHaptic() {} },
+    PassengerRouteRow: { default: 'RouteRow' },
+    TransitBottomSheet: { default: 'BottomSheet' },
+    SegmentedControl: { default: segmentedStub },
+    Life360UnitCard: { default: 'Life360UnitCard' },
+    rideAlert,
+    life360Telemetry,
     PassengerJourneyContext: { usePassengerJourney: () => journeyState }, NetworkContext: { useNetwork: () => ({ isConnected: true }) },
-    AuthContext: { useAuth: () => ({}) }, LocationContext: { useLocation: () => ({ fix: null, now: Date.now() }) },
-    LeafletMap: { default: 'Map' }, theme: { Colors: {} }, passengerFare: fare, passengerSafety: safety, passengerTrip,
+    AuthContext: { useAuth: () => ({}) },
+    ThemeContext: { useAppTheme: () => ({ mode: 'light', setMode: () => {}, isDark: false, colors: {} }) },
+    LocationContext: { useLocation: () => ({ fix: null, now: Date.now() }) },
+    LeafletMap: { default: 'Map' }, theme: { Colors: {}, glassBackdrop: () => ({}) }, fareMatrixReference, passengerFare: fare, passengerSafety: safety, passengerTrip,
     routeMap, passengerMapOverview, locationQuality: quality, stopLandmarks: landmarks, reportingPeriod: { manilaDateKey },
+    serviceNotices: { activeServiceNotices: () => [], loadActiveServiceNotices: async () => [] },
+    arrival: { arrivalForRoute: () => () => null },
+    savedPlaces: {
+      loadSavedPlaces: async () => ({ favorites: [], recents: [] }),
+      saveSavedPlaces: async () => {},
+      toggleFavoriteStop: (list: any[]) => list,
+      recordRecentDestination: (list: any[]) => list,
+    },
     esakayOperations: { LANDMARK_REFERENCE: { date: '', stops: [] } },
     transitStyles: { transitStyles: {} }, ...options.modules,
   };
@@ -224,10 +260,13 @@ test('the sole published route shows actionable gaps before and after entering a
   assert.match(screenText(tree), /No walking paths/);
   assert.match(screenText(selectControl(selector(tree, 'Boarding stop'))()), /where boarding is allowed/);
   assert.match(screenText(selectControl(selector(tree, 'Alighting stop'))()), /where passengers may get off/);
-  buttonWithText(tree, 'Enter distance').props.onPress();
-  render().find(n => n.type === 'Input').props.onChangeText('4');
-  assert.doesNotMatch(screenText(render()), /₱/);
-  buttonWithText(render(), 'Walk & Save').props.onPress();
+  buttonWithText(tree, 'Pick on map').props.onPress();
+  render().find(n => n.type === 'Map').props.onPickPoint({ latitude: 14.5, longitude: 121 });
+  render().find(n => n.type === 'Map').props.onPickPoint({ latitude: 14.52, longitude: 121 });
+  const pickedTree = render();
+  assert.match(screenText(pickedTree), /2\.22 km/);
+  assert.doesNotMatch(screenText(pickedTree), /₱/);
+  buttonWithText(pickedTree, 'Walk & Save').props.onPress();
   buttonWithText(render(), 'Use selected stops').props.onPress();
   assert.ok(selector(render(), 'Boarding stop'));
 });
@@ -273,9 +312,54 @@ test('the Fares tab quotes selected stops, changes category directly, and applie
   assert.equal(map, 'Map');
   tapDirectOption(render(), 'Boarding stop', 'Clear boarding stop');
   assert.equal(state.boardingStop, null);
-  buttonWithText(render(), 'Enter distance').props.onPress();
-  render().find(n => n.type === 'Input').props.onChangeText('3.5');
+  buttonWithText(render(), 'Pick on map').props.onPress();
+  render().find(n => n.type === 'Map').props.onPickPoint({ latitude: 14.5, longitude: 121 });
+  render().find(n => n.type === 'Map').props.onPickPoint({ latitude: 14.52, longitude: 121 });
   assert.match(screenText(render()), /₱12\.00/);
-  render().find(n => n.type === 'Input').props.onChangeText('0x4');
-  assert.doesNotMatch(screenText(render()), /₱/);
+  render().find(n => n.type === 'Map').props.onPickPoint({ latitude: 14.55, longitude: 121 });
+  assert.match(screenText(render()), /₱16\.00/);
+  buttonWithText(render(), '1. Tap start').props.onPress();
+  render().find(n => n.type === 'Map').props.onPickPoint({ latitude: 14.55, longitude: 121 });
+  const samePointTree = render();
+  assert.match(screenText(samePointTree), /Pick two different points/);
+  assert.doesNotMatch(screenText(samePointTree), /₱/);
+});
+
+test('FareScreen auto-calculates Route 1 endpoints from the photographed matrix when no verified stops exist', async () => {
+  const route1 = { id: '550e8400-e29b-41d4-a716-446655440000', name: 'Route 1: MRT Buendia - Mandaluyong City Hall', coordinates: [] };
+  const photoMatrix = {
+    route_id: route1.id,
+    currency: 'PHP',
+    source_url: fareMatrixReference.FARE_MATRIX_SOURCE_URL,
+    verified_at: fareMatrixReference.FARE_MATRIX_VERIFIED_AT,
+    effective_from: fareMatrixReference.FARE_MATRIX_EFFECTIVE_FROM,
+    effective_to: null,
+    brackets: fareMatrixReference.FARE_MATRIX_2026_09_28.map(r => ({ up_to_km: r.km, regular: r.newRegular, discounted: r.newDiscounted })),
+  };
+  const now = Date.parse('2026-12-06T14:00:00Z');
+  const state: any = { ...journey, selectedRouteId: null, transit: { routes: [route1], terminals: [], status: 'ready' } };
+  const render = screen('../src/screens/passenger/FareScreen.tsx', {}, state, {
+    runEffects: true,
+    modules: {
+      passengerDataService: {
+        loadPassengerFareMatrices: async () => [photoMatrix],
+        loadPassengerRideSegments: async () => [],
+        loadPassengerWalkLinks: async () => [],
+      },
+      LocationContext: { useLocation: () => ({ fix: null, now, foreground: false, errorMsg: null }) },
+    },
+  });
+  render(); await Promise.resolve();
+  render(); // runs auto-estimate useEffect once matrix loads
+  const autoTree = render();
+  const autoText = screenText(autoTree);
+  assert.doesNotMatch(autoText, /Fare unavailable/);
+  assert.match(autoText, /MRT Buendia \/ Zodiac Street → Maysilo Circle \/ Mandaluyong City Hall/);
+  assert.match(autoText, /₱(17\.00|19\.50|21\.75)/);
+  tapDirectOption(autoTree, 'Passenger category', 'Student');
+  assert.match(screenText(render()), /₱(13\.50|15\.50|17\.50)/);
+  buttonWithText(render(), 'Clear').props.onPress();
+  const clearedText = screenText(render());
+  assert.match(clearedText, /Fare unavailable/);
+  assert.doesNotMatch(clearedText, /₱/);
 });

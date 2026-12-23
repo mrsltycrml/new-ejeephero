@@ -7,7 +7,12 @@ export type FleetIncident = {
   id: string;
   incident_type: FleetIncidentType;
   status: FleetIncidentStatus;
+  created_at?: string;
   captured_at: string;
+  status_updated_at?: string;
+  acknowledged_at?: string | null;
+  dispatched_at?: string | null;
+  resolved_at?: string | null;
   latitude: number;
   longitude: number;
   gps_accuracy_meters: number | null;
@@ -38,6 +43,12 @@ export async function reportFleetIncident(requestId: string, kind: FleetIncident
 export async function loadFleetIncidents(): Promise<FleetIncident[]> {
   const { data, error } = await request(signal => supabase.rpc('get_fleet_incidents').abortSignal(signal));
   if (error || !Array.isArray(data)) throw new Error('Fleet incident reports unavailable.');
+  return data;
+}
+
+export async function loadMyFleetIncidents(): Promise<FleetIncident[]> {
+  const { data, error } = await request(signal => supabase.rpc('get_my_fleet_incidents').abortSignal(signal));
+  if (error || !Array.isArray(data)) throw new Error('Your incident reports are unavailable.');
   return data;
 }
 

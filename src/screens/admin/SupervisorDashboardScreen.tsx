@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   RefreshControl,
@@ -14,6 +14,9 @@ import LeafletMap from '../../components/LeafletMap';
 import { operationsStyles as ops } from './operationsStyles';
 import SupervisorRouteManager from '../../components/SupervisorRouteManager';
 import FleetIncidentInbox from '../../components/FleetIncidentInbox';
+import SupervisorNoticesPanel from '../../components/SupervisorNoticesPanel';
+import { buildSupervisorAlerts } from '../../utils/supervisorAlerts';
+import type { FleetIncident } from '../../services/fleetIncidents';
 import { supabase } from '../../lib/supabase';
 import { Colors } from '../../constants/theme';
 import { offlineTransit } from '../../services/offlineTransitService';
@@ -21,7 +24,7 @@ import type { RouteData, TerminalData, VehicleData } from '../../services/offlin
 import { useRoute } from '@react-navigation/native';
 import { ESAKAY_OPERATIONS } from '../../constants/esakayOperations';
 import { realRows } from '../../utils/realData';
-import { locationQuality, telemetryFix, type MeasuredFix } from '../../services/locationQuality';
+import { locationDescription, locationQuality, telemetryFix } from '../../services/locationQuality';
 import {
   currentReportingPeriod,
   formatReportingPeriod,
@@ -31,7 +34,9 @@ import {
 import {
   calculateSafetyScore,
   FRESH_TELEMETRY_WINDOW_MS,
-  pickLatestFreshPositions,
+  mergeFleetPositions,
+  type FleetShift,
+  type TelemetryRow,
 } from '../../utils/operationsSummary';
 
 type Violation = {
@@ -61,18 +66,6 @@ type SpeedEvent = {
   limit_kph: number;
   score_deduction: number;
   created_at: string;
-};
-
-type LiveUnit = {
-  id: string;
-  driverId: string;
-  body: string;
-  plate: string;
-  speed: number | null;
-  lastSeen: string;
-  isSpeeding: boolean;
-  stale?: boolean;
-  fix: MeasuredFix | null;
 };
 
 type Scorecard = {
@@ -133,13 +126,14 @@ export default function SupervisorDashboardScreen() {
   const requestedTrackKey = typeof route.params?.trackUnitKey === 'string' ? route.params.trackUnitKey : null;
   const requestedTrackLabel = typeof route.params?.trackUnitLabel === 'string' ? route.params.trackUnitLabel : null;
 
-  const [vehicles, setVehicles] = useState<VehicleData[]>([]);
+  const [activeShifts, setActiveShifts] = useState<FleetShift[]>([]);
+  const [latestPositions, setLatestPositions] = useState<ReadonlyMap<string, TelemetryRow>>(new Map());
+  const dashboardLoads = useRef({ started: 0, applied: 0 });
   const [routes, setRoutes] = useState<RouteData[]>([]);
   const [terminals, setTerminals] = useState<TerminalData[]>([]);
   const [violations, setViolations] = useState<Violation[]>([]);
   const [scorecards, setScorecards] = useState<Scorecard[]>([]);
   const [speedEvents, setSpeedEvents] = useState<SpeedEvent[]>([]);
-  const [liveUnits, setLiveUnits] = useState<LiveUnit[]>([]);
   const [telemetryNow, setTelemetryNow] = useState(Date.now());
   useEffect(() => { const timer = setInterval(() => setTelemetryNow(Date.now()), 5000); return () => clearInterval(timer); }, []);
   const [unitChoices, setUnitChoices] = useState<UnitChoice[]>([]);
@@ -161,11 +155,13 @@ export default function SupervisorDashboardScreen() {
   const [manageMode, setManageMode] = useState<'none' | 'list' | 'route1' | 'add'>('none');
   const [dataError, setDataError] = useState('');
   const [transitNotice, setTransitNotice] = useState('');
+  const [incidents, setIncidents] = useState<FleetIncident[]>([]);
 
   const loadDashboard = useCallback(async () => {
+    const request = ++dashboardLoads.current.started;
     try {
     const { start, end } = periodRangeUtc(period);
-    const [transit, vehicleResult, eventResult, violationResult, profileResult, recentSpeedResult, tripCountResult] =
+    const [transit, vehicleResult, eventResult, violationResult, profileResult, tripCountResult] =
       await Promise.all([
         offlineTransit.getTransitData(),
         supabase
@@ -176,15 +172,17 @@ export default function SupervisorDashboardScreen() {
         readPeriodRows<SpeedEvent>('speed_events', start, end),
         readPeriodRows<Violation>('trip_violations', start, end),
         supabase.from('profiles').select('*').eq('role', 'driver').eq('supervisor_hidden', false),
-        supabase
-          .from('speed_events')
-          .select('*')
-          .gte('created_at', new Date(Date.now() - 120_000).toISOString())
-          .limit(100),
         readPeriodRows<{ id: string }>('vehicles', start, end),
       ]);
 
-    const failures = [vehicleResult, eventResult, violationResult, profileResult, recentSpeedResult, tripCountResult].filter(result => result.error);
+    if (request < dashboardLoads.current.applied) return;
+    dashboardLoads.current.applied = request;
+    if (vehicleResult.error) throw new Error('Active shifts unavailable. Refresh to try again.');
+    const allUnits = realRows<FleetShift>(vehicleResult.data ?? []);
+    const active = allUnits.filter(vehicle => vehicle.is_active);
+    const activeIds = new Set(active.map(vehicle => vehicle.id));
+    setActiveShifts(active);
+    const failures = [eventResult, violationResult, profileResult, tripCountResult].filter(result => result.error);
     if (failures.length) throw new Error('Operations data unavailable. Refresh to try again.');
     setDataError('');
     setTransitNotice(transit.status === 'ready' ? '' : transit.syncedAt ? `Routes cached at ${new Date(transit.syncedAt).toLocaleString()}; refresh unavailable.` : 'Route data unavailable.');
@@ -192,8 +190,6 @@ export default function SupervisorDashboardScreen() {
     setRoutes(transit.routes);
     setTerminals(transit.terminals);
 
-    const allUnits = realRows<any>(vehicleResult.data ?? []);
-    const active = allUnits.filter((vehicle: any) => vehicle.is_active);
     const choices = new Map<string, UnitChoice>();
     for (const vehicle of allUnits) {
       const key = unitKey(vehicle);
@@ -226,61 +222,18 @@ export default function SupervisorDashboardScreen() {
           .order('timestamp', { ascending: false })
           .limit(300)
       : { data: [], error: null };
+    if (request !== dashboardLoads.current.applied) return;
     if (positionsResult.error) throw new Error('Vehicle locations unavailable. Refresh to try again.');
-    const latestPosition = pickLatestFreshPositions(realRows(positionsResult.data ?? []));
-    const recentEvents = realRows(recentSpeedResult.data ?? []);
-    const speedingIds = new Set(recentEvents.map((event: any) => event.vehicle_id));
-
-    const mappedVehicles = active.flatMap((vehicle: any) => {
-      const position = latestPosition.get(vehicle.id);
-      if (!position) return [];
-      const fix = telemetryFix(position);
-      const count = vehicle.passenger_count ?? null;
-      const capacity = vehicle.max_capacity ?? null;
-      return [
-        {
-          id: vehicle.id,
-          vehicle_id: vehicle.id,
-          plate_number: vehicle.plate_number ?? '',
-          body_number: vehicle.body_number ?? '',
-          route_id: vehicle.route_id,
-          latitude: position.latitude,
-          longitude: position.longitude,
-          speed: fix.speed,
-          recorded_at: position.captured_at || undefined,
-          accuracy: fix.accuracy,
-          heading: fix.heading,
-          passenger_count: count,
-          max_capacity: capacity,
-          is_full: count == null || capacity == null ? null : count >= capacity,
-          status: count == null || capacity == null ? null : count >= capacity ? ('Puno' as const) : count >= capacity * 0.7 ? ('Sakto' as const) : ('Maluwag' as const),
-          isSpeeding: speedingIds.has(vehicle.id),
-        },
-      ];
-    });
-    setVehicles(mappedVehicles);
+    const now = Date.now();
+    setTelemetryNow(now);
+    setLatestPositions(current => mergeFleetPositions(
+      new Map(Array.from(current).filter(([id]) => activeIds.has(id))), positionsResult.data ?? [], now
+    ));
 
     const profileNames = new Map(
       realRows<any>(profileResult.data ?? []).map((profile: any) => [profile.id, profile.full_name || profile.email || 'Driver'])
     );
     setDriverNames(profileNames);
-
-    const computedLiveUnits: LiveUnit[] = active.map((vehicle: any) => {
-      const position = latestPosition.get(vehicle.id);
-      return {
-        id: vehicle.id,
-        driverId: vehicle.driver_id,
-        body: vehicle.body_number || 'Unit unavailable',
-        plate: vehicle.plate_number || 'Plate unavailable',
-        speed: position?.speed ?? null,
-        lastSeen: position?.captured_at ?? '',
-        isSpeeding: speedingIds.has(vehicle.id),
-        stale: !position,
-        fix: position ? telemetryFix(position) : null,
-      };
-    });
-
-    setLiveUnits(computedLiveUnits);
 
     const violationRows = violationResult.data ?? [];
     setViolations(violationRows);
@@ -314,9 +267,11 @@ export default function SupervisorDashboardScreen() {
 
     setScorecards(previewCards);
     } catch (cause) {
+      if (request < dashboardLoads.current.applied) return;
+      dashboardLoads.current.applied = request;
       setDataError(cause instanceof Error ? cause.message : 'Operations data unavailable.');
     } finally {
-      setLoading(false);
+      if (request === dashboardLoads.current.applied) setLoading(false);
     }
   }, [period]);
 
@@ -327,11 +282,17 @@ export default function SupervisorDashboardScreen() {
     }, 15_000);
     const channel = supabase
       .channel(`supervisor-live-monitor-${++monitorChannelSequence}`)
+      .on<TelemetryRow>('postgres_changes', { event: 'INSERT', schema: 'public', table: 'vehicle_positions' }, ({ new: position }) => {
+        const now = Date.now();
+        setTelemetryNow(now);
+        setLatestPositions(current => mergeFleetPositions(current, [position], now));
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'speed_events' }, () => loadDashboard())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_violations' }, () => loadDashboard())
       .subscribe();
     return () => {
       clearInterval(refreshTimer);
+      dashboardLoads.current.applied = ++dashboardLoads.current.started;
       void supabase.removeChannel(channel);
     };
   }, [loadDashboard]);
@@ -375,6 +336,41 @@ export default function SupervisorDashboardScreen() {
     ? item.status === 'pending_review' || item.status === 'flagged'
     : item.status === cutFilter);
 
+  const currentLiveUnits = useMemo(() => activeShifts.map(shift => {
+    const position = latestPositions.get(shift.id);
+    const fix = position ? telemetryFix(position) : null;
+    const quality = locationQuality(fix, telemetryNow);
+    const speed = quality === 'live' ? fix?.speed ?? null : null;
+    return {
+      shift, fix, quality, speed, lastSeen: position?.captured_at ?? '', stale: quality !== 'live',
+      isSpeeding: speed !== null && speed > ESAKAY_OPERATIONS.operatorSpeedCapKph,
+    };
+  }), [activeShifts, latestPositions, telemetryNow]);
+
+  const vehicles = useMemo<VehicleData[]>(() => currentLiveUnits.flatMap(({ shift, fix, quality, speed, lastSeen, isSpeeding }) => {
+    if (!fix || (quality !== 'live' && quality !== 'weak')) return [];
+    const count = shift.passenger_count ?? null;
+    const capacity = shift.max_capacity ?? null;
+    return [{
+      id: shift.id,
+      vehicle_id: shift.id,
+      plate_number: shift.plate_number ?? '',
+      body_number: shift.body_number ?? '',
+      route_id: shift.route_id,
+      latitude: fix.latitude,
+      longitude: fix.longitude,
+      speed,
+      recorded_at: lastSeen,
+      accuracy: fix.accuracy,
+      heading: fix.heading,
+      passenger_count: count,
+      max_capacity: capacity,
+      is_full: count == null || capacity == null ? null : count >= capacity,
+      status: count == null || capacity == null ? null : count >= capacity ? 'Puno' : count >= capacity * 0.7 ? 'Sakto' : 'Maluwag',
+      isSpeeding,
+    }];
+  }), [currentLiveUnits]);
+
   const mapVehicles = useMemo(
     () =>
       vehicles.filter(
@@ -404,12 +400,12 @@ export default function SupervisorDashboardScreen() {
 
   const selectedMapVehicle =
     mapUnitFilter === 'all' ? null : mapVehicles.find((vehicle) => unitKey(vehicle) === mapUnitFilter) || null;
-  const currentLiveUnits = liveUnits.map(unit => {
-    const quality = locationQuality(unit.fix, telemetryNow);
-    return { ...unit, quality, stale: quality !== 'live', speed: quality === 'live' ? unit.fix?.speed ?? null : null };
-  });
-
+  const selectedLiveUnit = currentLiveUnits.find(({ shift }) => unitKey(shift) === mapUnitFilter);
   const gpsIssueCount = currentLiveUnits.filter(unit => unit.stale).length;
+  const supervisorAlerts = useMemo(
+    () => buildSupervisorAlerts({ liveUnits: currentLiveUnits, speedEvents, incidents, now: telemetryNow }),
+    [currentLiveUnits, speedEvents, incidents, telemetryNow],
+  );
 
   if (manageMode !== 'none') return <SupervisorRouteManager initialPage={manageMode} onChanged={loadDashboard} onBack={() => setManageMode('none')} />;
   const addRouteButton = <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add route" style={styles.routeAction} onPress={() => setManageMode('add')}>
@@ -421,7 +417,7 @@ export default function SupervisorDashboardScreen() {
     <Text style={styles.routeActionText}>Review Route 1 map and stops</Text>
   </TouchableOpacity>;
   if (loading) return <ScreenSkeleton preset="dashboard" />;
-  if (dataError) return <ScrollView style={ops.page} contentContainerStyle={ops.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
+  if (dataError) return <ScrollView style={ops.page} contentContainerStyle={ops.content} keyboardShouldPersistTaps="always" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
     <Text accessibilityRole="alert" style={ops.errorBanner}>{dataError}</Text>
     {route1ReviewButton}
     {addRouteButton}
@@ -452,6 +448,7 @@ export default function SupervisorDashboardScreen() {
       <ScrollView
         style={ops.page}
         contentContainerStyle={ops.content}
+        keyboardShouldPersistTaps="always"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         <View style={ops.masthead}>
@@ -460,26 +457,65 @@ export default function SupervisorDashboardScreen() {
         </View>
 
         {!!transitNotice && <Text accessibilityRole="alert" style={styles.rowSub}>{transitNotice}</Text>}
-        <FleetIncidentInbox />
+        {supervisorAlerts.total > 0 && (
+          <View style={[ops.panel, { padding: 12, gap: 8, borderColor: Colors.warningBorder, backgroundColor: Colors.warningBg }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name="notifications-outline" size={18} color={Colors.warning} />
+                <Text accessibilityRole="header" style={[styles.rowTitle, { color: Colors.warning }]}>
+                  Supervisor alerts ({supervisorAlerts.total})
+                </Text>
+              </View>
+              <Text style={styles.rowSub}>
+                {[
+                  supervisorAlerts.unacknowledgedIncidentCount > 0 ? `${supervisorAlerts.unacknowledgedIncidentCount} incident` : null,
+                  supervisorAlerts.signalLossCount > 0 ? `${supervisorAlerts.signalLossCount} signal loss` : null,
+                  supervisorAlerts.speedingCount > 0 ? `${supervisorAlerts.speedingCount} speeding` : null,
+                ].filter(Boolean).join(' · ')}
+              </Text>
+            </View>
+            {supervisorAlerts.alerts.slice(0, 5).map(alert => (
+              <TouchableOpacity
+                key={alert.id}
+                accessibilityRole="button"
+                disabled={!alert.targetView}
+                onPress={() => {
+                  if (alert.targetView) setActivityView(alert.targetView);
+                }}
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 4 }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.rowTitle, { fontSize: 14, color: alert.severity === 'high' ? Colors.primaryRed : Colors.ink }]}>
+                    {alert.title}
+                  </Text>
+                  <Text style={styles.rowSub}>{alert.detail}</Text>
+                </View>
+                {alert.targetView && <Ionicons name="chevron-forward" size={16} color={Colors.subtleGray} />}
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+        <FleetIncidentInbox onIncidentsChange={setIncidents} />
+        <SupervisorNoticesPanel routes={routes} />
 
         <View style={ops.panel}>
           <View style={styles.kpiGrid}>
-            <View style={styles.kpiTile}>
+            <View style={[styles.kpiTile, { borderTopColor: Colors.brandGreen }]}>
               <Text style={styles.kpiLabel}>Live units</Text>
               <Text style={[styles.kpiNumber, { color: Colors.brandGreen }]}>{currentLiveUnits.length - gpsIssueCount}</Text>
             </View>
 
-            <View style={styles.kpiTile}>
+            <View style={[styles.kpiTile, { borderTopColor: Colors.action }]}>
               <Text style={styles.kpiLabel}>Shifts started</Text>
               <Text style={styles.kpiNumber}>{periodTripCount ?? 'Unavailable'}</Text>
             </View>
 
-            <View style={styles.kpiTile}>
+            <View style={[styles.kpiTile, { borderTopColor: Colors.primaryRed }]}>
               <Text style={styles.kpiLabel}>Speed offenses</Text>
               <Text style={styles.kpiNumber}>{speedEvents.length}</Text>
             </View>
 
-            <View style={styles.kpiTile}>
+            <View style={[styles.kpiTile, { borderTopColor: Colors.warning }]}>
               <Text style={styles.kpiLabel}>Pending flags</Text>
               <Text style={[styles.kpiNumber, pendingCount > 0 && { color: Colors.warning }]}>{pendingCount}</Text>
             </View>
@@ -525,7 +561,7 @@ export default function SupervisorDashboardScreen() {
             })}
           </View>
         )}
-        {activityView === 'live' && !liveUnits.length && <Text style={ops.emptyState}>No active units.</Text>}
+        {activityView === 'live' && !currentLiveUnits.length && <Text style={ops.emptyState}>No active units.</Text>}
         {activityView === 'grades' && !scorecards.length && <Text style={ops.emptyState}>No driver records.</Text>}
         {activityView === 'speed' && !speedEvents.length && <Text style={ops.emptyState}>No speed offenses in this period.</Text>}
         {activityView === 'map' && (
@@ -629,9 +665,15 @@ export default function SupervisorDashboardScreen() {
                   vehicleSelectionKey={mapUnitFilter === 'all' ? null : mapUnitFilter}
                   vehicleFocusRequestId={vehicleFocusRequestId}
                   selectedRouteId={mapRouteFilter === 'all' ? null : mapRouteFilter}
+                  onSelectVehicle={vehicle => setMapUnitFilter(unitKey(vehicle))}
                   fleetMode
                 />
               </View>
+              {selectedLiveUnit && <Text style={[styles.rowSub, selectedLiveUnit.isSpeeding && { color: Colors.primaryRed }]}>
+                {selectedLiveUnit.speed === null ? 'Speed unavailable' : `${Number(selectedLiveUnit.speed.toFixed(1))} km/h`}
+                {selectedLiveUnit.isSpeeding ? ' · above operator cap' : ''}
+                {` · ${locationDescription(selectedLiveUnit.fix, telemetryNow)}`}
+              </Text>}
             </View>
 
             <View style={styles.mapActions}>
@@ -680,11 +722,11 @@ export default function SupervisorDashboardScreen() {
             </View>
             <View style={ops.panel}>
               {currentLiveUnits.map((unit) => (
-                <View key={unit.id} style={styles.listRow}>
+                <View key={unit.shift.id} style={styles.listRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.rowTitle}>{unit.body}</Text>
+                    <Text style={styles.rowTitle}>{unit.shift.body_number || 'Unit unavailable'}</Text>
                     <Text style={styles.rowSub}>
-                      {driverNames.get(unit.driverId) || 'Driver unavailable'} · {unit.plate}
+                      {driverNames.get(unit.shift.driver_id) || 'Driver unavailable'} · {unit.shift.plate_number || 'Plate unavailable'}
                     </Text>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 }}>
                       <View
@@ -699,20 +741,20 @@ export default function SupervisorDashboardScreen() {
                           { marginTop: 0, color: unit.stale ? Colors.warning : Colors.brandGreen, fontWeight: '600' },
                         ]}
                       >
-                        {unit.stale
-                          ? `GPS ${unit.quality}${unit.quality === 'weak' ? ' — accuracy unknown or poor' : ''}`
-                          : `GPS measured ${new Date(unit.lastSeen).toLocaleTimeString()}`}
+                        {unit.stale ? `GPS ${unit.quality}` : 'GPS live'}
+                        {unit.lastSeen ? ` · measured ${new Date(unit.lastSeen).toLocaleTimeString()}` : ''}
                       </Text>
                     </View>
                   </View>
                   <Text
+                    accessibilityLabel={unit.speed === null ? 'Speed unavailable' : undefined}
                     style={[
                       styles.speedBig,
                       unit.isSpeeding && { color: Colors.primaryRed },
                       unit.stale && { color: Colors.subtleGray },
                     ]}
                   >
-                    {unit.speed === null ? '—' : `${Math.round(unit.speed)} km/h`}
+                    {unit.speed === null ? '—' : `${Number(unit.speed.toFixed(1))} km/h`}
                   </Text>
                 </View>
               ))}
@@ -999,23 +1041,29 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   rowHeading: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
-  routeActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', paddingHorizontal: 12, columnGap: 16, borderTopWidth: 1, borderTopColor: Colors.border },
+  routeActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', paddingHorizontal: 14, paddingVertical: 4, columnGap: 16, borderTopWidth: 1, borderTopColor: Colors.border },
   routeAction: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 6, paddingHorizontal: 4, flexShrink: 1 },
   routeActionText: { fontSize: 14, fontWeight: '700', color: Colors.brandGreen, flexShrink: 1 },
-  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', padding: 8 },
+  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', padding: 12, gap: 10 },
   kpiTile: {
     flexGrow: 1,
-    flexBasis: 140,
-    paddingHorizontal: 8,
-    paddingVertical: 10,
+    flexBasis: 150,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderTopWidth: 3,
+    borderTopColor: Colors.midnight,
+    backgroundColor: Colors.canvas,
     gap: 4,
   },
   kpiLabel: { flexShrink: 1, fontSize: 13, fontWeight: '600', color: Colors.subtleGray },
-  kpiNumber: { fontSize: 22, fontWeight: '700', color: Colors.ink, fontVariant: ['tabular-nums'] },
-  mapLayout: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 12 },
-  mapColumn: { flexBasis: 510, flexGrow: 3, flexShrink: 1, minWidth: 0 },
-  mapActions: { flexBasis: 260, flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 10 },
-  mapFrame: { height: 300, overflow: 'hidden', borderTopWidth: 1, borderColor: Colors.border, borderBottomLeftRadius: 8, borderBottomRightRadius: 8 },
+  kpiNumber: { fontSize: 26, fontWeight: '800', color: Colors.ink, fontVariant: ['tabular-nums'] },
+  mapLayout: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 14 },
+  mapColumn: { flexBasis: 620, flexGrow: 3, flexShrink: 1, minWidth: 0 },
+  mapActions: { flexBasis: 340, flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 12 },
+  mapFrame: { height: 420, overflow: 'hidden', borderTopWidth: 1, borderColor: Colors.border, borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
   mapFrameSmall: {
     height: 170,
     borderRadius: 8,

@@ -57,6 +57,13 @@ const manifest = {
 
 fs.writeFileSync(path.join(distDir, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
 
+for (const staticPage of ['privacy.html', 'support.html', 'fare-matrix.html', 'fare-matrix.png']) {
+  const srcPage = path.join(rootDir, 'public', staticPage);
+  if (fs.existsSync(srcPage)) {
+    fs.copyFileSync(srcPage, path.join(distDir, staticPage));
+  }
+}
+
 const indexPath = path.join(distDir, 'index.html');
 if (fs.existsSync(indexPath)) {
   let html = fs.readFileSync(indexPath, 'utf8');

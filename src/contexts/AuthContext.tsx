@@ -6,11 +6,13 @@ import { isClerkConfigured } from '../lib/clerk';
 
 type ProfileStatus = 'pending' | 'approved' | 'rejected' | 'suspended' | null;
 type Profile = { id: string; role: string; status: ProfileStatus; is_admin: boolean; full_name: string };
+export type ClerkEmailAddress = NonNullable<NonNullable<ReturnType<typeof useUser>['user']>['primaryEmailAddress']>;
 type AuthContextType = {
   user: User | null; loading: boolean; role: 'passenger' | 'driver' | null;
   status: ProfileStatus; isAdmin: boolean; fullName: string; authError: string;
   authProvider: 'clerk' | 'supabase'; signOut: () => Promise<void>;
-  refreshProfile: () => Promise<void>; getAccessToken: () => Promise<string | null>;
+  emailToVerify?: ClerkEmailAddress;
+  refreshProfile: (refreshToken?: boolean) => Promise<void>; getAccessToken: () => Promise<string | null>;
 };
 const AuthContext = createContext<AuthContextType>({
   user: null, loading: true, role: null, status: null, isAdmin: false, fullName: '', authError: '',
@@ -48,12 +50,18 @@ function ClerkAuthProviderInner({ children }: { children: React.ReactNode }) {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  const refreshProfile = useCallback(async () => {
+  const refreshProfile = useCallback(async (refreshToken = false) => {
     if (!isLoaded || !legacyChecked) return;
     const current = ++generation.current;
     state.setAuthError('');
+    if (refreshToken) state.setLoading(true);
     try {
       if (isSignedIn && clerkUser) {
+        if (refreshToken) {
+          const freshToken = await getToken({ skipCache: true });
+          if (current !== generation.current) return;
+          if (!freshToken) throw new Error('Your session expired. Sign in again to continue.');
+        }
         setSupabaseTokenProvider(() => getToken());
         // The database derives identity and verified email from the signed JWT.
         // The RPC accepts only driver/passenger as self-service signup roles.
@@ -90,10 +98,13 @@ function ClerkAuthProviderInner({ children }: { children: React.ReactNode }) {
     setSupabaseTokenProvider(null); await supabase.removeAllChannels();
     setLegacyUser(null); state.setUser(null); state.setProfile(null); state.setAuthError(''); state.setLoading(false);
   };
+  const primaryEmail = clerkUser?.primaryEmailAddress;
+  const emailToVerify = isSignedIn && !state.profile && primaryEmail?.verification?.status !== 'verified'
+    ? primaryEmail ?? undefined : undefined;
   return <AuthContext.Provider value={{ user: state.user, loading: state.loading,
     role: state.profile ? state.profile.role === 'driver' ? 'driver' : 'passenger' : null,
     status: state.profile?.status ?? null, isAdmin: Boolean(state.profile?.is_admin || ['admin','supervisor'].includes(state.profile?.role || '')),
-    fullName: state.profile?.full_name || '', authError: state.authError, authProvider, signOut, refreshProfile,
+    fullName: state.profile?.full_name || '', authError: state.authError, authProvider, signOut, emailToVerify, refreshProfile,
     getAccessToken: async () => authProvider === 'clerk' ? getToken() : (await supabaseAuth.auth.getSession()).data.session?.access_token ?? null,
   }}>{children}</AuthContext.Provider>;
 }

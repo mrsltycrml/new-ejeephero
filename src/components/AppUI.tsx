@@ -197,6 +197,10 @@ export function ScreenSkeleton({ preset = 'list' }: { preset?: ScreenSkeletonPre
 
         {preset === 'dashboard' ? (
           <>
+            <View style={styles.skeletonHero}>
+              <SkeletonBlock width="28%" height={12} style={{ backgroundColor: Colors.navyBorder }} />
+              <SkeletonBlock width="58%" height={26} style={{ backgroundColor: Colors.navyElevated }} />
+            </View>
             <View style={styles.kpiRow}>
               <View style={styles.kpiCard}>
                 <SkeletonBlock width="55%" height={12} />
@@ -209,7 +213,7 @@ export function ScreenSkeleton({ preset = 'list' }: { preset?: ScreenSkeletonPre
             </View>
             <View style={styles.skeletonCard}>
               <SkeletonBlock width="48%" height={18} />
-              <SkeletonBlock width="100%" height={160} borderRadius={8} />
+              <SkeletonBlock width="100%" height={160} borderRadius={12} />
             </View>
             <View style={styles.skeletonCard}>
               <SkeletonBlock width="38%" height={18} />
@@ -266,7 +270,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: 'rgba(24, 40, 46, 0.45)',
+    backgroundColor: 'rgba(14, 31, 54, 0.52)',
   },
   sheetWrap: {
     width: '100%',
@@ -275,24 +279,29 @@ const styles = StyleSheet.create({
   sheet: {
     width: '100%',
     backgroundColor: Colors.paper,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     borderWidth: 1,
     borderBottomWidth: 0,
     borderColor: Colors.border,
     paddingHorizontal: 20,
-    paddingTop: 10,
+    paddingTop: 12,
     maxHeight: '100%',
+    shadowColor: Colors.midnight,
+    shadowOpacity: 0.18,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: -8 },
+    elevation: 8,
   },
   handleRow: {
     alignItems: 'center',
     paddingBottom: 12,
   },
   handle: {
-    width: 38,
+    width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: Colors.border,
+    backgroundColor: Colors.borderStrong,
   },
   sheetContent: {
     gap: 14,
@@ -312,6 +321,14 @@ const styles = StyleSheet.create({
     padding: 20,
     gap: 18,
   },
+  skeletonHero: {
+    backgroundColor: Colors.midnight,
+    borderTopWidth: 4,
+    borderTopColor: Colors.signal,
+    borderRadius: 22,
+    padding: 22,
+    gap: 10,
+  },
   skeletonHeader: {
     gap: 8,
   },
@@ -322,7 +339,7 @@ const styles = StyleSheet.create({
   kpiCard: {
     flex: 1,
     backgroundColor: Colors.paper,
-    borderRadius: 8,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: Colors.border,
     padding: 16,
@@ -330,10 +347,10 @@ const styles = StyleSheet.create({
   },
   skeletonCard: {
     backgroundColor: Colors.paper,
-    borderRadius: 8,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: Colors.border,
-    padding: 18,
+    padding: 20,
     gap: 12,
   },
   listRow: {

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as operations from '../src/utils/operationsSummary.ts';
 import {
   calculateSafetyScore,
   pickLatestFreshPositions,
@@ -106,4 +107,19 @@ test('pickLatestFreshPositions drops stale measured rows and keeps newest per ve
   assert.equal(latest.size, 1);
   assert.equal(latest.get('v1')?.speed, 18);
   assert.equal(latest.has('v2'), false);
+});
+
+test('fleet telemetry keeps the newest measurement through a delayed refresh', () => {
+  const now = Date.parse('2026-11-17T08:05:00Z');
+  const stopped = { vehicle_id: 'v1', latitude: 14.57, longitude: 121.03, speed: 0, heading: null, accuracy: 8,
+    timestamp: '2026-11-17T08:04:58Z', captured_at: '2026-11-17T08:04:58Z' };
+  const older = { ...stopped, speed: 24, timestamp: '2026-11-17T08:04:50Z', captured_at: '2026-11-17T08:04:50Z' };
+  const latest = operations.mergeFleetPositions(new Map(), [stopped], now);
+  assert.equal(latest.get('v1')?.speed, 0);
+  assert.equal(operations.mergeFleetPositions(latest, [older], now), latest);
+  const sample = { ...stopped, vehicle_id: 'sample', is_sample: true };
+  assert.equal(operations.mergeFleetPositions(latest, [sample], now), latest);
+  assert.equal(operations.mergeFleetPositions(latest, [], now + 31_000).get('v1')?.captured_at, stopped.captured_at);
+  const missingSpeed = { ...stopped, speed: null, timestamp: '2026-11-17T08:05:00Z', captured_at: '2026-11-17T08:05:00Z' };
+  assert.equal(operations.mergeFleetPositions(latest, [missingSpeed], now).get('v1')?.speed, null);
 });

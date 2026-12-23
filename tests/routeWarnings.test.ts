@@ -127,6 +127,7 @@ test('supervisor alert panel keeps an open warning below the ten recent rows', (
   const panel = hooks();
   const { default: Popover } = load('../src/components/AdminHeaderPopover.tsx', {
     ...common, react: panel.react, '../contexts/AuthContext': { useAuth: () => ({}) },
+    '../contexts/ThemeContext': { useAppTheme: () => ({ mode: 'light', setMode: () => {}, isDark: false, colors: {} }) },
     '../contexts/RouteWarningsContext': { useRouteWarnings: () => ({ warnings }) },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0 }) },
   });

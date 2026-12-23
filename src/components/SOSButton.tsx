@@ -12,6 +12,7 @@ import EmergencyHotlines from './EmergencyHotlines';
 import { buildEmergencyMessage } from '../services/passengerSafety';
 import { requestEmergencyFix } from '../services/emergencyLocation';
 import { callEmergencyService, loadEmergencyContacts, type EmergencyContact } from '../services/emergencyService';
+import { recordDiagnosticEvent } from '../services/diagnosticsService';
 
 type Props = {
   activeVehicleId?: string;
@@ -96,6 +97,7 @@ export default function SOSButton({
         return text;
       };
       if (!point) {
+        void recordDiagnosticEvent('missing_gps', 'sos_gps_unavailable');
         prepareMessages(list);
         setPhase('fallback');
         setStatus(t('passenger.sos.noLocation'));
@@ -146,6 +148,9 @@ export default function SOSButton({
         return;
       }
       const notSent = complete && result.accepted === 0 && result.total > 0;
+      if (notSent || result?.status === 'unavailable' || !result) {
+        void recordDiagnosticEvent('failed_message_delivery', notSent ? 'sos_no_recipients_accepted' : 'sos_dispatch_unconfirmed');
+      }
       prepareMessages(notSent ? list : local);
       setPhase('fallback');
       setStatus(t(notSent ? 'passenger.sos.notSent' : 'passenger.sos.unconfirmed'));

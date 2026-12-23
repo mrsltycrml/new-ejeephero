@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#edf2ed">
+  <title>eSAKAY | Design preview</title>
+  <link rel="stylesheet" href="shell.css">
+  <script defer src="shell.js"></script>
+</head>
+<body>
+  <header class="preview-header">
+    <div class="preview-header-inner">
+      <a class="preview-identity" href="#passenger">
+        <span>eSAKAY</span><span>Design preview</span>
+      </a>
+      <nav class="switcher role-switcher" aria-label="Role previews">
+        <a href="#passenger" data-role="passenger" aria-current="page">Passenger</a>
+        <a href="#driver" data-role="driver">Driver</a>
+        <a href="#supervisor" data-role="supervisor">Supervisor</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="preview" id="preview" data-device="mobile" aria-label="eSAKAY app previews">
+    <div class="preview-toolbar">
+      <div class="device-label" id="device-label">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>
+        <span>Mobile app</span>
+      </div>
+      <nav class="switcher device-switcher" id="supervisor-views" aria-label="Supervisor device previews" hidden>
+        <a href="#supervisor-desktop">Website</a>
+        <a href="#supervisor-mobile">Mobile app</a>
+      </nav>
+      <a class="open-preview" id="open-preview" href="passenger.html" target="_blank" rel="noopener" aria-label="Open preview in a new tab" title="Open preview in a new tab">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h6v6m0-6-8 8m6 0v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5"/></svg>
+        <span>Open preview</span>
+      </a>
+    </div>
+    <div class="preview-stage">
+      <iframe id="app-preview" src="passenger.html" title="Passenger mobile app preview"></iframe>
+    </div>
+  </main>
+</body>
+</html>

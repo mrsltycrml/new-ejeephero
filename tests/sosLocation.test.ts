@@ -51,6 +51,7 @@ function mount(os: string, reading: typeof position | Error, permission: string,
       getCurrentPositionAsync: ({ accuracy }: { accuracy: string }) => read('native ' + accuracy) },
     '../services/browserLocation': { getBrowserPosition: () => read('browser position') },
     '../services/locationQuality': quality, '../services/passengerSafety': safety,
+    '../services/diagnosticsService': { recordDiagnosticEvent: async () => {} },
     '../contexts/AuthContext': { useAuth: () => ({ user: { id: 'user' }, getAccessToken: async () => 'token' }) },
     '../services/emergencyService': { loadEmergencyContacts: async (...args: unknown[]) => {
       assert.deepEqual(args, ['user']);
@@ -235,15 +236,19 @@ test('fleet incident shares GPS only after confirmation and reuses its request I
       return [slots[slot], (value: unknown) => { slots[slot] = value; }];
     },
     useRef: (initial: unknown) => slots[cursor++] ??= { current: initial },
+    useCallback: (fn: unknown) => fn,
     useEffect() {},
   };
   const modules: Record<string, unknown> = {
     react: { default: react, ...react },
+    '@react-navigation/native': { useFocusEffect() {} },
     'react-i18next': { useTranslation: () => ({ t: (key: string) => key }) },
     './PassengerUI': { passengerStyles: {} },
     'expo-crypto': { randomUUID: () => 'incident-1' },
     '../services/emergencyLocation': { requestEmergencyFix: async () => ({ ...position.coords, timestamp: now + locationRequests++ }) },
-    '../services/fleetIncidents': { reportFleetIncident: async (...args: unknown[]) => {
+    '../services/fleetIncidents': {
+      loadMyFleetIncidents: async () => [],
+      reportFleetIncident: async (...args: unknown[]) => {
       submitted.push(args);
       if (submitted.length === 1) throw new Error('Network lost after submit');
       if (submitted.length === 2) return { status: 'locationRequired' };

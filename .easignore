@@ -11,7 +11,11 @@ web-build/
 supabase/**
 !supabase/functions
 !supabase/functions/_shared
-!supabase/functions/_shared/passengerStopUse.ts
+!supabase/functions/_shared/**
+!supabase/functions/herobot-chat
+!supabase/functions/herobot-chat/arrival.ts
+!supabase/functions/send-push-notification
+!supabase/functions/send-push-notification/payload.ts
 !supabase/functions/walking-directions
 !supabase/functions/walking-directions/contract.ts
 r2-bundle/

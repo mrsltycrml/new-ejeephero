@@ -1,0 +1,242 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useI18n } from '../core/i18n';
+import { fetchTransitCatalog, useBrowserGps } from '../core/transitStore';
+import type { GpsFix, RouteRecord, StopRecord } from '../core/types';
+import {
+  endDriverShift,
+  fetchActiveDriverShift,
+  fetchAvailableFleetUnits,
+  startDriverShift,
+  updateVehicleOccupancy,
+} from './driverService';
+import { dispatchDriverIncident, fetchShiftSpeedDeductions } from './driverTelemetryService';
+import type { ActiveDriverShift, AvailableFleetUnit, DriverToast } from './driverTypes';
+import {
+  clearSavedVisitedStops,
+  readSavedVisitedStops,
+  useShiftTelemetry,
+} from './useShiftTelemetry';
+
+export function useDriverShiftEngine(params: {
+  userId: string | null;
+  authorized: boolean;
+  isAdmin: boolean;
+}) {
+  const { userId, authorized, isAdmin } = params;
+  const { t } = useI18n();
+
+  const [routes, setRoutes] = useState<RouteRecord[]>([]);
+  const [stops, setStops] = useState<StopRecord[]>([]);
+  const [units, setUnits] = useState<AvailableFleetUnit[]>([]);
+  const [unitsLoading, setUnitsLoading] = useState(false);
+
+  const [selectedRouteId, setSelectedRouteId] = useState('');
+  const [bodyNumber, setBodyNumber] = useState('');
+  const [plateNumber, setPlateNumber] = useState('');
+  const [maxCapacity, setMaxCapacity] = useState(22);
+
+  const [activeShift, setActiveShift] = useState<ActiveDriverShift | null>(null);
+  const [checkingShift, setCheckingShift] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+  const [endingShift, setEndingShift] = useState(false);
+  const [updatingOccupancy, setUpdatingOccupancy] = useState(false);
+  const [dispatchingIncident, setDispatchingIncident] = useState<'accident' | 'breakdown' | null>(null);
+
+  const [gpsEnabled, setGpsEnabled] = useState(true);
+  const [visitedStopIds, setVisitedStopIds] = useState<string[]>([]);
+  const [shiftDeductions, setShiftDeductions] = useState(0);
+  const [overspeedCount, setOverspeedCount] = useState(0);
+  const [toast, setToast] = useState<DriverToast | null>(null);
+
+  const gps = useBrowserGps(authorized && gpsEnabled);
+  const latestFixRef = useRef<GpsFix | null>(null);
+  latestFixRef.current = gps.fix;
+
+  const showToast = useCallback((tone: DriverToast['tone'], message: string) => {
+    const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    setToast({ id, tone, message });
+    window.setTimeout(() => setToast((curr) => (curr?.id === id ? null : curr)), 5_000);
+  }, []);
+
+  const handleOverspeedLogged = useCallback(() => {
+    setShiftDeductions((prev) => prev + 5);
+    setOverspeedCount((prev) => prev + 1);
+  }, []);
+
+  const telemetry = useShiftTelemetry({
+    userId,
+    activeShift,
+    selectedRouteId,
+    stops,
+    gpsFix: gps.fix,
+    visitedStopIds,
+    setVisitedStopIds,
+    onOverspeedLogged: handleOverspeedLogged,
+    showToast,
+  });
+
+  const refreshUnits = useCallback(async () => {
+    if (!authorized || !userId) return;
+    setUnitsLoading(true);
+    try {
+      const list = await fetchAvailableFleetUnits(userId);
+      setUnits(list);
+      const firstOpen = list.find((u) => !u.in_use_elsewhere) ?? list[0];
+      if (firstOpen) {
+        setBodyNumber((prev) => prev || firstOpen.body_number);
+        setPlateNumber((prev) => prev || firstOpen.plate_number);
+      }
+    } finally {
+      setUnitsLoading(false);
+    }
+  }, [authorized, userId]);
+
+  useEffect(() => {
+    if (!authorized || !userId) {
+      setActiveShift(null);
+      return;
+    }
+    let cancelled = false;
+    setCheckingShift(true);
+    void Promise.all([
+      fetchTransitCatalog().catch(() => null),
+      fetchActiveDriverShift(userId).catch(() => null),
+    ]).then(async ([catalog, existingShift]) => {
+      if (cancelled) return;
+      if (catalog) {
+        const activeRoutes = catalog.routes.filter((r) => !r.is_coming_soon);
+        const list = activeRoutes.length > 0 ? activeRoutes : catalog.routes;
+        setRoutes(list);
+        setStops(catalog.stops);
+        if (list[0]) setSelectedRouteId((prev) => prev || list[0].id);
+      }
+      if (existingShift) {
+        setActiveShift(existingShift);
+        setSelectedRouteId(existingShift.route_id);
+        setBodyNumber(existingShift.body_number);
+        setPlateNumber(existingShift.plate_number);
+        setMaxCapacity(existingShift.max_capacity);
+        setVisitedStopIds(readSavedVisitedStops(existingShift.id));
+        const deductions = await fetchShiftSpeedDeductions(userId, existingShift.id);
+        if (!cancelled) {
+          setShiftDeductions(deductions);
+          setOverspeedCount(Math.round(deductions / 5));
+        }
+      } else {
+        void refreshUnits();
+      }
+      setCheckingShift(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [authorized, userId, refreshUnits]);
+
+  const handleEnableGps = useCallback(() => {
+    setGpsEnabled(true);
+    gps.requestOnce();
+  }, [gps]);
+
+  const handleStartShift = useCallback(async () => {
+    if (!userId || !selectedRouteId) return;
+    setStartError(null);
+    setStarting(true);
+    try {
+      const shift = await startDriverShift({
+        driverId: userId,
+        routeId: selectedRouteId,
+        bodyNumber,
+        plateNumber,
+        maxCapacity,
+        isAdmin,
+      });
+      setActiveShift(shift);
+      setVisitedStopIds([]);
+      setShiftDeductions(0);
+      setOverspeedCount(0);
+      setGpsEnabled(true);
+      gps.requestOnce();
+      showToast('success', t('Shift started. Live GPS telemetry is active.', 'Nagsimula na ang biyahe. Aktibo ang live GPS.'));
+    } catch (err) {
+      setStartError(err instanceof Error ? err.message : t('Unable to start shift.', 'Hindi masimulan ang biyahe.'));
+    } finally {
+      setStarting(false);
+    }
+  }, [userId, selectedRouteId, bodyNumber, plateNumber, maxCapacity, isAdmin, gps, showToast, t]);
+
+  const handleChangeOccupancy = useCallback(
+    async (nextCount: number) => {
+      if (!activeShift || updatingOccupancy) return;
+      const clamped = Math.max(0, Math.min(activeShift.max_capacity, nextCount));
+      const previous = activeShift.passenger_count;
+      setActiveShift({ ...activeShift, passenger_count: clamped });
+      setUpdatingOccupancy(true);
+      try {
+        await updateVehicleOccupancy(activeShift.id, clamped);
+      } catch {
+        setActiveShift((curr) => (curr ? { ...curr, passenger_count: previous } : curr));
+        showToast('warning', t('Could not sync passenger count.', 'Hindi nai-save ang bilang ng pasahero.'));
+      } finally {
+        setUpdatingOccupancy(false);
+      }
+    },
+    [activeShift, updatingOccupancy, showToast, t],
+  );
+
+  const handleDispatchIncident = useCallback(
+    async (incidentType: 'accident' | 'breakdown') => {
+      if (!activeShift || dispatchingIncident) return;
+      setDispatchingIncident(incidentType);
+      try {
+        const res = await dispatchDriverIncident({ incidentType, shift: activeShift, fix: latestFixRef.current });
+        const label =
+          incidentType === 'accident'
+            ? t('Accident alert sent to e-Sakay Supervisor.', 'Naipadala ang ulat ng aksidente sa Superbisor.')
+            : t('Breakdown alert sent to e-Sakay Supervisor.', 'Naipadala ang ulat ng sira sa Superbisor.');
+        showToast('success', res.viaFallback ? `${label} (Indoor fallback)` : label);
+      } catch (err) {
+        showToast('danger', err instanceof Error ? err.message : t('Incident dispatch failed.', 'Hindi naipadala ang ulat.'));
+      } finally {
+        setDispatchingIncident(null);
+      }
+    },
+    [activeShift, dispatchingIncident, showToast, t],
+  );
+
+  const handleConfirmEndShift = useCallback(async () => {
+    if (!activeShift || endingShift) return;
+    setEndingShift(true);
+    try {
+      await endDriverShift(activeShift.id);
+      clearSavedVisitedStops(activeShift.id);
+      setActiveShift(null);
+      setVisitedStopIds([]);
+      showToast('success', t('Shift ended cleanly.', 'Natapos nang maayos ang biyahe.'));
+      void refreshUnits();
+    } catch (err) {
+      showToast('danger', err instanceof Error ? err.message : t('Could not end shift.', 'Hindi matapos ang biyahe.'));
+    } finally {
+      setEndingShift(false);
+    }
+  }, [activeShift, endingShift, refreshUnits, showToast, t]);
+
+  const setUnitSelection = useCallback((body: string, plate: string) => {
+    setBodyNumber(body);
+    setPlateNumber(plate);
+  }, []);
+
+  const activeRouteName =
+    routes.find((r) => r.id === (activeShift?.route_id || selectedRouteId))?.name || 'Makati Route 1';
+
+  return {
+    routes, units, unitsLoading, selectedRouteId, setSelectedRouteId, bodyNumber, plateNumber,
+    setUnitSelection, maxCapacity, setMaxCapacity, activeShift, activeRouteName, checkingShift,
+    starting, startError, endingShift, updatingOccupancy, dispatchingIncident, gpsEnabled,
+    gpsFix: gps.fix, gpsError: gps.error, publishAgeSeconds: telemetry.publishAgeSeconds,
+    telemetryError: telemetry.telemetryError, currentSpeedKph: telemetry.currentSpeedKph,
+    safetyScore: Math.max(0, 100 - shiftDeductions), overspeedCount,
+    stopChecklistRows: telemetry.stopChecklistRows, toast, refreshUnits, handleEnableGps,
+    handleStartShift, handleChangeOccupancy, handleDispatchIncident, handleConfirmEndShift,
+  };
+}

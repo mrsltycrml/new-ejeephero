@@ -6,6 +6,7 @@ import { setImmediate } from 'node:timers/promises';
 import ts from 'typescript';
 import * as forms from '../src/services/supervisorCatalogForm.ts';
 import * as routeMap from '../src/services/routeMap.ts';
+import { MAX_ROUTE_POINTS, parseVerifiedRouteLine } from '../src/services/routeLineImport.ts';
 import * as fieldMap from '../src/services/route1FieldMap.ts';
 import { meters } from '../src/services/passengerJourney.ts';
 import { realRows } from '../src/utils/realData.ts';
@@ -18,7 +19,7 @@ function compile(file: string) {
   target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React,
   } }).outputText;
 }
-const outputText=compile('SupervisorRouteManager'), panelText=compile('Route1ReviewPanel'), mapText=compile('Route1ReviewMap');
+const outputText=compile('SupervisorRouteManager'), panelText=compile('Route1ReviewPanel'), mapText=compile('Route1ReviewMap'), lineText=compile('RouteLineEditor');
 const { ROUTE1_OUTBOUND_ID: outbound, ROUTE1_INBOUND_ID: inbound, route1Variants: variants, route1Pins: pins } = fieldMap;
 const terminal = pins.find(pin => pin.id === 'buendia')!;
 const curb = terminal.point;
@@ -29,7 +30,7 @@ type Reply = { data?: string | null; error?: { code: string; message: string } }
 
 async function mount(rows: Catalog, rpc: (name: string, args: Row) => Promise<Reply>, openRoute1: boolean | 'add' = false) {
   const managerSlots: any[] = [];
-  let panelSlots: any[] = [],slots=managerSlots;
+  let panelSlots: any[] = [],lineSlots: any[] = [],slots=managerSlots;
   const draftIds: string[] = [];
   const sourceLinks: string[] = [];
   let cursor = 0, onMount: () => void, changes = 0;
@@ -58,19 +59,27 @@ async function mount(rows: Catalog, rpc: (name: string, args: Row) => Promise<Re
     '../utils/realData': { realRows }, '../services/supervisorCatalogForm': forms, '../services/routeMap': routeMap, '../services/passengerJourney': {meters},
     '../services/locationQuality': {validPoint}, '../services/route1FieldMap': fieldMap,
     './Route1ReviewMap': {default:'ReviewMap'}, './LeafletMap': {default:'LeafletMap'},
-    './PassengerUI': { PassengerSelect: 'Select', passengerStyles: {} }, './RouteLineEditor': { default: 'LineEditor' },
+    './RouteReadinessChecklist': { default: 'RouteReadinessChecklist' },
+    '../services/passengerDataService': { loadPassengerFareData: async () => ({ matrices: [], segments: [] }) },
+    './PassengerUI': { PassengerSelect: 'Select', passengerStyles: {} },
+    '../services/routeLineImport': { MAX_ROUTE_POINTS, parseVerifiedRouteLine }, '../constants/theme': { Colors: {} }, '@expo/vector-icons': { Ionicons: 'Icon' },
   };
   const component: any = {};
   const panel: any = {};
   const mapRenderer: any = {};
+  const lineEditor: any = {};
   new Function('require','exports',mapText)((name:string)=>modules[name],mapRenderer);
   new Function('require','exports',panelText)((name:string)=>modules[name],panel);
+  new Function('require','exports',lineText)((name:string)=>modules[name],lineEditor);
   modules['./Route1ReviewPanel']=panel;
+  modules['./RouteLineEditor']=lineEditor;
   new Function('require', 'exports', outputText)((name: string) => modules[name], component);
   function render() {
     slots=managerSlots;cursor = 0;
     const root=component.default({ initialPage:openRoute1 === 'add' ? 'add' : openRoute1 ? 'route1' : 'list',onChanged: async () => { changes++; }, onBack() {} });
     if(root.type===panel.default){slots=panelSlots;cursor=0;return panel.default(root.props);}
+    if(root.type===lineEditor.default){slots=lineSlots;cursor=0;return lineEditor.default(root.props);}
+    lineSlots=[];
     panelSlots=[];return root;
   }
   function* walk(node: any): Generator<any> {
@@ -95,6 +104,56 @@ async function mount(rows: Catalog, rpc: (name: string, args: Row) => Promise<Re
     toggle(label: string, value: boolean) { const toggle = control('Switch', label); assert.ok(!toggle.disabled); toggle.onValueChange(value); },
   };
 }
+
+test('map trace previews ordered points and publishes the reviewed draft through the existing route RPC', async () => {
+  const route = { id:'market', name:'Market eastbound', color_code:'#112233' };
+  const calls: Array<[string, Row]> = [];
+  const ui = await mount({ routes:[route], terminals:[] }, async (name,args) => { calls.push([name,args]); return {}; });
+  ui.tap('Set verified route line');
+  const overlay = () => ui.nodes().find(n => n.type === 'LeafletMap')?.props.fieldReview;
+  assert.ok(overlay(), 'The line editor opens an interactive trace map');
+  const start = { latitude:14.56, longitude:121.02 }, bend = { latitude:14.561, longitude:121.023 }, finish = { latitude:14.565, longitude:121.024 };
+  const cameraKey = overlay().cameraKey;
+  overlay().onPickCurb(start);
+  assert.deepEqual(overlay().pins.map(({ latitude, longitude }: Row) => ({ latitude, longitude })), [start]);
+  assert.ok(ui.control('Button','Publish verified route line').disabled);
+  overlay().onPickCurb(bend);
+  overlay().onPickCurb(finish);
+  ui.tap('Undo last point');
+  assert.deepEqual(overlay().line.coordinates,[start,bend]);
+  assert.equal(overlay().cameraKey,cameraKey);
+  ui.fill('Route source link',operator);
+  ui.toggle('I verified the route line and its travel direction',true);
+  ui.tap('Publish verified route line'); await setImmediate();
+  assert.deepEqual(calls,[['publish_esakay_route_line',{p_route_id:route.id,p_coordinates:[start,bend],p_source_url:operator}]]);
+});
+
+test('a generic route map pick fills the stop draft and requires renewed curb verification', async () => {
+  const route = { id:'market', name:'Market eastbound' };
+  const calls: Array<[string, Row]> = [];
+  const verifiedStop = { id:'existing', name:'Market North', route_id:route.id, sequence_order:1,
+    latitude:14.55, longitude:121.01, location_source_url:operator, location_verified_at:'2025-01-01' };
+  const terminals = [verifiedStop, { ...verifiedStop, id:'unverified', sequence_order:2, location_source_url:null }];
+  const ui = await mount({ routes:[route], terminals }, async (name,args) => { calls.push([name,args]); return {data:'new-stop'}; });
+  ui.tap('Add stop');
+  const overlay = () => ui.nodes().find(n => n.type === 'LeafletMap').props.fieldReview;
+  assert.deepEqual(overlay().pins.map((pin: Row) => pin.id), ['existing']);
+  assert.equal(overlay().onPickCurb,undefined);
+  ui.fill('Stop name','Market gate');
+  ui.fill('Location source (HTTPS)',operator);
+  ui.toggle('Verified against the source',true);
+  ui.toggle('Place curb on map',true);
+  const coordinate = { latitude:14.56, longitude:121.02 };
+  overlay().onPickCurb(coordinate);
+  assert.deepEqual(overlay().pins.map((pin: Row) => pin.id), ['existing','draft-curb']);
+  assert.equal(ui.control('Input','Curbside latitude').value,'14.56');
+  assert.equal(ui.control('Input','Curbside longitude').value,'121.02');
+  assert.equal(ui.control('Switch','Verified against the source').value,false);
+  ui.toggle('Verified against the source',true);
+  ui.tap('Save stop'); await setImmediate();
+  assert.deepEqual(calls,[['supervisor_create_catalog_item',{p_request_id:ui.draftIds[0],p_kind:'stop',p_route_id:route.id,
+    p_data:{name:'Market gate',sequence_order:3,...coordinate,location_source_url:operator}}]]);
+});
 
 test('the dedicated Add route page opens the existing route for name matches and the Route 2 reservation', async () => {
   const route2 = { id:'a2000000-0000-0000-0000-000000000002', name:'Route 2: Coming soon', is_coming_soon:true };

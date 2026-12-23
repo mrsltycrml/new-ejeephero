@@ -29,7 +29,15 @@ import { transitStyles } from '../../constants/transitStyles';
 import { Ionicons } from '@expo/vector-icons';
 import LeafletMap from '../../components/LeafletMap';
 import { BottomSheetModal, triggerHaptic } from '../../components/AppUI';
+import FleetIncidentReporter from '../../components/FleetIncidentReporter';
 import { loadActiveFleetUnits } from '../../services/fleetRegistryService';
+import {
+  startDriverBackgroundTracking,
+  stopDriverBackgroundTracking,
+  type BackgroundTrackingMode,
+} from '../../services/backgroundLocationTask';
+import { recordDiagnosticEvent } from '../../services/diagnosticsService';
+import { computeHeadwayPacing, computeNextStop } from '../../services/driverGuidance';
 
 type ShiftUnit = { bodyNumber: string; plateNumber: string; busyElsewhere?: boolean };
 
@@ -81,6 +89,8 @@ export default function DashboardScreen() {
     : nativePermissionGranted;
   const [passengerSheetOpen, setPassengerSheetOpen] = useState(false);
   const [endShiftSheetOpen, setEndShiftSheetOpen] = useState(false);
+  const [sharingMode, setSharingMode] = useState<BackgroundTrackingMode | null>(null);
+  const [peerVehicles, setPeerVehicles] = useState<VehicleData[]>([]);
   const publishing = useRef(false);
   const activeVehicle = useRef<string | null>(null);
   const passengerCountPending = useRef(false);
@@ -91,6 +101,8 @@ export default function DashboardScreen() {
   const clearShift = useCallback((message = '') => {
     activeVehicle.current = null;
     stopAnomalyDetection();
+    void stopDriverBackgroundTracking();
+    setSharingMode(null);
     setVehicleId(null);
     setPublishedAt(null);
     setPassengerCount(0);
@@ -116,7 +128,12 @@ export default function DashboardScreen() {
     if (!foreground || !isConnected || !user?.id) return;
     const refresh = () => {
       void checkService();
-      if (isActive && vehicleId) void checkActiveShift(vehicleId);
+      if (isActive && vehicleId) {
+        void checkActiveShift(vehicleId);
+        if (typeof offlineTransit.getPassengerFleetSnapshot === 'function') {
+          void offlineTransit.getPassengerFleetSnapshot().then(s => setPeerVehicles(s.vehicles)).catch(() => {});
+        }
+      }
     };
     refresh();
     const timer = isActive ? setInterval(refresh, 15_000) : undefined;
@@ -286,10 +303,14 @@ export default function DashboardScreen() {
       }
       setIsActive(true);
       startAnomalyDetection(data.id);
+      void startDriverBackgroundTracking(data.id, data.route_id).then(mode => {
+        if (!cancelled) setSharingMode(mode);
+      });
       try {
         await checkTrackingAccess('Allow location access to monitor this active shift.');
       } catch {
         setTelemetryError('locationHelp');
+        void recordDiagnosticEvent('missing_gps', 'driver_restore_location_unavailable', { vehicle_id: data.id });
       }
     })();
     return () => {
@@ -362,7 +383,14 @@ export default function DashboardScreen() {
       await checkTrackingAccess('Allow location access to start a live shift.');
       if (!(await checkService())?.has(selectedRoute)) throw new Error('Route service could not be confirmed. Choose a current route.');
       const { fix: measured, foreground: active, errorMsg } = latestLocation.current;
-      if (!measured || !active || errorMsg || locationQuality(measured) !== 'live') throw new Error('Wait for a fresh GPS fix with accuracy within 30 m before starting.');
+      if (!measured || !active || errorMsg || locationQuality(measured) !== 'live') {
+        void recordDiagnosticEvent('missing_gps', 'driver_shift_start_no_live_gps', {
+          route_id: selectedRoute,
+          has_fix: Boolean(measured),
+          error: errorMsg || null,
+        });
+        throw new Error('Wait for a fresh GPS fix with accuracy within 30 m before starting.');
+      }
       const created = await supabase
         .from('vehicles')
         .insert({
@@ -388,7 +416,10 @@ export default function DashboardScreen() {
       }
       if (!(await checkService())?.has(selectedRoute)) throw new Error('Route service changed before the first GPS reading could be shared.');
       const first = latestLocation.current;
-      if (!first.foreground || first.errorMsg || !first.fix || locationQuality(first.fix) !== 'live') throw new Error('A fresh foreground GPS reading is required to start the shift.');
+      if (!first.foreground || first.errorMsg || !first.fix || locationQuality(first.fix) !== 'live') {
+        void recordDiagnosticEvent('missing_gps', 'driver_first_fix_unavailable', { vehicle_id: newVehicleId });
+        throw new Error('A fresh foreground GPS reading is required to start the shift.');
+      }
       await offlineTransit.publishPosition(newVehicleId, first.fix);
       setPublishedAt(first.fix.timestamp);
       setVehicleId(newVehicleId);
@@ -396,6 +427,7 @@ export default function DashboardScreen() {
       setIsActive(true);
       triggerHaptic('success');
       startAnomalyDetection(newVehicleId);
+      void startDriverBackgroundTracking(newVehicleId, selectedRoute).then(mode => setSharingMode(mode));
     } catch (error) {
       triggerHaptic('error');
       let rollbackFailed = false;
@@ -421,9 +453,14 @@ export default function DashboardScreen() {
     }
   };
 
-  const currentRouteName = routes.find((r) => r.id === selectedRoute)?.name || 'Route unavailable';
+  const currentRouteObj = routes.find((r) => r.id === selectedRoute);
+  const currentRouteName = currentRouteObj?.name || 'Route unavailable';
   const currentPosition = isActive && foreground && !locationError ? fix : null;
   const gpsUsable = locationQuality(currentPosition, now) === 'live';
+  const nextStopGuidance = isActive ? computeNextStop(currentRouteObj, mapTerminals, currentPosition) : null;
+  const headwayPacing = isActive
+    ? computeHeadwayPacing(currentRouteObj, vehicleId, currentPosition, peerVehicles, now)
+    : null;
   const previous = trail.current?.vehicleId === vehicleId && currentPosition
     ? trail.current?.points.find(point => point.timestamp < currentPosition.timestamp && locationQuality(point, now) === 'live') : null;
   const speed = driverSpeed(previous ?? null, currentPosition, now);
@@ -461,7 +498,7 @@ export default function DashboardScreen() {
     <View style={styles.container}>
       {!isActive ? (
         <>
-          <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+          <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="always">
             <View style={styles.fieldGroup}>
               <View style={styles.setupHeader}>
                 <Ionicons aria-hidden name="bus-outline" color={Colors.signal} size={26} />
@@ -617,7 +654,7 @@ export default function DashboardScreen() {
           </View>
         </>
       ) : (
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="always">
           <View style={styles.masthead}>
             <View style={styles.onDutyHeaderRow}>
               <Text style={styles.shiftActiveText}>On duty</Text>
@@ -634,7 +671,7 @@ export default function DashboardScreen() {
             onPress={() => setPassengerSheetOpen(true)}
             style={styles.passengersRow}
           >
-            <View style={{ flexGrow: 1, flexBasis: 146 }}>
+            <View style={{ flexGrow: 1, flexBasis: 146, gap: 2 }}>
               <Text style={styles.unitTitle}>Passengers</Text>
               <Text style={styles.passengerCountNum}>{passengerCount ?? 'Unavailable'}</Text>
               <Text style={styles.unitPlate}>{seatStatus || 'Occupancy unavailable'}</Text>
@@ -645,6 +682,40 @@ export default function DashboardScreen() {
               <Text style={styles.passengerTitle}>Update count</Text>
             </View>
           </TouchableOpacity>
+
+          <View style={styles.occupancyPresetRow}>
+            {[
+              { label: 'Maluwag', target: 0 },
+              { label: 'Sakto', target: maxCapacity != null ? Math.round(maxCapacity * 0.7) : 0 },
+              { label: 'Puno', target: maxCapacity ?? 0 },
+            ].map((preset) => {
+              const disabled = savingPassengerCount || starting || !isActive || maxCapacity == null;
+              const active = maxCapacity != null && passengerCount === preset.target;
+              return (
+                <TouchableOpacity
+                  key={preset.label}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Set occupancy ${preset.label}`}
+                  disabled={disabled}
+                  onPress={() => updatePassengerCount(preset.target)}
+                  style={[
+                    styles.occupancyPresetPill,
+                    active && styles.occupancyPresetPillActive,
+                    disabled && styles.occupancyPresetPillDisabled,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.occupancyPresetText,
+                      active && styles.occupancyPresetTextActive,
+                    ]}
+                  >
+                    {preset.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
 
           <View style={styles.trackingPanel}>
             <View style={styles.telemetryGrid}>
@@ -662,6 +733,31 @@ export default function DashboardScreen() {
             </View>
             {overLimit && <Text accessibilityRole="alert" style={styles.shiftError}>{t('passenger.driverSpeed.high')}</Text>}
             {speed?.estimated && <Text style={styles.fieldHelper}>{t('passenger.driverSpeed.estimated')}</Text>}
+            {nextStopGuidance && (
+              <View style={{ padding: 10, borderRadius: 8, backgroundColor: nextStopGuidance.approaching ? Colors.warningBg : Colors.canvas, gap: 4 }}>
+                <Text style={styles.telemetryLabel}>{t('passenger.driverSpeed.nextStopLabel')}</Text>
+                <Text style={styles.unitTitle}>{nextStopGuidance.nextStop.name}</Text>
+                <Text style={styles.fieldHelper}>
+                  {nextStopGuidance.approaching
+                    ? t('passenger.driverSpeed.approachingStop', { distance: nextStopGuidance.distanceMeters })
+                    : `${nextStopGuidance.distanceMeters >= 1000 ? `${(nextStopGuidance.distanceMeters / 1000).toFixed(1)} km` : `${nextStopGuidance.distanceMeters} m`} · ${t('passenger.driverSpeed.stopsRemaining', { count: nextStopGuidance.remainingStops })}`}
+                </Text>
+                {headwayPacing && (
+                  <Text style={[styles.fieldHelper, headwayPacing.status === 'bunching' && { color: Colors.warning, fontWeight: '700' }]}>
+                    {headwayPacing.status === 'solo'
+                      ? t('passenger.driverSpeed.paceSolo')
+                      : t(
+                          headwayPacing.status === 'bunching'
+                            ? 'passenger.driverSpeed.paceBunching'
+                            : headwayPacing.status === 'gap'
+                              ? 'passenger.driverSpeed.paceGap'
+                              : 'passenger.driverSpeed.paceOnPace',
+                          { minutes: headwayPacing.gapMinutes, unit: headwayPacing.aheadUnit },
+                        )}
+                  </Text>
+                )}
+              </View>
+            )}
             <View style={styles.mapFrame}>
               <LeafletMap
                 routes={routes}
@@ -673,12 +769,32 @@ export default function DashboardScreen() {
                 fleetMode
               />
             </View>
+            <View style={[styles.locationEnabledRow, !isConnected && { backgroundColor: Colors.warningBg }]}>
+              <Ionicons
+                name="radio-outline"
+                size={18}
+                color={isConnected ? Colors.brandGreen : Colors.warning}
+                style={{ marginTop: 2 }}
+              />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[styles.locationEnabledTitle, !isConnected && { color: Colors.warning }]}>
+                  {t('passenger.driverSpeed.activeSharingTitle')}
+                </Text>
+                <Text style={styles.fieldHelper}>
+                  {!isConnected
+                    ? t('passenger.driverSpeed.offline')
+                    : sharingMode === 'background'
+                      ? t('passenger.driverSpeed.sharingBackground')
+                      : t('passenger.driverSpeed.sharingForegroundOnly')}
+                </Text>
+              </View>
+            </View>
             <View style={styles.gpsCaption}>
               <Ionicons name="locate-outline" size={16} color={gpsUsable ? Colors.success : Colors.subtleGray} />
               <Text style={styles.gpsText}>{gpsUsable && currentPosition ? t('passenger.driverSpeed.precision', { meters: Math.round(currentPosition.accuracy!) }) : t('passenger.driverSpeed.waiting')}</Text>
             </View>
 
-            <Text style={styles.fieldHelper}>{t('passenger.driverSpeed.keepOpen')}</Text>
+            <Text style={styles.fieldHelper}>{sharingMode === 'background' ? t('passenger.driverSpeed.sharingBackground') : t('passenger.driverSpeed.keepOpen')}</Text>
             <Text style={styles.fieldHelper}>{!isConnected ? t('passenger.driverSpeed.offline') : publishedAt ? t('passenger.driverSpeed.shared', { time: new Date(publishedAt).toLocaleTimeString() }) : t('passenger.driverSpeed.notShared')}</Text>
             {(!!telemetryError || !!locationError) && (
               <Text accessibilityRole="alert" style={styles.shiftError}>
@@ -696,6 +812,8 @@ export default function DashboardScreen() {
               {shiftError}
             </Text>
           )}
+
+          <FleetIncidentReporter vehicleId={vehicleId ?? undefined} />
 
           <TouchableOpacity
             accessibilityRole="button"
@@ -837,8 +955,8 @@ export default function DashboardScreen() {
 const styles = StyleSheet.create({
   container: transitStyles.page,
   scrollContent: transitStyles.content,
-  masthead: transitStyles.masthead,
-  setupHeader: { ...transitStyles.masthead, borderRadius: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  masthead: { ...transitStyles.masthead, borderRadius: 16 },
+  setupHeader: { ...transitStyles.masthead, borderRadius: 0, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   routeFields: { padding: 16, gap: 8 },
   mastheadDescription: transitStyles.description,
   pageTitle: { ...transitStyles.heading, flexShrink: 1 },
@@ -965,18 +1083,45 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   onDutyHeaderRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  shiftActiveText: { backgroundColor: Colors.successBg, color: Colors.success, fontSize: 13, fontWeight: '700', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 4 },
+  shiftActiveText: { backgroundColor: Colors.successBg, color: Colors.success, fontSize: 12, fontWeight: '700', letterSpacing: 0.4, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, overflow: 'hidden' },
   passengersRow: {
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12,
-    ...transitStyles.panel, padding: 16,
+    ...transitStyles.panel, borderRadius: 16, padding: 16,
   },
   passengerTitle: { fontSize: 15, fontWeight: '700', color: Colors.brandGreen, flexShrink: 1 },
-  passengerCountNum: { fontSize: 24, fontVariant: ['tabular-nums'], fontWeight: '700', color: Colors.ink },
-  passengerAction: { alignItems: 'center', flexDirection: 'row', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: 10, backgroundColor: Colors.paleGreen },
-  trackingPanel: { backgroundColor: Colors.paper, borderColor: Colors.border, borderWidth: 1, borderRadius: 10, padding: 14, gap: 10 },
+  passengerCountNum: { fontSize: 30, lineHeight: 36, fontVariant: ['tabular-nums'], fontWeight: '800', color: Colors.ink },
+  passengerAction: { alignItems: 'center', flexDirection: 'row', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: Colors.paleGreen, borderWidth: 1, borderColor: Colors.border },
+  occupancyPresetRow: { flexDirection: 'row', gap: 8 },
+  occupancyPresetPill: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.borderStrong,
+    backgroundColor: Colors.paper,
+    paddingHorizontal: 10,
+  },
+  occupancyPresetPillActive: {
+    backgroundColor: Colors.paleGreen,
+    borderColor: Colors.brandGreen,
+  },
+  occupancyPresetPillDisabled: {
+    opacity: 0.5,
+  },
+  occupancyPresetText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.ink,
+  },
+  occupancyPresetTextActive: {
+    color: Colors.brandGreen,
+  },
+  trackingPanel: { backgroundColor: Colors.paper, borderColor: Colors.border, borderWidth: 1, borderRadius: 16, padding: 16, gap: 12 },
   mapFrame: {
-    height: 248,
-    borderRadius: 8,
+    height: 280,
+    borderRadius: 12,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: Colors.border,

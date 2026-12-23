@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { normalizeEmergencyPhone } from './passengerSafety';
+import { recordDiagnosticEvent } from './diagnosticsService';
 
 export type EmergencyContact = { id?: string; user_id: string; contact_name: string; phone_number: string; preset_message: string; localOnly?: boolean };
 const key = (userId: string) => `esakay:emergency-contacts:${userId}`;
@@ -11,8 +12,18 @@ export async function callEmergencyService(token: string | null, body: Record<st
   const timeout = setTimeout(() => controller.abort(), body.action === 'dispatch' ? 18_000 : 4_000);
   try {
     const { data, error } = await supabase.functions.invoke('emergency-dispatch', { headers: { Authorization: `Bearer ${token}` }, body, signal: controller.signal });
-    if (error || data?.error) throw new Error(data?.error || 'Automatic messaging is unavailable.');
+    if (error || data?.error) {
+      if (body.action === 'dispatch') {
+        void recordDiagnosticEvent('failed_message_delivery', 'sos_dispatch_error', { message: data?.error || error?.message || 'dispatch_failed' });
+      }
+      throw new Error(data?.error || 'Automatic messaging is unavailable.');
+    }
     return data;
+  } catch (err) {
+    if (body.action === 'dispatch') {
+      void recordDiagnosticEvent('failed_message_delivery', 'sos_dispatch_exception');
+    }
+    throw err;
   } finally { clearTimeout(timeout); }
 }
 async function localContacts(userId: string): Promise<EmergencyContact[]> {

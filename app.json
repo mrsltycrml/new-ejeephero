@@ -10,8 +10,47 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.ejeephero.mobile",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "eSAKAY needs your location to track your ride and show your position on the map.",
-        "NSMotionUsageDescription": "eSAKAY needs accelerometer access to detect potential anomalies or crashes."
+        "ITSAppUsesNonExemptEncryption": false,
+        "LSApplicationQueriesSchemes": [
+          "tel",
+          "sms"
+        ],
+        "NSLocationWhenInUseUsageDescription": "eSAKAY uses your location while the app is open to show nearby Route 1 stops, e-jeeps, walking directions, and optional SOS location sharing.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "eSAKAY uses background location only for approved drivers on an active e-jeep shift so commuters can see live vehicle positions while the screen is locked.",
+        "UIBackgroundModes": [
+          "location"
+        ],
+        "NSMotionUsageDescription": "eSAKAY reads accelerometer motion only during an active driver shift to help flag sudden impacts or driving anomalies for supervisor review."
+      },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyTrackingDomains": [],
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "C617.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "35F9.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "E174.1"
+            ]
+          }
+        ]
       }
     },
     "android": {
@@ -24,6 +63,9 @@
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION",
         "VIBRATE",
         "POST_NOTIFICATIONS"
       ]
@@ -40,7 +82,11 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow eSAKAY to show your location and share an active e-jeep shift."
+          "locationWhenInUsePermission": "Allow eSAKAY to show your location and share an active e-jeep shift.",
+          "locationAlwaysAndWhenInUsePermission": "Allow eSAKAY to keep sharing your active e-jeep shift while your screen is locked.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "isIosBackgroundLocationEnabled": true
         }
       ],
       [

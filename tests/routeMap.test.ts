@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildJourneyMap, rideLeg, selectJourneyStop, selectJourneyRoute, reconcileJourneySelection, permitsPassengerUse, passengerStopOptions } from '../src/services/routeMap.ts';
+import { buildJourneyMap, rideLeg, selectJourneyStop, selectJourneyRoute, reconcileJourneySelection, permitsPassengerUse, passengerStopOptions, estimatePairDistanceKm } from '../src/services/routeMap.ts';
 import { scriptJson } from '../src/utils/scriptJson.ts';
 import { passengerMapOverview } from '../src/services/passengerMapOverview.ts';
 import { ROUTE1_OUTBOUND_ID, ROUTE1_INBOUND_ID } from '../src/services/route1FieldMap.ts';
@@ -161,4 +161,30 @@ test('future verification cannot supply route geometry, map stops or selectable 
     assert.deepEqual(selectJourneyStop(selection, futureStop, 'alighting', [route], [origin, futureStop]), selection);
     assert.equal(reconcileJourneySelection({ ...selection, alightingStop: futureStop }, [route], [origin, futureStop]).alightingStop, null);
   }
+});
+
+test('estimatePairDistanceKm measures along route lines, prefers return direction, and falls back to straight line', () => {
+  const buendiaRoute = { ...route, id: ROUTE1_OUTBOUND_ID, geometry_verified_at: null, coordinates: [] };
+  const [outbound, inbound] = passengerMapOverview([buendiaRoute], [])!.referenceLines.map(line => line.coordinates);
+  const start = outbound[0];
+  const endPt = outbound.at(-1)!;
+
+  const forward = estimatePairDistanceKm(start, endPt, [outbound, inbound]);
+  assert.equal(forward?.basis, 'route');
+  assert.ok(forward && forward.km > 2 && forward.km < 8);
+
+  const ret = estimatePairDistanceKm(endPt, start, [outbound, inbound]);
+  assert.equal(ret?.basis, 'route');
+  assert.ok(ret && ret.km > 2 && ret.km < 8);
+
+  const reverseSingle = estimatePairDistanceKm(c, a, [[a, b, c]]);
+  assert.equal(reverseSingle?.basis, 'route');
+  assert.ok(reverseSingle && reverseSingle.km > 1.5 && reverseSingle.km < 3);
+
+  const offCorridor = estimatePairDistanceKm({ latitude: 14.5, longitude: 121 }, { latitude: 14.52, longitude: 121 }, [outbound]);
+  assert.equal(offCorridor?.basis, 'straight');
+  assert.ok(offCorridor && Math.abs(offCorridor.km - 2.22) < 0.05);
+
+  assert.equal(estimatePairDistanceKm(a, a, [outbound]), null);
+  assert.equal(estimatePairDistanceKm(null, a, [outbound]), null);
 });

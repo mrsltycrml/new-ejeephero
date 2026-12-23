@@ -1,0 +1,410 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildCellularSmsUri,
+  calculateLtfrbFare,
+  computeDriverScorecards,
+  computeVehicleEtaMinutes,
+  detectCoMovingVehicle,
+  distanceToPolylineMeters,
+  evaluateCommuterGeofence,
+  findWalkAndSaveTip,
+  haversineMeters,
+  MAKATI_HOTLINES,
+  normalizePhPhone,
+  OPERATOR_SPEED_CAP_KPH,
+  routeDistanceBetweenPointsKm,
+  SEPT_2026_FALLBACK_BRACKETS,
+  SPEED_WARN_KPH,
+} from '../app/core/transitMath.ts';
+import type {
+  GeoPoint,
+  GpsFix,
+  LiveVehicle,
+  SpeedEventRecord,
+  StopRecord,
+  TripViolationRecord,
+  UserProfile,
+} from '../app/core/types.ts';
+
+test('constants & Sept 28, 2026 LTFRB fallback brackets match official matrix', () => {
+  assert.equal(OPERATOR_SPEED_CAP_KPH, 20);
+  assert.equal(SPEED_WARN_KPH, 18);
+  assert.equal(SEPT_2026_FALLBACK_BRACKETS.length, 50);
+
+  // Verify 1-4 km base & 5 km rates (New vs Old)
+  const km4 = SEPT_2026_FALLBACK_BRACKETS[3];
+  assert.equal(km4.up_to_km, 4);
+  assert.equal(km4.regular, 17);
+  assert.equal(km4.discounted, 13.5);
+  assert.equal(km4.old_regular, 15);
+  assert.equal(km4.old_discounted, 12);
+
+  const km5 = SEPT_2026_FALLBACK_BRACKETS[4];
+  assert.equal(km5.up_to_km, 5);
+  assert.equal(km5.regular, 19.5);
+  assert.equal(km5.discounted, 15.5);
+  assert.equal(km5.old_regular, 17.25);
+  assert.equal(km5.old_discounted, 13.75);
+
+  const km50 = SEPT_2026_FALLBACK_BRACKETS[49];
+  assert.equal(km50.up_to_km, 50);
+  assert.equal(km50.regular, 127.5);
+  assert.equal(km50.discounted, 102);
+
+  // Hotlines check
+  const hotlineNumbers = MAKATI_HOTLINES.map((h) => h.number);
+  assert.ok(hotlineNumbers.includes('(02) 8870-1923'));
+  assert.ok(hotlineNumbers.includes('911'));
+  assert.ok(hotlineNumbers.includes('(02) 8899-9014'));
+  assert.ok(hotlineNumbers.includes('(02) 8882-6316'));
+});
+
+test('LTFRB fare calculator quotes exact 5.0 km Regular (19.50) and Discounted (15.50)', () => {
+  const reg5 = calculateLtfrbFare(5.0, 'regular');
+  assert.equal(reg5.payable, 19.5);
+  assert.equal(reg5.regular, 19.5);
+  assert.equal(reg5.discountSaved, 0);
+  assert.equal(reg5.bracketKm, 5);
+  assert.equal(reg5.effectiveFrom, '2026-09-28');
+
+  for (const cat of ['student', 'senior', 'pwd'] as const) {
+    const disc5 = calculateLtfrbFare(5.0, cat);
+    assert.equal(disc5.payable, 15.5);
+    assert.equal(disc5.regular, 19.5);
+    assert.equal(disc5.discountSaved, 4);
+    assert.equal(disc5.bracketKm, 5);
+    assert.equal(disc5.category, cat);
+  }
+
+  // Exact 4.00 km stays in base bracket (17.00 / 13.50)
+  const reg4 = calculateLtfrbFare(4.0, 'regular');
+  assert.equal(reg4.payable, 17);
+  assert.equal(reg4.bracketKm, 4);
+
+  const stu4 = calculateLtfrbFare(3.2, 'student');
+  assert.equal(stu4.payable, 13.5);
+  assert.equal(stu4.discountSaved, 3.5);
+});
+
+test('Walk-and-Save optimizer recommends walking <= 600 m to drop an LTFRB km bracket', () => {
+  // Straight north-south corridor (~111.13 m per 0.001 deg latitude)
+  // Stop A at 0.00 km, Stop B at 0.35 km (~350 m walk), Stop C at 4.25 km (~4.25 km from A, ~3.90 km from B)
+  const stopA: StopRecord = {
+    id: 'stop-a',
+    route_id: 'r1',
+    name: 'MRT Buendia / Zodiac St',
+    latitude: 14.550,
+    longitude: 121.030,
+    sequence_order: 1,
+    geofence_radius_meters: 50,
+    passenger_use: 'both',
+  };
+  const stopB: StopRecord = {
+    id: 'stop-b',
+    route_id: 'r1',
+    name: 'Jupiter St / Makati Ave',
+    latitude: 14.55315, // ~350 m north of A
+    longitude: 121.030,
+    sequence_order: 2,
+    geofence_radius_meters: 50,
+    passenger_use: 'both',
+  };
+  const stopC: StopRecord = {
+    id: 'stop-c',
+    route_id: 'r1',
+    name: 'Maysilo Circle / Mandaluyong City Hall',
+    latitude: 14.58825, // ~4.25 km north of A, ~3.90 km north of B
+    longitude: 121.030,
+    sequence_order: 3,
+    geofence_radius_meters: 60,
+    passenger_use: 'both',
+  };
+
+  const polyline: GeoPoint[] = [
+    { latitude: stopA.latitude, longitude: stopA.longitude },
+    { latitude: stopB.latitude, longitude: stopB.longitude },
+    { latitude: stopC.latitude, longitude: stopC.longitude },
+  ];
+
+  const baseDist = routeDistanceBetweenPointsKm(stopA, stopC, polyline);
+  assert.ok(baseDist > 4.0 && baseDist < 4.5, `Expected ~4.25 km, got ${baseDist}`);
+
+  const tipReg = findWalkAndSaveTip(stopA, stopC, [stopA, stopB, stopC], polyline, 'regular');
+  assert.ok(tipReg, 'Expected a Walk & Save tip for Regular passenger');
+  assert.equal(tipReg.kind, 'walk_origin');
+  assert.equal(tipReg.alternateStop.id, 'stop-b');
+  assert.ok(tipReg.walkMeters >= 300 && tipReg.walkMeters <= 400);
+  assert.equal(tipReg.newPayable, 17);
+  assert.equal(tipReg.pesoSaved, 2.5);
+
+  const tipStudent = findWalkAndSaveTip(stopA, stopC, [stopA, stopB, stopC], polyline, 'student');
+  assert.ok(tipStudent, 'Expected a Walk & Save tip for Student passenger');
+  assert.equal(tipStudent.newPayable, 13.5);
+  assert.equal(tipStudent.pesoSaved, 2);
+
+  // If maxWalkMeters is tighter than the walk distance, no tip is returned
+  const noTipTightWalk = findWalkAndSaveTip(
+    stopA,
+    stopC,
+    [stopA, stopB, stopC],
+    polyline,
+    'regular',
+    null,
+    200,
+  );
+  assert.equal(noTipTightWalk, null);
+
+  // Already within base 1-4 km bracket yields no Walk & Save tip
+  const noTipBase = findWalkAndSaveTip(stopB, stopC, [stopA, stopB, stopC], polyline, 'regular');
+  assert.equal(noTipBase, null);
+});
+
+test('unauthorized loading-zone corridor geofencing checks corridor, stops, speed, and dwell', () => {
+  const polyline: GeoPoint[] = [
+    { latitude: 14.5557, longitude: 121.0353 },
+    { latitude: 14.5604, longitude: 121.0309 },
+    { latitude: 14.5629, longitude: 121.0223 },
+  ];
+
+  const stops: StopRecord[] = [
+    {
+      id: 's1',
+      route_id: 'r1',
+      name: 'MRT Buendia / Zodiac St',
+      latitude: 14.5557,
+      longitude: 121.0353,
+      sequence_order: 1,
+      geofence_radius_meters: 60,
+      passenger_use: 'both',
+    },
+    {
+      id: 's2',
+      route_id: 'r1',
+      name: 'Jupiter St / Nicanor Garcia',
+      latitude: 14.5629,
+      longitude: 121.0223,
+      sequence_order: 2,
+      geofence_radius_meters: 50,
+      passenger_use: 'both',
+    },
+  ];
+
+  // Standing mid-block on the corridor (~0-10 m off line, > 500 m from stops), slow, dwell >= 8s
+  const illegalFix: GpsFix = {
+    latitude: 14.5604,
+    longitude: 121.0309,
+    accuracy: 8,
+    speedKph: 1.2,
+    heading: null,
+    timestamp: Date.now(),
+  };
+
+  const alertTriggered = evaluateCommuterGeofence(illegalFix, polyline, stops, 9000);
+  assert.equal(alertTriggered.inUnauthorizedCorridor, true);
+  assert.ok(alertTriggered.distanceToCorridorMeters <= 65);
+  assert.equal(alertTriggered.nearestLegalStop?.id, 's1');
+  assert.ok(alertTriggered.walkToLegalStopMeters > 100);
+
+  // Dwell < 8000 ms must NOT trigger yet
+  const alertEarlyDwell = evaluateCommuterGeofence(illegalFix, polyline, stops, 4000);
+  assert.equal(alertEarlyDwell.inUnauthorizedCorridor, false);
+
+  // Moving along corridor (>= 6 km/h) must NOT trigger
+  const alertMoving = evaluateCommuterGeofence(
+    { ...illegalFix, speedKph: 12 },
+    polyline,
+    stops,
+    12000,
+  );
+  assert.equal(alertMoving.inUnauthorizedCorridor, false);
+
+  // Standing inside designated legal stop radius must NOT trigger
+  const legalStopFix: GpsFix = {
+    latitude: 14.55575,
+    longitude: 121.03532,
+    accuracy: 6,
+    speedKph: 0,
+    heading: null,
+    timestamp: Date.now(),
+  };
+  const alertLegal = evaluateCommuterGeofence(legalStopFix, polyline, stops, 15000);
+  assert.equal(alertLegal.inUnauthorizedCorridor, false);
+
+  // Standing > 65 m away from corridor must NOT trigger
+  const farFix: GpsFix = {
+    latitude: 14.5620,
+    longitude: 121.0335,
+    accuracy: 10,
+    speedKph: 0,
+    heading: null,
+    timestamp: Date.now(),
+  };
+  assert.ok(distanceToPolylineMeters(farFix, polyline) > 65);
+  const alertFar = evaluateCommuterGeofence(farFix, polyline, stops, 15000);
+  assert.equal(alertFar.inUnauthorizedCorridor, false);
+});
+
+test('co-moving active ride detection links commuter to nearby moving or persistent vehicle', () => {
+  const now = Date.now();
+  const vehicle: LiveVehicle = {
+    id: 'veh-04',
+    route_id: 'r1',
+    body_number: 'EJEEP-04',
+    plate_number: 'NBO-4821',
+    passenger_count: 10,
+    max_capacity: 22,
+    latitude: 14.5604,
+    longitude: 121.0309,
+    speed: 14,
+    heading: 310,
+    accuracy: 8,
+    recorded_at: new Date(now).toISOString(),
+  };
+
+  // Within ~15 m and moving >= 6 km/h -> instant co-moving match
+  const ridingFix: GpsFix = {
+    latitude: 14.56048,
+    longitude: 121.03095,
+    accuracy: 8,
+    speedKph: 13.5,
+    heading: 310,
+    timestamp: now,
+  };
+  assert.ok(haversineMeters(ridingFix, vehicle) <= 45);
+  const matchedMoving = detectCoMovingVehicle(ridingFix, [vehicle]);
+  assert.equal(matchedMoving?.id, 'veh-04');
+
+  // Stationary vehicle + stationary commuter requires 2 fixes / prior match
+  const stoppedVehicle: LiveVehicle = { ...vehicle, speed: 0 };
+  const stoppedFix: GpsFix = { ...ridingFix, speedKph: 0 };
+  assert.equal(detectCoMovingVehicle(stoppedFix, [stoppedVehicle]), null);
+  const matchedTwoFixes = detectCoMovingVehicle(stoppedFix, [stoppedVehicle], 'veh-04');
+  assert.equal(matchedTwoFixes?.id, 'veh-04');
+
+  // Alternate overload (fix, prevFix, vehicles) used by commuter hook
+  const prevStopFix: GpsFix = { ...stoppedFix, timestamp: now - 3500 };
+  assert.equal(detectCoMovingVehicle(stoppedFix, prevStopFix, [stoppedVehicle])?.id, 'veh-04');
+
+  // Too far (> 45 m) -> null
+  const farFix: GpsFix = { ...ridingFix, latitude: 14.5620, longitude: 121.0309 };
+  assert.equal(detectCoMovingVehicle(farFix, [vehicle]), null);
+});
+
+test('PH phone normalization and iOS/Android cellular SMS URI formatting', () => {
+  assert.equal(normalizePhPhone('0917-123-4567'), '+639171234567');
+  assert.equal(normalizePhPhone('639171234567'), '+639171234567');
+  assert.equal(normalizePhPhone('+63 917 123 4567'), '+639171234567');
+  assert.equal(normalizePhPhone('9171234567'), '+639171234567');
+
+  const msg = 'SOS! EjeepHero ride EJEEP-04 (NBO-4821) https://maps.google.com/?q=14.5604,121.0309';
+  const iosUa = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15';
+  const androidUa = 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36';
+
+  const iosMulti = buildCellularSmsUri(['09171234567', '0918-987-6543'], msg, iosUa);
+  assert.equal(
+    iosMulti,
+    `sms:/open?addresses=+639171234567,+639189876543&body=${encodeURIComponent(msg)}`,
+  );
+
+  const iosSingle = buildCellularSmsUri(['09171234567'], msg, iosUa);
+  assert.equal(iosSingle, `sms:+639171234567&body=${encodeURIComponent(msg)}`);
+
+  const androidMulti = buildCellularSmsUri(['09171234567', '+639189876543'], msg, androidUa);
+  assert.equal(
+    androidMulti,
+    `sms:+639171234567,+639189876543?body=${encodeURIComponent(msg)}`,
+  );
+});
+
+test('driver safety scorecard math deducts overspeed events and confirmed trip-cuts (-15 pts)', () => {
+  const nowIso = new Date().toISOString();
+  const oldIso = new Date(Date.now() - 45 * 86_400_000).toISOString();
+
+  const drivers: UserProfile[] = [
+    { id: 'd1', email: 'juan@esakay.ph', role: 'driver', status: 'approved', is_admin: false, full_name: 'Juan Cruz' },
+    { id: 'd2', email: 'maria@esakay.ph', role: 'driver', status: 'approved', is_admin: false, full_name: 'Maria Santos' },
+  ];
+
+  const speedEvents: SpeedEventRecord[] = [
+    { id: 'se1', driver_id: 'd1', speed_kph: 26, limit_kph: 20, score_deduction: 5, created_at: nowIso },
+    { id: 'se2', driver_id: 'd1', speed_kph: 29, limit_kph: 20, score_deduction: 5, created_at: nowIso },
+    { id: 'se3', driver_id: 'd2', speed_kph: 25, limit_kph: 20, score_deduction: 5, created_at: oldIso },
+  ];
+
+  const tripViolations: TripViolationRecord[] = [
+    {
+      id: 'tv1',
+      driver_id: 'd1',
+      reason: 'Ended shift before final stop.',
+      missed_stops: ['Maysilo Circle'],
+      status: 'confirmed',
+      created_at: nowIso,
+    },
+    {
+      id: 'tv2',
+      driver_id: 'd1',
+      reason: 'Sparse GPS signal.',
+      missed_stops: ['Estrella Bridge'],
+      status: 'pending_review',
+      created_at: nowIso,
+    },
+    {
+      id: 'tv3',
+      driver_id: 'd2',
+      reason: 'Dismissed false alarm.',
+      missed_stops: ['Jupiter St'],
+      status: 'dismissed',
+      created_at: nowIso,
+    },
+  ];
+
+  // Last 30 days: d2's 45-day-old speed event excluded -> d2 = 100; d1 = 100 - 10 - 15 = 75
+  const cards30d = computeDriverScorecards(drivers, speedEvents, tripViolations, '30d');
+  assert.equal(cards30d.length, 2);
+  assert.equal(cards30d[0].driverId, 'd2');
+  assert.equal(cards30d[0].score, 100);
+  assert.equal(cards30d[1].driverId, 'd1');
+  assert.equal(cards30d[1].score, 75);
+  assert.equal(cards30d[1].speedEventCount, 2);
+  assert.equal(cards30d[1].speedDeductions, 10);
+  assert.equal(cards30d[1].confirmedTripCuts, 1);
+  assert.equal(cards30d[1].pendingTripCuts, 1);
+  assert.equal(cards30d[1].tripCutDeductions, 15);
+  assert.equal(cards30d[1].totalDeductions, 25);
+
+  // All time includes d2's 45-day-old speed event -> d2 = 95
+  const cardsAll = computeDriverScorecards(drivers, speedEvents, tripViolations, 'all');
+  const d2All = cardsAll.find((c) => c.driverId === 'd2');
+  assert.equal(d2All?.score, 95);
+});
+
+test('vehicle ETA computes minutes along polyline and rejects vehicles past the stop', () => {
+  const polyline: GeoPoint[] = [
+    { latitude: 14.550, longitude: 121.030 },
+    { latitude: 14.560, longitude: 121.030 }, // ~1.11 km north
+    { latitude: 14.570, longitude: 121.030 }, // ~2.22 km north
+  ];
+
+  const approachingEta = computeVehicleEtaMinutes(
+    { latitude: 14.550, longitude: 121.030, speed: 15 },
+    { latitude: 14.560, longitude: 121.030 },
+    polyline,
+  );
+  // 1.111 km at 15 km/h = ~4.44 min -> 4 min
+  assert.equal(approachingEta, 4);
+
+  const arrivedEta = computeVehicleEtaMinutes(
+    { latitude: 14.560, longitude: 121.030, speed: 10 },
+    { latitude: 14.5601, longitude: 121.030 },
+    polyline,
+  );
+  assert.equal(arrivedEta, 0);
+
+  const passedEta = computeVehicleEtaMinutes(
+    { latitude: 14.570, longitude: 121.030, speed: 15 },
+    { latitude: 14.550, longitude: 121.030 },
+    polyline,
+  );
+  assert.equal(passedEta, null);
+});

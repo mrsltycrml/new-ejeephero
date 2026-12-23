@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f8f5">
+  <title>eSAKAY | Passenger app preview</title>
+  <link rel="stylesheet" href="preview.css">
+  <script defer src="map.js"></script>
+  <script defer src="preview.js"></script>
+</head>
+<body>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="m13.6 2-8 11h5.2l-.5 8.9 8.1-11.2h-5.1L13.6 2Z"/></symbol>
+    <symbol id="i-jeep" viewBox="0 0 24 24"><path d="M5 17V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2ZM5 11h14M8 19v2m8-2v2M9 15h.01m6 0h.01M9 7.5h6"/></symbol>
+    <symbol id="i-trip" viewBox="0 0 24 24"><path d="m21 3-6.2 18-3.5-8.3L3 9.2 21 3Zm-9.7 9.7L21 3"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H17a3 3 0 1 0 0-6H7a3 3 0 1 1 0-6h8.5"/></symbol>
+    <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M4 6h16a1 1 0 0 1 1 1v3a2 2 0 1 0 0 4v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a2 2 0 1 0 0-4V7a1 1 0 0 1 1-1Zm10 0v2m0 3v2m0 3v2"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.1a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2-2.5 3.5m0 2.9h.01"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M19 10c0 4.1-7 10.5-7 10.5S5 14.1 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 3v2.5m0 13V21M3 12h2.5m13 0H21"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4.5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M8 18V6m-4 4 4-4 4 4m4-4v12m-4-4 4 4 4-4"/></symbol>
+    <symbol id="i-building" viewBox="0 0 24 24"><path d="M4 10h16l-8-5-8 5Zm1 9h14M7 12v4m5-4v4m5-4v4"/></symbol>
+    <symbol id="i-bridge" viewBox="0 0 24 24"><path d="M3 17h18M6.5 17V7m11 10V7M3 14a5 5 0 0 0 3.5-4.5 5.6 5.6 0 0 0 11 0A5 5 0 0 0 21 14"/></symbol>
+    <symbol id="i-crossing" viewBox="0 0 24 24"><path d="M9 4v5H4m11-5v5h5M4 15h5v5m11-5h-5v5M12 5v2m0 5h.01m0 5v2m-7-7h2m10 0h2"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </svg>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#trip" aria-label="eSAKAY passenger home">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-bolt"></use></svg></span>
+        <span>eSAKAY</span><span class="brand-role">Passenger</span>
+      </a>
+      <nav class="main-nav" aria-label="Rider navigation">
+        <a href="#trip" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-trip"></use></svg>Plan a trip</a>
+        <a href="#routes"><svg class="icon" aria-hidden="true"><use href="#i-route"></use></svg>Routes</a>
+        <a href="#fares"><svg class="icon" aria-hidden="true"><use href="#i-ticket"></use></svg>Fares</a>
+      </nav>
+      <button class="help-button" type="button" id="show-help">
+        <svg class="icon" aria-hidden="true"><use href="#i-help"></use></svg><span>Help</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="workspace-panel">
+      <section id="trip" data-panel aria-labelledby="trip-title">
+        <h1 id="trip-title" tabindex="-1">Where to?</h1>
+        <p class="intro">Find your next e-jeep ride around Makati.</p>
+
+        <form class="trip-form" id="trip-form">
+          <div class="fields">
+            <div class="field">
+              <span class="field-icon start" aria-hidden="true"></span>
+              <div class="field-control">
+                <label for="origin">From</label>
+                <select id="origin" name="origin" required></select>
+                <svg class="icon select-chevron" aria-hidden="true"><use href="#i-down"></use></svg>
+              </div>
+            </div>
+            <div class="field">
+              <svg class="icon field-icon finish" aria-hidden="true"><use href="#i-pin"></use></svg>
+              <div class="field-control">
+                <label for="destination">To</label>
+                <select id="destination" name="destination" required>
+                  <option value="" selected disabled>Choose a destination</option>
+                </select>
+                <svg class="icon select-chevron" aria-hidden="true"><use href="#i-down"></use></svg>
+              </div>
+            </div>
+            <button type="button" id="swap" class="swap-button" aria-label="Swap starting point and destination" title="Swap stops" disabled>
+              <svg class="icon" aria-hidden="true"><use href="#i-swap"></use></svg>
+            </button>
+          </div>
+          <button class="primary-button" type="submit">
+            Find my ride<svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+          </button>
+        </form>
+      </section>
+
+      <section id="ride" data-panel hidden aria-labelledby="ride-title">
+        <button class="back-button" id="edit-trip" type="button"><svg class="icon" aria-hidden="true"><use href="#i-back"></use></svg>Edit trip</button>
+        <h1 id="ride-title" tabindex="-1">Your ride</h1>
+        <p class="intro" id="ride-subtitle"></p>
+        <div class="surface result-card">
+          <div class="result-header">
+            <span class="route-icon"><svg class="icon" aria-hidden="true"><use href="#i-jeep"></use></svg></span>
+            <div><strong>Route 1</strong><span>e-jeep · Direct ride</span></div>
+            <div class="fare"><strong>₱15</strong><span>Sample fare</span></div>
+          </div>
+          <ol class="ride-stops">
+            <li><span>Board at</span><strong id="board-stop"></strong><small id="board-detail"></small></li>
+            <li><span>Get off at</span><strong id="exit-stop"></strong><small id="exit-detail"></small></li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="routes" data-panel hidden aria-labelledby="routes-title">
+        <h1 id="routes-title" tabindex="-1">Routes</h1>
+        <p class="intro">Explore the stops on Route 1.</p>
+        <div class="surface result-card">
+          <div class="result-header">
+            <span class="route-icon"><svg class="icon" aria-hidden="true"><use href="#i-jeep"></use></svg></span>
+            <div><strong>Route 1</strong><span>MRT Buendia to Mandaluyong City Hall</span></div>
+          </div>
+          <ol class="ride-stops" id="route-stops"></ol>
+          <button class="primary-button" id="plan-route" type="button">Plan this ride<svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></button>
+        </div>
+      </section>
+
+      <section id="fares" data-panel hidden aria-labelledby="fares-title">
+        <h1 id="fares-title" tabindex="-1">Fares</h1>
+        <p class="intro">See what a ride can cost before boarding.</p>
+        <div class="surface result-card">
+          <div class="result-header">
+            <span class="route-icon"><svg class="icon" aria-hidden="true"><use href="#i-ticket"></use></svg></span>
+            <div><strong>Sample fares</strong><span>One-way e-jeep ride</span></div>
+          </div>
+          <dl class="fare-list">
+            <div><dt>Regular fare</dt><dd>₱15</dd></div>
+            <div><dt>Discounted fare</dt><dd>₱12</dd></div>
+          </dl>
+          <p class="fare-note">Discounts apply to eligible students, seniors, and persons with disabilities.</p>
+        </div>
+      </section>
+    </div>
+
+    <section class="map" aria-label="Route 1 map">
+      <canvas id="map-canvas" role="img" aria-label="Map of the e-jeep route between MRT Buendia and Mandaluyong City Hall"></canvas>
+      <div class="map-location"><svg class="icon" aria-hidden="true"><use href="#i-pin"></use></svg>Makati, Metro Manila</div>
+      <div class="map-controls" aria-label="Map controls">
+        <div class="zoom-buttons">
+          <button id="zoom-in" type="button" title="Zoom in" aria-label="Zoom in"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg></button>
+          <button id="zoom-out" type="button" title="Zoom out" aria-label="Zoom out"><svg class="icon" aria-hidden="true"><use href="#i-minus"></use></svg></button>
+        </div>
+        <button class="reset-map" id="reset-map" type="button" title="Recenter map" aria-label="Recenter map"><svg class="icon" aria-hidden="true"><use href="#i-target"></use></svg></button>
+      </div>
+      <div class="map-legend"><span class="legend-line" aria-hidden="true"></span>Route 1</div>
+      <div class="map-attribution"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
+    </section>
+
+    <div class="sidebar-bottom">
+      <section class="quick-stops" id="quick-stops" aria-labelledby="quick-stops-title">
+        <h2 id="quick-stops-title">Popular destinations</h2>
+        <div class="surface stop-list" id="destination-list"></div>
+      </section>
+      <p class="preview-note"><span aria-hidden="true"></span>Design preview · Sample trip data</p>
+    </div>
+  </main>
+
+  <dialog id="help-dialog" aria-labelledby="help-title">
+    <form method="dialog">
+      <button class="close-button" type="submit" aria-label="Close help"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
+      <span class="route-icon"><svg class="icon" aria-hidden="true"><use href="#i-help"></use></svg></span>
+      <h2 id="help-title">How to ride</h2>
+      <ol class="help-steps">
+        <li>Pick your starting point and destination.</li>
+        <li>Check where to board, where to get off, and your fare.</li>
+        <li>Confirm your stop and fare with the driver when you board.</li>
+      </ol>
+      <button class="primary-button" type="submit">Got it<svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></button>
+    </form>
+  </dialog>
+</body>
+</html>

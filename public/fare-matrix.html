@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>EjeepHero LTFRB Fare Matrix — Effective September 28, 2026</title>
+    <link rel="icon" href="/icon-192.png" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('ejeephero_theme');
+          var mode = saved === 'light' || saved === 'dark' || saved === 'auto' ? saved : 'auto';
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = mode === 'dark' || (mode === 'auto' && prefersDark);
+          document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+          document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --ink: #0f172a;
+        --muted: #475569;
+        --border: #e2e8f0;
+        --soft: #f1f5f9;
+        --accent: #0066cc;
+        --tint: #eff6ff;
+        --highlight: #dbeafe;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #020617;
+          --card: #0f172a;
+          --ink: #f1f5f9;
+          --muted: #94a3b8;
+          --border: #1e293b;
+          --soft: #1e293b;
+          --accent: #38bdf8;
+          --tint: rgba(56, 189, 248, 0.14);
+          --highlight: rgba(56, 189, 248, 0.2);
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #020617;
+        --card: #0f172a;
+        --ink: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #1e293b;
+        --soft: #1e293b;
+        --accent: #38bdf8;
+        --tint: rgba(56, 189, 248, 0.14);
+        --highlight: rgba(56, 189, 248, 0.2);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+      }
+      main { max-width: 900px; margin: 0 auto; padding: 24px 18px 60px; }
+      .back {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--accent);
+        background: var(--tint);
+        border: 1px solid var(--border);
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 14px;
+        padding: 6px 14px;
+        border-radius: 999px;
+        margin-bottom: 14px;
+      }
+      .back:hover { opacity: 0.9; }
+      h1 { margin: 0 0 4px; font-size: 30px; letter-spacing: -0.5px; }
+      .meta { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 18px;
+        margin-bottom: 18px;
+        overflow-x: auto;
+      }
+      .summary { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+      .pill {
+        background: var(--tint);
+        color: var(--accent);
+        padding: 6px 12px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .zoom-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      .zoom-controls { display: inline-flex; gap: 8px; align-items: center; }
+      .btn {
+        background: var(--soft);
+        color: var(--ink);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 6px 12px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .btn:hover { border-color: var(--accent); color: var(--accent); }
+      .zoom-stage {
+        overflow: auto;
+        border-radius: 14px;
+        border: 1px solid var(--border);
+        background: var(--soft);
+        padding: 12px;
+        text-align: center;
+        max-height: 75vh;
+      }
+      .zoom-stage img {
+        display: block;
+        margin: 0 auto;
+        width: 100%;
+        max-width: 760px;
+        height: auto;
+        border-radius: 10px;
+        cursor: zoom-in;
+        transform-origin: top center;
+        transition: width 160ms ease;
+      }
+      .zoom-stage img.zoomed { cursor: zoom-out; max-width: none; }
+      figcaption { margin-top: 10px; color: var(--muted); font-size: 12.5px; text-align: center; }
+      table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13.5px; }
+      th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: right; }
+      th:first-child, td:first-child { text-align: left; font-weight: 600; }
+      thead th { background: var(--soft); font-size: 12px; color: var(--muted); font-weight: 700; }
+      tbody tr:last-child td { border-bottom: 0; }
+      tbody tr.highlight { background: var(--highlight); }
+      .new { font-weight: 700; color: var(--ink); }
+      .old { color: var(--muted); }
+      .note { font-size: 12.5px; color: var(--muted); margin-top: 12px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a class="back" href="/">&larr; Back to EjeepHero</a>
+      <h1>Official LTFRB Fare Matrix</h1>
+      <p class="meta">Route 1: MRT Buendia / Zodiac Street &harr; Maysilo Circle / Mandaluyong City Hall &middot; Effective September 28, 2026</p>
+
+      <div class="card">
+        <div class="zoom-toolbar">
+          <strong>Official Rate Sheet (1&ndash;50 km)</strong>
+          <div class="zoom-controls" aria-label="Image zoom controls">
+            <button type="button" class="btn" id="zoom-out" aria-label="Zoom out">&minus;</button>
+            <button type="button" class="btn" id="zoom-reset">100%</button>
+            <button type="button" class="btn" id="zoom-in" aria-label="Zoom in">+</button>
+          </div>
+        </div>
+        <figure style="margin: 0;">
+          <div class="zoom-stage">
+            <img
+              id="matrix-img"
+              src="/fare-matrix.png"
+              alt="Official LTFRB Modern PUJ fare matrix effective September 28, 2026 (1 to 50 km)"
+              title="Click image to toggle zoom"
+            />
+          </div>
+          <figcaption>Tap or click the rate sheet (or use &minus; / +) to zoom in and inspect every 1&ndash;50 km LTFRB bracket.</figcaption>
+        </figure>
+      </div>
+
+      <div class="card">
+        <div class="summary">
+          <span class="pill">1&ndash;4 km Base Regular: &#8369;17.00</span>
+          <span class="pill">1&ndash;4 km Student / Senior / PWD: &#8369;13.50</span>
+          <span class="pill">5 km Route 1 Full Trip: &#8369;19.50 / &#8369;15.50</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Distance (km)</th>
+              <th>Old Regular (&#8369;)</th>
+              <th>Old Discounted (&#8369;)</th>
+              <th>Sept 28, 2026 Regular (&#8369;)</th>
+              <th>Sept 28, 2026 Discounted (&#8369;)</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p class="note">Reference guide only. No in-app payments &mdash; pay the operator directly onboard. Present a valid ID for 20% Student, Senior Citizen (Elderly), or PWD statutory discounts.</p>
+      </div>
+    </main>
+    <script>
+      (function () {
+        var data = [
+          [1,15,12,17,13.5],[2,15,12,17,13.5],[3,15,12,17,13.5],[4,15,12,17,13.5],[5,17.25,13.75,19.5,15.5],
+          [6,19.5,15.5,21.75,17.5],[7,21.5,17.25,24.25,19.25],[8,23.75,19,26.5,21.25],[9,26,20.75,29,23.25],[10,28.25,22.5,31.5,25],
+          [11,30.5,24.25,33.75,27],[12,32.5,26,36.25,29],[13,34.75,27.75,38.5,31],[14,37,29.5,41,32.75],[15,39.25,31.25,43.5,34.75],
+          [16,41.5,33,45.75,36.75],[17,43.5,35,48.25,38.5],[18,45.75,36.75,50.5,40.5],[19,48,38.5,53,42.5],[20,50.25,40.25,55.5,44.25],
+          [21,52.5,42,57.75,46.25],[22,54.5,43.75,60.25,48.25],[23,56.75,45.5,62.5,50],[24,59,47.25,65,52],[25,61.25,49,67.5,54],
+          [26,63.5,50.75,69.75,55.75],[27,65.5,52.5,72.25,57.75],[28,67.75,54.25,74.5,59.75],[29,70,56,77,61.5],[30,72.25,57.75,79.5,63.5],
+          [31,74.5,59.5,81.75,65.5],[32,76.5,61.25,84.25,67.25],[33,78.75,63,86.5,69.25],[34,81,64.75,89,71.25],[35,83.25,66.5,91.5,73],
+          [36,85.5,68.25,93.75,75],[37,87.5,70,96.25,77],[38,89.75,71.75,98.5,79],[39,92,73.5,101,80.75],[40,94.25,75.25,103.5,82.75],
+          [41,96.5,77,105.75,84.75],[42,98.5,79,108.25,86.5],[43,100.75,80.75,110.5,88.5],[44,103,82.5,113,90.5],[45,105.25,84.25,115.5,92.25],
+          [46,107.5,86,117.75,94.25],[47,109.5,87.75,120.25,96.25],[48,111.75,89.5,122.5,98],[49,114,91.25,125,100],[50,116.25,93,127.5,102]
+        ];
+        document.getElementById('rows').innerHTML = data.map(function (r) {
+          var cls = r[0] === 5 ? ' class="highlight"' : '';
+          return '<tr' + cls + '><td>' + r[0] + ' km' + (r[0] === 5 ? ' (Route 1)' : '') + '</td>' +
+            '<td class="old">' + r[1].toFixed(2) + '</td><td class="old">' + r[2].toFixed(2) + '</td>' +
+            '<td class="new">&#8369;' + r[3].toFixed(2) + '</td><td class="new">&#8369;' + r[4].toFixed(2) + '</td></tr>';
+        }).join('');
+
+        var img = document.getElementById('matrix-img');
+        var resetBtn = document.getElementById('zoom-reset');
+        var scale = 100;
+        function applyZoom(next) {
+          scale = Math.max(100, Math.min(250, next));
+          if (scale === 100) {
+            img.classList.remove('zoomed');
+            img.style.width = '100%';
+          } else {
+            img.classList.add('zoomed');
+            img.style.width = scale + '%';
+          }
+          resetBtn.textContent = scale + '%';
+        }
+        document.getElementById('zoom-in').addEventListener('click', function () { applyZoom(scale + 50); });
+        document.getElementById('zoom-out').addEventListener('click', function () { applyZoom(scale - 50); });
+        resetBtn.addEventListener('click', function () { applyZoom(100); });
+        img.addEventListener('click', function () { applyZoom(scale === 100 ? 180 : 100); });
+      })();
+    </script>
+  </body>
+</html>

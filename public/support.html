@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>EjeepHero Support — e-Sakay Makati</title>
+    <link rel="icon" href="/icon-192.png" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('ejeephero_theme');
+          var mode = saved === 'light' || saved === 'dark' || saved === 'auto' ? saved : 'auto';
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = mode === 'dark' || (mode === 'auto' && prefersDark);
+          document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+          document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --ink: #0f172a;
+        --muted: #475569;
+        --border: #e2e8f0;
+        --accent: #0066cc;
+        --accent-soft: #eff6ff;
+        --danger-bg: #fef2f2;
+        --danger-border: #dc2626;
+        --danger-ink: #991b1b;
+        --header-bg: #0b1220;
+        --header-ink: #f8fafc;
+        --header-muted: #94a3b8;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #020617;
+          --card: #0f172a;
+          --ink: #f1f5f9;
+          --muted: #94a3b8;
+          --border: #1e293b;
+          --accent: #38bdf8;
+          --accent-soft: rgba(56, 189, 248, 0.12);
+          --danger-bg: rgba(220, 38, 38, 0.14);
+          --danger-border: #ef4444;
+          --danger-ink: #fecaca;
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #020617;
+        --card: #0f172a;
+        --ink: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #1e293b;
+        --accent: #38bdf8;
+        --accent-soft: rgba(56, 189, 248, 0.12);
+        --danger-bg: rgba(220, 38, 38, 0.14);
+        --danger-border: #ef4444;
+        --danger-ink: #fecaca;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+      }
+      header {
+        background: var(--header-bg);
+        color: var(--header-ink);
+        border-bottom: 3px solid #0066cc;
+        padding: 20px 20px 28px;
+      }
+      header .inner, main { max-width: 780px; margin: 0 auto; }
+      .back-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: #7dd3fc;
+        text-decoration: none;
+        font-size: 14px;
+        font-weight: 600;
+        margin-bottom: 14px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: rgba(56, 189, 248, 0.14);
+        border: 1px solid rgba(56, 189, 248, 0.28);
+      }
+      .back-link:hover { background: rgba(56, 189, 248, 0.24); }
+      h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -0.4px; }
+      .meta { color: var(--header-muted); font-size: 14px; margin: 0; }
+      main { padding: 24px 20px 56px; }
+      section {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 20px 22px;
+        margin-bottom: 16px;
+      }
+      h2 { margin: 0 0 10px; font-size: 18px; }
+      p { margin: 0 0 10px; }
+      p:last-child { margin-bottom: 0; }
+      ul { margin: 8px 0 0; padding-left: 20px; }
+      li { margin-bottom: 8px; }
+      a { color: var(--accent); font-weight: 600; text-decoration: none; }
+      a:hover { text-decoration: underline; }
+      .alert {
+        background: var(--danger-bg);
+        border: 1px solid var(--danger-border);
+        border-left: 4px solid var(--danger-border);
+        color: var(--danger-ink);
+        padding: 14px 16px;
+        border-radius: 10px;
+        font-size: 14.5px;
+      }
+      .contact-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+        margin-top: 12px;
+      }
+      .contact-card {
+        background: var(--accent-soft);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px 14px;
+      }
+      .contact-label {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+      .contact-value { font-size: 15px; font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="inner">
+        <a class="back-link" href="/">&larr; Back to EjeepHero</a>
+        <h1>EjeepHero Support</h1>
+        <p class="meta">e-Sakay Makati Route 1 Help Center &middot; Operating Hours: 4:00 AM &ndash; 12:00 MN</p>
+      </div>
+    </header>
+    <main>
+      <section>
+        <h2>Immediate Emergencies &amp; Makati Hotlines</h2>
+        <div class="alert">
+          For life-threatening emergencies, always call directly instead of waiting on an internet connection:
+          <ul>
+            <li><strong>Makati Command Center:</strong> <a href="tel:0288701923">(02) 8870-1923</a> or <strong>168</strong></li>
+            <li><strong>National Emergency Hotline:</strong> <a href="tel:911">911</a></li>
+            <li><strong>Makati City Police:</strong> <a href="tel:0288999014">(02) 8899-9014</a></li>
+            <li><strong>Ospital ng Makati:</strong> <a href="tel:0288826316">(02) 8882-6316</a></li>
+          </ul>
+        </div>
+      </section>
+
+      <section>
+        <h2>Contact e-Sakay Makati Fleet Support</h2>
+        <p>Need help with a route inquiry, fare question, bug report, or driver account approval? Reach our support desk directly:</p>
+        <div class="contact-grid">
+          <div class="contact-card">
+            <div class="contact-label">Email Support</div>
+            <div class="contact-value"><a href="mailto:support@esakay-makati.ph">support@esakay-makati.ph</a></div>
+          </div>
+          <div class="contact-card">
+            <div class="contact-label">Makati Operations Hotline</div>
+            <div class="contact-value"><a href="tel:0288701923">(02) 8870-1923</a></div>
+          </div>
+          <div class="contact-card">
+            <div class="contact-label">Service Corridor</div>
+            <div class="contact-value">Route 1: MRT Buendia &harr; Maysilo Circle</div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Frequently Asked Questions</h2>
+        <ul>
+          <li><strong>Do commuters need to sign in?</strong> No. Live tracking, official stop geofence alerts, the September 28, 2026 LTFRB Fare &amp; Walk-to-Save calculator, HeroBot AI, and SOS cellular SMS all work immediately as a guest.</li>
+          <li><strong>Can I install EjeepHero on iPhone or Android?</strong> Yes. Open EjeepHero in Safari (iOS) or Chrome (Android) and tap <em>Add to Home Screen</em> / <em>Install App</em> for a full-screen PWA experience.</li>
+          <li><strong>Does EjeepHero collect fares or reserve seats?</strong> No. EjeepHero is a real-time commuter guide. Pay the official LTFRB fare directly onboard (bring valid ID for 20% Student, Senior Citizen, or PWD discounts).</li>
+          <li><strong>Why does the map show &ldquo;0 Live&rdquo;?</strong> EjeepHero only displays verified real-time GPS from active drivers on shift and never invents fake vehicles or ETAs.</li>
+          <li><strong>How do driver accounts get approved?</strong> After registering as a Driver on <code>/register</code>, your account enters the supervisor review queue. Contact your Makati e-Sakay supervisor or <a href="mailto:support@esakay-makati.ph">support@esakay-makati.ph</a> to activate your shift access.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Quick Links</h2>
+        <ul>
+          <li><a href="/">Open EjeepHero Live Map</a></li>
+          <li><a href="/fare-matrix">Official September 28, 2026 LTFRB Fare Matrix</a></li>
+          <li><a href="/privacy">Privacy Policy</a></li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>

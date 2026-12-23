@@ -163,20 +163,36 @@ export function PassengerJourneyProvider({ children }: { children: React.ReactNo
   const refreshTransit = useCallback(() => loadTransit(true, foreground && isConnected), [loadTransit, foreground, isConnected]);
   useEffect(() => {
     if (!foreground) return;
-    if (!isConnected || !user?.id) {
+    if (!isConnected) {
       void loadTransit(false, false);
       return () => { transitRequest.current++; };
     }
     let active = true, pending = false, first = true;
     let checking: string | null = null;
+    let lastFleetSig: string | null = null;
+    let lastRouteSig: string | null = null;
+    const fleetSig = (items: VehicleData[]) =>
+      items.length === 0 ? '' : items.map(v => `${v.vehicle_id}:${v.recorded_at ?? ''}:${v.latitude}:${v.longitude}:${v.speed ?? ''}:${v.heading ?? ''}:${v.status ?? ''}:${v.passenger_count ?? ''}`).join('|');
     const refresh = async () => {
-      setNow(Date.now()); if (pending) return;
+      if (lastFleetSig) setNow(Date.now());
+      if (pending) return;
       pending = true;
       try {
         const { routeIds, catalogVersion, vehicles } = await offlineTransit.getPassengerFleetSnapshot();
         if (!active) return;
-        setInService(routeIds);
-        setNow(Date.now()); setFleet(vehicles); setVehicleError('');
+        const nextRouteSig = routeIds ? Array.from(routeIds).sort().join(',') : 'null';
+        const nextFleetSig = fleetSig(vehicles);
+        const hadLive = lastFleetSig !== null && lastFleetSig !== '';
+        if (nextRouteSig !== lastRouteSig) {
+          lastRouteSig = nextRouteSig;
+          setInService(routeIds ? new Set(routeIds) : null);
+        }
+        if (nextFleetSig !== lastFleetSig) {
+          lastFleetSig = nextFleetSig;
+          setFleet(vehicles);
+        }
+        if (vehicles.length > 0 || hadLive) setNow(Date.now());
+        setVehicleError(prev => (prev ? '' : prev));
         observedVersion.current = catalogVersion;
         if (!isCurrentCatalog()) setCatalogPending(true);
         if ((first || confirmedVersion.current !== catalogVersion) && checking !== catalogVersion) {
@@ -187,7 +203,9 @@ export function PassengerJourneyProvider({ children }: { children: React.ReactNo
       }
       catch {
         if (!active) return;
-        setFleet([]); setInService(null); setVehicleError('Vehicle locations unavailable.');
+        if (lastFleetSig !== '') { lastFleetSig = ''; setFleet([]); }
+        if (lastRouteSig !== 'null') { lastRouteSig = 'null'; setInService(null); }
+        setVehicleError(prev => (prev === 'Vehicle locations unavailable.' ? prev : 'Vehicle locations unavailable.'));
         if (first) { first = false; void loadTransit(false, false); }
       }
       finally { pending = false; }
