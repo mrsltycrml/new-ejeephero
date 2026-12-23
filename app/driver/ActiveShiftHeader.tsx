@@ -1,5 +1,6 @@
-import { Bus, CloudOff, Globe, Radio, Sun, Volume2, VolumeX } from 'lucide-react';
+import { CloudOff, Globe, Moon, Shield, Sun, Volume2, VolumeX } from 'lucide-react';
 import { useI18n } from '../core/i18n';
+import { useTheme } from '../core/theme';
 import { navigateTo } from '../core/transitStore';
 import type { GpsFix } from '../core/types';
 import type { ActiveDriverShift } from './driverTypes';
@@ -30,107 +31,132 @@ export function ActiveShiftHeader({
   onRefreshAwakeAndGps,
 }: ActiveShiftHeaderProps) {
   const { lang, setLang, t } = useI18n();
+  const { isDark, setMode } = useTheme();
 
   const accuracyText =
-    gpsFix && Number.isFinite(gpsFix.accuracy) ? `±${Math.round(gpsFix.accuracy)}\u00A0m` : null;
+    gpsFix && Number.isFinite(gpsFix.accuracy) ? `±${Math.round(gpsFix.accuracy)}m` : null;
 
-  const publishText =
+  const ageText =
     publishAgeSeconds != null
-      ? t(`${publishAgeSeconds}s ago`, `${publishAgeSeconds}s nakalipas`)
+      ? `${publishAgeSeconds}s`
       : gpsFix
-        ? t('Syncing…', 'Nagsi-sync…')
-        : t('Waiting GPS', 'Walang GPS');
+        ? '…'
+        : t('No GPS', 'GPS');
+
+  const statusTitle = [
+    `${shift.body_number} · ${shift.plate_number}`,
+    routeName,
+    wakeLockActive ? t('Screen awake', 'Gising screen') : t('Tap to keep awake', 'I-tap para gising'),
+    accuracyText ? `GPS ${accuracyText}` : t('Waiting GPS', 'Walang GPS'),
+  ].join(' · ');
 
   return (
-    <header className="safe-pt sticky top-0 z-30 space-y-2.5 border-b border-slate-800/90 bg-slate-950/95 px-4 py-3 backdrop-blur">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 ring-1 ring-emerald-400/40 text-emerald-300">
-            <Bus className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-sm font-extrabold text-slate-50 leading-tight truncate">
-              {shift.body_number} ·{' '}
-              <span className="font-mono text-sky-300">{shift.plate_number}</span>
-            </h1>
-            <p className="text-[11px] text-slate-400 truncate">{routeName}</p>
-          </div>
-        </div>
+    <header className="safe-pt sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-slate-200/80 bg-white/90 px-3 py-2 backdrop-blur-xl dark:border-slate-800/90 dark:bg-slate-950/90">
+      <div className="flex min-w-0 items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onRefreshAwakeAndGps}
+          title={statusTitle}
+          aria-label={statusTitle}
+          className={`inline-flex min-h-11 min-w-0 touch-manipulation items-center gap-2 rounded-full border px-3 text-left transition active:scale-[0.97] ${
+            gpsFix
+              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-100'
+              : 'border-amber-500/45 bg-amber-500/10 text-amber-800 dark:bg-amber-500/15 dark:text-amber-100'
+          }`}
+        >
+          <span
+            className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+              gpsFix ? 'bg-emerald-500 animate-pulse dark:bg-emerald-400' : 'bg-amber-500 dark:bg-amber-400'
+            }`}
+            aria-hidden="true"
+          />
+          <span className="truncate text-sm font-black tracking-tight text-slate-900 dark:text-slate-50">
+            {shift.body_number}
+          </span>
+          <span className="hidden truncate font-mono text-xs font-semibold text-slate-500 sm:inline dark:text-slate-400">
+            {shift.plate_number}
+          </span>
+          <span className="shrink-0 text-[11px] font-bold tabular-nums opacity-85">
+            {ageText}
+          </span>
+          {accuracyText && (
+            <span className="hidden shrink-0 text-[11px] font-semibold tabular-nums text-slate-500 sm:inline dark:text-slate-400">
+              {accuracyText}
+            </span>
+          )}
+        </button>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {onToggleAudioMuted && (
-            <button
-              type="button"
-              aria-pressed={audioMuted}
-              aria-label={audioMuted ? t('Unmute cockpit sounds', 'Buksan ang tunog') : t('Mute cockpit sounds', 'I-mute ang tunog')}
-              onClick={onToggleAudioMuted}
-              className={`inline-flex items-center justify-center rounded-lg border px-2 py-1.5 text-[11px] font-bold transition ${
-                audioMuted
-                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-200'
-                  : 'border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800'
-              }`}
-            >
-              {audioMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5 text-emerald-400" />}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setLang(lang === 'en' ? 'fil' : 'en')}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-[11px] font-bold text-slate-200 hover:bg-slate-800"
+        {queuedFixCount > 0 && (
+          <span
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-amber-500/50 bg-amber-500/15 px-2.5 text-xs font-bold tabular-nums text-amber-800 dark:bg-amber-500/20 dark:text-amber-200"
+            aria-label={t(`${queuedFixCount} queued GPS fixes`, `${queuedFixCount} naka-queue`)}
+            title={t(`Queued: ${queuedFixCount}`, `Naka-queue: ${queuedFixCount}`)}
           >
-            <Globe className="h-3.5 w-3.5 text-sky-400" />
-            <span>{lang === 'en' ? 'EN' : 'FIL'}</span>
-          </button>
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => navigateTo('/supervisor')}
-              className="rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-2 py-1.5 text-[11px] font-bold text-indigo-200"
-            >
-              {t('Ops', 'Ops')}
-            </button>
-          )}
-        </div>
+            <CloudOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{queuedFixCount}</span>
+          </span>
+        )}
       </div>
 
-      {/* Prominent Screen Awake · GPS Live Pill + Offline Buffer + Publish Age */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1">
+        {onToggleAudioMuted && (
           <button
             type="button"
-            onClick={onRefreshAwakeAndGps}
-            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold ${
-              gpsFix
-                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
-                : 'border-amber-500/40 bg-amber-500/15 text-amber-200'
+            aria-pressed={audioMuted}
+            aria-label={
+              audioMuted
+                ? t('Unmute cockpit sounds', 'Buksan ang tunog')
+                : t('Mute cockpit sounds', 'I-mute ang tunog')
+            }
+            onClick={onToggleAudioMuted}
+            className={`inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border transition active:scale-[0.97] ${
+              audioMuted
+                ? 'border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-200'
+                : 'border-slate-200 bg-slate-100/90 text-emerald-600 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-900 dark:text-emerald-400 dark:hover:bg-slate-800'
             }`}
           >
-            <span
-              className={`h-2 w-2 rounded-full ${
-                gpsFix ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
-              }`}
-            />
-            <Sun className="h-3.5 w-3.5 shrink-0" />
-            <span>
-              {wakeLockActive
-                ? t('Screen Awake · GPS Live', 'Gising ang Screen · GPS Live')
-                : t('Keep Screen On · GPS Live', 'Panatilihing Bukas · GPS Live')}
-            </span>
+            {audioMuted ? (
+              <VolumeX className="h-4.5 w-4.5" aria-hidden="true" />
+            ) : (
+              <Volume2 className="h-4.5 w-4.5" aria-hidden="true" />
+            )}
           </button>
+        )}
 
-          {queuedFixCount > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/50 bg-amber-500/20 px-2.5 py-1 text-[11px] font-bold tabular-nums text-amber-200">
-              <CloudOff className="h-3 w-3 shrink-0" />
-              <span>{t(`Buffered: ${queuedFixCount}`, `Naka-queue: ${queuedFixCount}`)}</span>
-            </span>
+        <button
+          type="button"
+          onClick={() => setMode(isDark ? 'light' : 'dark')}
+          aria-label={isDark ? t('Light theme', 'Maliwanag') : t('Dark theme', 'Madilim')}
+          title={isDark ? t('Light theme', 'Maliwanag') : t('Dark theme', 'Madilim')}
+          className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-slate-200 bg-slate-100/90 text-slate-700 transition hover:bg-slate-200 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+        >
+          {isDark ? (
+            <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
+          ) : (
+            <Moon className="h-4 w-4 text-slate-700" aria-hidden="true" />
           )}
-        </div>
+        </button>
 
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tabular-nums text-slate-300">
-          <Radio className="h-3.5 w-3.5 text-sky-400" />
-          <span>{publishText}</span>
-          {accuracyText && <span className="text-slate-500">({accuracyText})</span>}
-        </span>
+        <button
+          type="button"
+          onClick={() => setLang(lang === 'en' ? 'fil' : 'en')}
+          aria-label={t('Switch language', 'Palitan ang wika')}
+          className="inline-flex min-h-11 touch-manipulation items-center gap-1 rounded-xl border border-slate-200 bg-slate-100/90 px-2 text-xs font-bold text-slate-800 transition hover:bg-slate-200 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+        >
+          <Globe className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+          <span>{lang === 'en' ? 'EN' : 'FIL'}</span>
+        </button>
+
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => navigateTo('/supervisor')}
+            aria-label={t('Supervisor', 'Ops')}
+            className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-indigo-400/40 bg-indigo-500/15 text-indigo-700 transition hover:bg-indigo-500/25 active:scale-[0.97] dark:text-indigo-200"
+          >
+            <Shield className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
       </div>
     </header>
   );

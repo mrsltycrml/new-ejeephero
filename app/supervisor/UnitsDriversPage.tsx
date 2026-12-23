@@ -50,19 +50,13 @@ export function UnitsDriversPage({ drivers, onDriversChanged }: UnitsDriversPage
   const statusTone = (status: string) => (status === 'approved' ? 'green' : status === 'pending' ? 'amber' : 'red');
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title={t('Units & Drivers', 'Mga Yunit at Drayber')}
-        subtitle={t(
-          'Approve pending driver registrations and maintain the official Makati e-Sakay fleet registry.',
-          'Aprubahan ang mga naghihintay na drayber at pamahalaan ang opisyal na talaan ng e-jeep.',
-        )}
-      />
+    <div className="space-y-4">
+      <PageHeader title={t('Fleet & Staff', 'Flota at Tauhan')} />
 
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
       <Card
-        title={t('Driver Accounts', 'Mga Account ng Drayber')}
+        title={t('Drivers', 'Mga Drayber')}
         actions={
           <Segmented<DriverFilter>
             label={t('Filter drivers', 'Salain ang drayber')}
@@ -70,7 +64,7 @@ export function UnitsDriversPage({ drivers, onDriversChanged }: UnitsDriversPage
             onChange={setDriverFilter}
             options={[
               { value: 'all', label: `${t('All', 'Lahat')} (${drivers.length})` },
-              { value: 'pending', label: t('Pending', 'Naghihintay') },
+              { value: 'pending', label: t('Pending', 'Review') },
               { value: 'approved', label: t('Approved', 'Aprubado') },
               { value: 'suspended', label: t('Suspended', 'Suspindido') },
             ]}
@@ -79,13 +73,13 @@ export function UnitsDriversPage({ drivers, onDriversChanged }: UnitsDriversPage
         className="overflow-hidden [&>div:last-child]:p-0"
       >
         {filteredDrivers.length === 0 ? (
-          <EmptyState>{t('No driver accounts in this filter.', 'Walang drayber sa filter na ito.')}</EmptyState>
+          <EmptyState>{t('No drivers', 'Walang drayber')}</EmptyState>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">
               <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/50">
                 <tr>
-                  <th className={thClass}>{t('Driver Name', 'Pangalan')}</th>
+                  <th className={thClass}>{t('Driver', 'Drayber')}</th>
                   <th className={thClass}>{t('Email', 'Email')}</th>
                   <th className={thClass}>{t('Status', 'Estado')}</th>
                   <th className={thClass}>{t('Action', 'Aksyon')}</th>
@@ -95,20 +89,32 @@ export function UnitsDriversPage({ drivers, onDriversChanged }: UnitsDriversPage
                 {filteredDrivers.map(d => (
                   <tr key={d.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
                     <td className={`${tdClass} font-semibold text-slate-900 dark:text-slate-50`}>
-                      {d.full_name || t('Unnamed Driver', 'Walang Pangalan')}
+                      {d.full_name || t('Unnamed', 'Walang Pangalan')}
                     </td>
                     <td className={tdClass}>{d.email || '—'}</td>
                     <td className={tdClass}><Badge tone={statusTone(d.status)}>{d.status}</Badge></td>
                     <td className={tdClass}>
                       <div className="flex flex-wrap gap-1.5">
                         {d.status !== 'approved' && (
-                          <Button variant="success" size="sm" disabled={driverBusyId === d.id} onClick={() => void handleDriverStatus(d, true)}>
+                          <Button
+                            variant="success"
+                            size="sm"
+                            disabled={driverBusyId === d.id}
+                            onClick={() => void handleDriverStatus(d, true)}
+                            className="min-h-10 touch-manipulation active:scale-[0.97]"
+                          >
                             <UserCheck className="h-3.5 w-3.5" />
                             <span>{t('Approve', 'Aprubahan')}</span>
                           </Button>
                         )}
                         {d.status !== 'suspended' && (
-                          <Button variant="danger" size="sm" disabled={driverBusyId === d.id} onClick={() => void handleDriverStatus(d, false)}>
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            disabled={driverBusyId === d.id}
+                            onClick={() => void handleDriverStatus(d, false)}
+                            className="min-h-10 touch-manipulation active:scale-[0.97]"
+                          >
                             <UserX className="h-3.5 w-3.5" />
                             <span>{t('Suspend', 'Suspendihin')}</span>
                           </Button>

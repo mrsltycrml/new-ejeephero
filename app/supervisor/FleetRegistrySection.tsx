@@ -110,27 +110,27 @@ export function FleetRegistrySection({ onNotice }: FleetRegistrySectionProps) {
 
   return (
     <Card
-      title={t('Fleet Registry Units', 'Talaan ng Mga E-Jeep')}
+      title={t('Fleet Units', 'Mga Yunit')}
       actions={
-        <Button variant="primary" size="sm" onClick={openAdd}>
+        <Button variant="primary" size="sm" onClick={openAdd} className="min-h-10 touch-manipulation active:scale-[0.97]">
           <Plus className="h-3.5 w-3.5" />
-          <span>{t('Add Unit', 'Magdagdag ng Yunit')}</span>
+          <span>{t('Add Unit', 'Dagdag')}</span>
         </Button>
       }
     >
       {formOpen && (
-        <form onSubmit={handleSave} className="mb-5 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/50 md:grid-cols-2 lg:grid-cols-3">
-          <input value={form.body_number} onChange={e => setForm(f => ({ ...f, body_number: e.target.value }))} placeholder={t('Body Number (e.g. EJEEP-01)', 'Body Number')} required className={inputClass} />
-          <input value={form.plate_number} onChange={e => setForm(f => ({ ...f, plate_number: e.target.value }))} placeholder={t('Plate Number (e.g. NBO-4821)', 'Plaka')} className={inputClass} />
-          <input value={form.route_name} onChange={e => setForm(f => ({ ...f, route_name: e.target.value }))} placeholder={t('Route Name', 'Ruta')} className={inputClass} />
-          <input value={form.assigned_driver} onChange={e => setForm(f => ({ ...f, assigned_driver: e.target.value }))} placeholder={t('Assigned Driver (optional)', 'Nakatalagang Drayber')} className={inputClass} />
-          <input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} placeholder={t('Notes (optional)', 'Tala')} className={inputClass} />
+        <form onSubmit={handleSave} className="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-700 dark:bg-slate-800/50 md:grid-cols-2 lg:grid-cols-3">
+          <input value={form.body_number} onChange={e => setForm(f => ({ ...f, body_number: e.target.value }))} placeholder={t('Body #', 'Body #')} required className={`${inputClass} min-h-10`} />
+          <input value={form.plate_number} onChange={e => setForm(f => ({ ...f, plate_number: e.target.value }))} placeholder={t('Plate #', 'Plaka')} className={`${inputClass} min-h-10`} />
+          <input value={form.route_name} onChange={e => setForm(f => ({ ...f, route_name: e.target.value }))} placeholder={t('Route', 'Ruta')} className={`${inputClass} min-h-10`} />
+          <input value={form.assigned_driver} onChange={e => setForm(f => ({ ...f, assigned_driver: e.target.value }))} placeholder={t('Driver', 'Drayber')} className={`${inputClass} min-h-10`} />
+          <input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} placeholder={t('Notes', 'Tala')} className={`${inputClass} min-h-10`} />
           <div className="flex items-center gap-2">
-            <Button type="submit" variant="primary" size="sm" disabled={saving}>
+            <Button type="submit" variant="primary" size="sm" disabled={saving} className="min-h-10 touch-manipulation active:scale-[0.97]">
               <Check className="h-3.5 w-3.5" />
-              <span>{saving ? t('Saving…', 'Sine-save…') : editingId ? t('Update', 'I-update') : t('Save Unit', 'I-save')}</span>
+              <span>{saving ? t('Saving…', 'Saving…') : editingId ? t('Update', 'Update') : t('Save', 'I-save')}</span>
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setFormOpen(false)}>
+            <Button variant="ghost" size="sm" onClick={() => setFormOpen(false)} className="min-h-10 touch-manipulation active:scale-[0.97]">
               <X className="h-3.5 w-3.5" />
               <span>{t('Cancel', 'Kanselahin')}</span>
             </Button>
@@ -139,9 +139,9 @@ export function FleetRegistrySection({ onNotice }: FleetRegistrySectionProps) {
       )}
 
       {loading ? (
-        <EmptyState>{t('Loading registered fleet units…', 'Kinukuha ang talaan ng yunit…')}</EmptyState>
+        <EmptyState>{t('Loading…', 'Kinukuha…')}</EmptyState>
       ) : units.length === 0 ? (
-        <EmptyState>{t('No active fleet registry units yet.', 'Wala pang nakarehistrong yunit.')}</EmptyState>
+        <EmptyState>{t('No units', 'Walang yunit')}</EmptyState>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
@@ -150,26 +150,26 @@ export function FleetRegistrySection({ onNotice }: FleetRegistrySectionProps) {
                 <th className={thClass}>{t('Body #', 'Body #')}</th>
                 <th className={thClass}>{t('Plate #', 'Plaka')}</th>
                 <th className={thClass}>{t('Route', 'Ruta')}</th>
-                <th className={thClass}>{t('Assigned Driver', 'Drayber')}</th>
+                <th className={thClass}>{t('Driver', 'Drayber')}</th>
                 <th className={thClass}>{t('Notes', 'Tala')}</th>
-                <th className={thClass}>{t('Actions', 'Aksyon')}</th>
+                <th className={thClass}>{t('Action', 'Aksyon')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {units.map(u => (
                 <tr key={u.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
-                  <td className={`${tdClass} font-bold text-slate-900 dark:text-slate-50`}>{u.body_number}</td>
+                  <td className={`${tdClass} font-bold tabular-nums text-slate-900 dark:text-slate-50`}>{u.body_number}</td>
                   <td className={`${tdClass} font-mono text-xs`}>{u.plate_number || '—'}</td>
                   <td className={tdClass}>{u.route_name}</td>
                   <td className={tdClass}>{u.assigned_driver || '—'}</td>
                   <td className={`${tdClass} text-xs text-slate-500`}>{u.notes || '—'}</td>
                   <td className={tdClass}>
                     <div className="flex gap-1.5">
-                      <Button variant="secondary" size="sm" onClick={() => openEdit(u)}>
+                      <Button variant="secondary" size="sm" onClick={() => openEdit(u)} className="min-h-10 touch-manipulation active:scale-[0.97]">
                         <Pencil className="h-3.5 w-3.5" />
                         <span>{t('Edit', 'I-edit')}</span>
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => void handleArchive(u)} className="text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10">
+                      <Button variant="ghost" size="sm" onClick={() => void handleArchive(u)} className="min-h-10 touch-manipulation text-red-600 hover:bg-red-50 active:scale-[0.97] dark:text-red-400 dark:hover:bg-red-500/10">
                         <Trash2 className="h-3.5 w-3.5" />
                         <span>{t('Archive', 'Tanggalin')}</span>
                       </Button>

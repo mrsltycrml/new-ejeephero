@@ -24,6 +24,12 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
 }
 
 .safe-pt {
@@ -32,6 +38,24 @@
 
 .safe-pb {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+}
+
+/* Life360 marker & tactile polish */
+.life360-bubble-shadow {
+  filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.28));
+}
+
+.life360-bubble-shadow-alert {
+  filter: drop-shadow(0 4px 10px rgba(220, 38, 38, 0.42));
+}
+
+.life360-tap {
+  touch-action: manipulation;
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.life360-tap:active {
+  transform: scale(0.97);
 }
 
 /* MapLibre GL dark-mode control polish */
@@ -79,6 +103,36 @@
   scrollbar-width: thin;
 }
 
+/* Respect reduced motion without overriding MapLibre marker translate transforms */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  .animate-ping,
+  .animate-pulse,
+  .animate-bounce {
+    animation: none !important;
+  }
+
+  .animate-ping {
+    opacity: 0.35;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  .life360-tap:active {
+    transform: none !important;
+  }
+}
+
 /* Executive Print / Save PDF report styling */
 @media print {
   @page {
@@ -119,4 +173,3 @@
     break-inside: avoid;
   }
 }
-

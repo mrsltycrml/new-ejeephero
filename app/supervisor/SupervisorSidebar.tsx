@@ -48,12 +48,12 @@ export function SupervisorSidebar({
     badge?: number | string;
     tone?: keyof typeof BADGE_TONES;
   }> = [
-    { id: 'map', label: t('Live Fleet Map', 'Live na Mapa ng Flota'), icon: Map, badge: counts.activeUnits || undefined, tone: 'blue' },
-    { id: 'incidents', label: t('SOS & Incidents', 'SOS at Insidente'), icon: ShieldAlert, badge: counts.openIncidents || undefined, tone: 'red' },
-    { id: 'compliance', label: t('Trip-Cutting & Speed Log', 'Log ng Bilis at Ruta'), icon: Gauge, badge: counts.pendingViolations || undefined, tone: 'amber' },
-    { id: 'scorecards', label: t('Safety Scorecards', 'Marka sa Kaligtasan'), icon: Award },
-    { id: 'roster', label: t('Units & Drivers', 'Mga Yunit at Drayber'), icon: Bus, badge: counts.pendingDrivers || undefined, tone: 'blue' },
-    { id: 'qalab', label: t('QA & Defense Lab', 'QA at Defense Lab'), icon: FlaskConical, badge: 'LAB', tone: 'violet' },
+    { id: 'map', label: t('Fleet Map', 'Mapa'), icon: Map, badge: counts.activeUnits || undefined, tone: 'blue' },
+    { id: 'incidents', label: t('SOS Inbox', 'SOS'), icon: ShieldAlert, badge: counts.openIncidents || undefined, tone: 'red' },
+    { id: 'compliance', label: t('Speed & Cuts', 'Bilis & Putol'), icon: Gauge, badge: counts.pendingViolations || undefined, tone: 'amber' },
+    { id: 'scorecards', label: t('Scorecards', 'Marka'), icon: Award },
+    { id: 'roster', label: t('Fleet & Staff', 'Flota'), icon: Bus, badge: counts.pendingDrivers || undefined, tone: 'blue' },
+    { id: 'qalab', label: t('Test Lab', 'Test Lab'), icon: FlaskConical, badge: 'LAB', tone: 'violet' },
   ];
 
   const themes: Array<{ value: ThemeMode; label: string; icon: typeof Sun }> = [
@@ -65,29 +65,29 @@ export function SupervisorSidebar({
   const sidebarBody = (
     <aside
       aria-label={t('Supervisor navigation', 'Nabigasyon ng superbisor')}
-      className="flex h-full w-[248px] shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+      className="flex h-full w-[240px] shrink-0 flex-col border-r border-slate-200/80 bg-white/95 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-900/95"
     >
-      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4 dark:border-slate-800">
+      <div className="flex items-center justify-between border-b border-slate-100 px-3.5 py-3.5 dark:border-slate-800">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0066CC] text-white shadow-sm">
             <Compass className="h-5 w-5" />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-slate-50">EjeepHero Ops</p>
-            <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">e-Sakay · Makati Route 1</p>
+            <p className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-slate-50">EjeepHero</p>
+            <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">Makati Route 1</p>
           </div>
         </div>
         <button
           type="button"
           aria-label={t('Close sidebar', 'Isara ang sidebar')}
           onClick={onCloseDrawer}
-          className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 lg:hidden"
+          className="inline-flex h-10 w-10 touch-manipulation items-center justify-center rounded-xl text-slate-500 transition-transform hover:bg-slate-100 active:scale-[0.97] dark:text-slate-400 dark:hover:bg-slate-800 lg:hidden"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-3">
+      <nav className="flex-1 space-y-1 overflow-y-auto px-2.5 py-3">
         {navItems.map(item => {
           const Icon = item.icon;
           const active = activePage === item.id;
@@ -98,7 +98,7 @@ export function SupervisorSidebar({
               onClick={() => { onSelectPage(item.id); onCloseDrawer(); }}
               aria-current={active ? 'page' : undefined}
               className={cx(
-                'flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors',
+                'flex min-h-11 w-full touch-manipulation items-center justify-between gap-2 rounded-xl px-3 text-left text-sm font-semibold transition-all active:scale-[0.97]',
                 active
                   ? 'bg-[#0066CC] text-white shadow-sm'
                   : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/80',
@@ -106,7 +106,7 @@ export function SupervisorSidebar({
             >
               <span className="flex min-w-0 items-center gap-2.5">
                 <Icon className={cx('h-4 w-4 shrink-0', active ? 'text-white' : 'text-slate-500 dark:text-slate-400')} />
-                <span className="leading-snug">{item.label}</span>
+                <span className="truncate">{item.label}</span>
               </span>
               {item.badge !== undefined && (
                 <span className={cx('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums', active ? 'bg-white/20 text-white' : BADGE_TONES[item.tone ?? 'blue'])}>
@@ -118,10 +118,10 @@ export function SupervisorSidebar({
         })}
       </nav>
 
-      <div className="space-y-3 border-t border-slate-100 px-3 py-3 dark:border-slate-800">
+      <div className="space-y-2.5 border-t border-slate-100 px-2.5 py-3 dark:border-slate-800">
         <InstallAppCard roleLabel="Supervisor" compact />
 
-        <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
           {themes.map(th => {
             const Icon = th.icon;
             return (
@@ -130,13 +130,13 @@ export function SupervisorSidebar({
                 type="button"
                 onClick={() => setMode(th.value)}
                 className={cx(
-                  'inline-flex items-center justify-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-semibold transition-colors',
+                  'inline-flex min-h-9 touch-manipulation items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-semibold transition-all active:scale-[0.97]',
                   mode === th.value
                     ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-slate-50'
                     : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200',
                 )}
               >
-                <Icon className="h-3 w-3 shrink-0" />
+                <Icon className="h-3.5 w-3.5 shrink-0" />
                 <span>{th.label}</span>
               </button>
             );
@@ -144,14 +144,14 @@ export function SupervisorSidebar({
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+          <div className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
             {(['en', 'fil'] as const).map(code => (
               <button
                 key={code}
                 type="button"
                 onClick={() => setLang(code)}
                 className={cx(
-                  'rounded-md px-2.5 py-1 text-[11px] font-bold uppercase transition-colors',
+                  'min-h-8 touch-manipulation rounded-lg px-2.5 text-[11px] font-bold uppercase transition-all active:scale-[0.97]',
                   lang === code ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-slate-50' : 'text-slate-500 dark:text-slate-400',
                 )}
               >
@@ -162,15 +162,15 @@ export function SupervisorSidebar({
           <button
             type="button"
             onClick={() => navigateTo('/')}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#0066CC] hover:underline dark:text-blue-400"
+            className="inline-flex min-h-10 touch-manipulation items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[#0066CC] transition-transform hover:bg-blue-50 active:scale-[0.97] dark:text-blue-400 dark:hover:bg-blue-950/50"
           >
             <span>{t('Commuter', 'Pasahero')}</span>
             <ExternalLink className="h-3 w-3" />
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-x-3 gap-y-1 px-1 text-[11px] text-slate-500 dark:text-slate-400">
-          <a href="/fare-matrix" className="hover:text-[#0066CC]">{t('Fare Matrix', 'Taripa')}</a>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 px-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          <a href="/fare-matrix" className="hover:text-[#0066CC]">{t('Fares', 'Taripa')}</a>
           <a href="/privacy" className="hover:text-[#0066CC]">{t('Privacy', 'Privacy')}</a>
           <a href="/support" className="hover:text-[#0066CC]">{t('Support', 'Suporta')}</a>
         </div>
@@ -189,7 +189,7 @@ export function SupervisorSidebar({
             onClick={onSignOut}
             title={t('Sign out', 'Mag-sign out')}
             aria-label={t('Sign out', 'Mag-sign out')}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 hover:text-red-600 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-red-400"
+            className="inline-flex h-10 w-10 shrink-0 touch-manipulation items-center justify-center rounded-xl text-slate-500 transition-all hover:bg-slate-200 hover:text-red-600 active:scale-[0.97] dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-red-400"
           >
             <LogOut className="h-4 w-4" />
           </button>

@@ -43,20 +43,23 @@ export function TrustedContactsSection({
   }
 
   return (
-    <section className="space-y-3" aria-label={t('Trusted Emergency Contacts', 'Mga Pinagkakatiwalaang Kontak')}>
+    <section className="space-y-3" aria-label={t('SOS Contacts', 'SOS Kontak')}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <UserCheck className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-            {t('Trusted SOS Contacts', 'Mga SOS Kontak')} ({contacts.length}/{MAX_TRUSTED_CONTACTS})
+          <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400">
+            {t('SOS Contacts', 'SOS Kontak')}
           </h3>
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            {contacts.length}/{MAX_TRUSTED_CONTACTS}
+          </span>
         </div>
-        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
           {syncing
-            ? t('Syncing…', 'Nagsi-sync…')
+            ? t('Syncing…', 'Syncing…')
             : user
-              ? t('Synced to account', 'Naka-sync sa account')
-              : t('Saved on device', 'Naka-save sa device')}
+              ? t('Synced', 'Synced')
+              : t('Device', 'Device')}
         </span>
       </div>
 
@@ -65,10 +68,10 @@ export function TrustedContactsSection({
           {contacts.map((c) => (
             <li
               key={c.phone_number}
-              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/70"
+              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/80 pl-3 pr-1 py-1 dark:border-slate-800 dark:bg-slate-900/70"
             >
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+              <div className="min-w-0 py-1">
+                <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
                   {c.contact_name}
                 </p>
                 <p className="flex items-center gap-1 text-xs tabular-nums text-slate-500 dark:text-slate-400">
@@ -80,7 +83,7 @@ export function TrustedContactsSection({
                 type="button"
                 onClick={() => void onRemove(c.phone_number)}
                 aria-label={`${t('Remove', 'Alisin')} ${c.contact_name}`}
-                className="rounded-lg p-2 text-slate-500 transition hover:bg-red-50 hover:text-red-600 dark:text-slate-400 dark:hover:bg-red-950/60 dark:hover:text-red-400"
+                className="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-lg text-slate-500 transition active:scale-[0.97] hover:bg-red-50 hover:text-red-600 dark:text-slate-400 dark:hover:bg-red-950/60 dark:hover:text-red-400"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -88,11 +91,8 @@ export function TrustedContactsSection({
           ))}
         </ul>
       ) : (
-        <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-400">
-          {t(
-            'Add up to 5 Philippine mobile numbers to receive your cellular SOS alert with GPS & unit plate.',
-            'Magdagdag ng hanggang 5 numero sa Pilipinas para makatanggap ng cellular SOS na may GPS at plaka.',
-          )}
+        <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50/50 px-3 py-2 text-xs font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-400">
+          {t('Up to 5 PH numbers', 'Hanggang 5 numero')}
         </p>
       )}
 
@@ -103,9 +103,9 @@ export function TrustedContactsSection({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={t('Contact name', 'Pangalan')}
+              placeholder={t('Name', 'Pangalan')}
               maxLength={80}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             />
             <input
               type="tel"
@@ -114,17 +114,17 @@ export function TrustedContactsSection({
               onChange={(e) => setPhone(e.target.value)}
               placeholder="0917 123 4567"
               maxLength={24}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base tabular-nums text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base tabular-nums text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             />
           </div>
-          {error && <p className="text-xs font-medium text-red-600 dark:text-red-400">{error}</p>}
+          {error && <p className="text-xs font-semibold text-red-600 dark:text-red-400">{error}</p>}
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white transition active:scale-[0.98] hover:bg-blue-700 disabled:opacity-60"
+            className="inline-flex min-h-11 w-full touch-manipulation items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-sm font-bold text-white transition active:scale-[0.97] hover:bg-blue-700 disabled:opacity-60"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            {t('Add Trusted Contact', 'Magdagdag ng Kontak')}
+            {t('Add Contact', 'Magdagdag')}
           </button>
         </form>
       )}

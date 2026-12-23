@@ -150,61 +150,69 @@ export function QaScenarioSimulator({ routes, stops, onDataMutated }: QaScenario
       title={
         <span className="inline-flex items-center gap-2">
           <FlaskConical className="h-4 w-4 text-violet-600 dark:text-violet-400" />
-          <span>{t('A. Indoor Classroom Defense Scenario Simulator (TEST-01)', 'A. Defense Scenario Simulator (TEST-01)')}</span>
-          <Badge tone="violet">[SUPERVISOR TEST LAB]</Badge>
+          <span>{t('Scenario Simulator', 'Scenario Simulator')}</span>
+          <Badge tone="violet">TEST-01</Badge>
         </span>
       }
       actions={
         running && (
-          <Button variant="secondary" size="sm" onClick={() => { abortRef.current = true; }}>
+          <Button variant="secondary" size="sm" onClick={() => { abortRef.current = true; }} className="min-h-10 touch-manipulation active:scale-[0.97]">
             <Square className="h-3 w-3" />
-            <span>{t('Stop Run', 'Ihinto')}</span>
+            <span>{t('Stop', 'Ihinto')}</span>
           </Button>
         )
       }
     >
       <div className="space-y-4">
-        <p className="text-xs text-slate-600 dark:text-slate-400">
-          {t(
-            'Streams Route 1 telemetry under TEST-01 (Plate TEST-LAB). Regular commuter views automatically hide TEST-* units — open /?qa=1 or /?unit=TEST-01 on commuter devices during demos. Always Dismiss (never Confirm) TEST-01 trip-cut rows.',
-            'Nagpapadala ng Route 1 telemetry gamit ang TEST-01. Nakatago ang TEST-* sa regular na pasahero — buksan ang /?qa=1 o /?unit=TEST-01 kapag demo. Laging i-Dismiss ang TEST-01 rows.',
-          )}
-        </p>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 font-mono font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            /?qa=1
+          </span>
+          <span className="rounded-full bg-amber-50 px-2.5 py-1 font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+            {t('Dismiss TEST-01 rows', 'I-Dismiss ang TEST-01')}
+          </span>
+        </div>
 
         {error && <Notice tone="red">{error}</Notice>}
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          <div className="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
-            <Badge tone="green">1 · Life360 Replay</Badge>
-            <h3 className="mt-2 text-sm font-bold text-slate-900 dark:text-slate-50">{t('Normal Route 1 Approach', 'Normal na Biyahe')}</h3>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('Smoothly streams interpolated Route 1 steps (0–19 km/h with bearings & trail) for live Life360 tracking & ETA.', 'Nagpapadala ng tuloy-tuloy na GPS steps sa Route 1 (0–19 km/h na may direksyon at bakas) para sa live Life360 tracking.')}</p>
-            <Button variant="primary" size="sm" className="mt-3 w-full" disabled={running !== null} onClick={() => void runNormalApproach()}>
+          <div className="flex flex-col justify-between rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+            <div>
+              <Badge tone="green">1 · Replay</Badge>
+              <h3 className="mt-2 text-sm font-bold text-slate-900 dark:text-slate-50">{t('Route 1 Approach', 'Normal na Biyahe')}</h3>
+              <p className="mt-0.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">0–19 km/h · {t('live trail', 'live bakas')}</p>
+            </div>
+            <Button variant="primary" size="sm" className="mt-3 min-h-11 w-full touch-manipulation active:scale-[0.97]" disabled={running !== null} onClick={() => void runNormalApproach()}>
               <Play className="h-3.5 w-3.5" />
-              <span>{running === 'normal' ? t('Streaming…', 'Nagpapadala…') : t('Run Approach', 'Patakbuhin')}</span>
+              <span>{running === 'normal' ? t('Running…', 'Tumatakbo…') : t('Run QA', 'Patakbuhin')}</span>
             </Button>
           </div>
-          <div className="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
-            <Badge tone="red">2 · 27 km/h Spike</Badge>
-            <h3 className="mt-2 text-sm font-bold text-slate-900 dark:text-slate-50">{t('Overspeeding 27 km/h Spike', 'Sobrang Bilis 27 km/h')}</h3>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('Publishes 27 km/h fixes + speed_events row so pulsing red pin & deduction trigger live.', 'Nagpapadala ng 27 km/h + speed_events para sa pulang marker at bawas marka.')}</p>
-            <Button variant="danger" size="sm" className="mt-3 w-full" disabled={running !== null} onClick={() => void runOverspeedSpike()}>
+          <div className="flex flex-col justify-between rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+            <div>
+              <Badge tone="red">2 · Spike</Badge>
+              <h3 className="mt-2 text-sm font-bold text-slate-900 dark:text-slate-50">{t('Overspeed 27 km/h', 'Bilis 27 km/h')}</h3>
+              <p className="mt-0.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">27 km/h · -5 pts</p>
+            </div>
+            <Button variant="danger" size="sm" className="mt-3 min-h-11 w-full touch-manipulation active:scale-[0.97]" disabled={running !== null} onClick={() => void runOverspeedSpike()}>
               <Zap className="h-3.5 w-3.5" />
-              <span>{running === 'overspeed' ? t('Triggering…', 'Pinatatakbo…') : t('Trigger 27 km/h', 'I-trigger 27 km/h')}</span>
+              <span>{running === 'overspeed' ? t('Running…', 'Tumatakbo…') : t('Run Spike', 'I-trigger')}</span>
             </Button>
           </div>
-          <div className="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
-            <Badge tone="amber">3 · Mid-Route End</Badge>
-            <h3 className="mt-2 text-sm font-bold text-slate-900 dark:text-slate-50">{t('Trip-Cutting Mid-Route End', 'Putol na Biyahe')}</h3>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('Departs Stop 1, visits Stop 2, skips remaining stops & closes shift to log missed stops.', 'Aalis sa Stop 1, dadaan sa Stop 2, lalaktawan ang iba at tatapusin ang shift.')}</p>
-            <Button variant="secondary" size="sm" className="mt-3 w-full" disabled={running !== null} onClick={() => void runTripCutDemo()}>
+          <div className="flex flex-col justify-between rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+            <div>
+              <Badge tone="amber">3 · Cut</Badge>
+              <h3 className="mt-2 text-sm font-bold text-slate-900 dark:text-slate-50">{t('Mid-Route End', 'Putol na Biyahe')}</h3>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{t('Stops 1–2 · logs cut', 'Stop 1–2 · logs cut')}</p>
+            </div>
+            <Button variant="secondary" size="sm" className="mt-3 min-h-11 w-full touch-manipulation active:scale-[0.97]" disabled={running !== null} onClick={() => void runTripCutDemo()}>
               <Scissors className="h-3.5 w-3.5" />
-              <span>{running === 'tripcut' ? t('Running…', 'Pinatatakbo…') : t('Simulate Trip-Cut', 'I-simulate')}</span>
+              <span>{running === 'tripcut' ? t('Running…', 'Tumatakbo…') : t('Run Cut', 'I-simulate')}</span>
             </Button>
           </div>
         </div>
 
         {logs.length > 0 && (
-          <div className="rounded-xl bg-slate-950 p-3 font-mono text-xs text-emerald-300">
+          <div className="rounded-xl bg-slate-950 p-3 font-mono text-xs tabular-nums text-emerald-300">
             {logs.map((line, i) => <div key={i} className="leading-relaxed">{line}</div>)}
           </div>
         )}

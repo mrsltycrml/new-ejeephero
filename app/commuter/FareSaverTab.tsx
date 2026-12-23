@@ -108,11 +108,11 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
 
   return (
     <div className="h-full overflow-y-auto overscroll-contain bg-slate-50 px-3 py-4 sm:px-5 sm:py-6 dark:bg-slate-950">
-      <div className="mx-auto max-w-6xl space-y-5">
+      <div className="mx-auto max-w-6xl space-y-4">
         <div
           role="tablist"
-          aria-label={t('Passenger fare category', 'Kategorya ng pasahero')}
-          className="grid grid-cols-4 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+          aria-label={t('Fare category', 'Kategorya')}
+          className="grid grid-cols-4 gap-1 rounded-2xl border border-slate-200/80 bg-white/85 p-1 shadow-xs backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-900/85"
         >
           {CATEGORIES.map((item) => {
             const active = category === item.id;
@@ -124,9 +124,9 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
                 aria-selected={active}
                 aria-pressed={active}
                 onClick={() => setCategory(item.id)}
-                className={`min-h-10 rounded-xl px-2 py-2 text-center text-xs font-semibold transition sm:text-sm ${
+                className={`min-h-11 touch-manipulation rounded-xl px-2 py-2 text-center text-xs font-bold transition active:scale-[0.97] sm:text-sm ${
                   active
-                    ? 'bg-blue-600 text-white shadow-xs'
+                    ? 'bg-blue-600 text-white shadow-sm'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
                 }`}
               >
@@ -136,7 +136,7 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
           })}
         </div>
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
           <FareSummaryCard
             category={category}
             quote={quote}
@@ -145,28 +145,28 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
           />
 
           <div className="space-y-4 lg:order-1 lg:col-span-7">
-            <section className="space-y-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/70">
+            <section className="space-y-3 rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-xs backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/75">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  {t('Route 1 Trip Stops', 'Mga Sakayan sa Route 1')}
+                  {t('Route 1', 'Route 1')}
                 </h2>
                 <button
                   type="button"
                   onClick={handleSwap}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition active:scale-[0.97] hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-bold text-slate-700 transition active:scale-[0.97] hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                 >
                   <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t('Swap A ↔ B', 'Pagpalitin A ↔ B')}
+                  {t('Swap', 'Palit')}
                 </button>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="block space-y-1">
-                  <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                <label className="block space-y-1.5">
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
                     <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-[11px] font-bold text-white">
                       A
                     </span>
-                    {t('Start (Boarding)', 'Sakayan (Simula)')}
+                    {t('From (A)', 'Mula (A)')}
                   </span>
                   <select
                     value={originStop.id}
@@ -174,7 +174,7 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
                       userTouchedRef.current = true;
                       setOriginId(e.target.value);
                     }}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base font-medium text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    className="min-h-11 w-full touch-manipulation rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-medium text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   >
                     {displayStops.map((s, idx) => (
                       <option key={s.id} value={s.id}>
@@ -184,12 +184,12 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
                   </select>
                 </label>
 
-                <label className="block space-y-1">
-                  <span className="flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-400">
+                <label className="block space-y-1.5">
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-blue-700 dark:text-blue-400">
                     <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white">
                       B
                     </span>
-                    {t('Drop-off (Alighting)', 'Bababaan (Destinasyon)')}
+                    {t('To (B)', 'Papunta (B)')}
                   </span>
                   <select
                     value={destStop.id}
@@ -197,7 +197,7 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
                       userTouchedRef.current = true;
                       setDestId(e.target.value);
                     }}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base font-medium text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    className="min-h-11 w-full touch-manipulation rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-medium text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   >
                     {displayStops.map((s, idx) => (
                       <option key={s.id} value={s.id}>

@@ -169,8 +169,8 @@ export function LiveMapTab({
       pendingDeepLinkUnitRef.current = null;
       setDeepLinkNotice(
         t(
-          `Unit ${targetUnit} is currently offline or outside Route 1.`,
-          `Offline o wala pa sa Route 1 ang yunit na ${targetUnit}.`,
+          `Unit ${targetUnit} offline`,
+          `Offline ang yunit ${targetUnit}`,
         ),
       );
     }
@@ -511,11 +511,11 @@ export function LiveMapTab({
     <div className="relative h-full w-full overflow-hidden bg-slate-100 dark:bg-slate-900">
       {fallbackMode ? (
         <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center">
-          <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-            {t('Makati Route 1 Live Map (WebGL Unavailable)', 'Makati Route 1 Live Map (Walang WebGL)')}
+          <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+            {t('Map Unavailable', 'Walang Mapa')}
           </p>
-          <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
-            {vehicles.length} {t('live e-jeep(s) reporting below.', 'aktibong e-jeep sa listahan sa ibaba.')}
+          <p className="mt-1 text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400">
+            {vehicles.length} {t('live below', 'live sa ibaba')}
           </p>
         </div>
       ) : (
@@ -523,10 +523,10 @@ export function LiveMapTab({
       )}
 
       {/* Top map controls */}
-      <div className="pointer-events-none absolute top-3 left-3 right-14 z-10 flex flex-wrap items-center gap-2">
+      <div className="pointer-events-none absolute top-3 left-3 right-14 z-10 flex flex-wrap items-center gap-1.5">
         {(loadingCatalog || (!fallbackMode && styleSeq === 0)) && (
-          <div className="pointer-events-auto rounded-full border border-slate-200/90 bg-white/90 px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-200">
-            {t('Loading Makati Route 1…', 'Nilo-load ang Makati Route 1…')}
+          <div className="pointer-events-auto inline-flex min-h-11 items-center rounded-full border border-slate-200/80 bg-white/85 px-3.5 text-xs font-semibold text-slate-700 shadow-sm backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/85 dark:text-slate-200">
+            {t('Loading…', 'Nilo-load…')}
           </div>
         )}
         <button
@@ -540,11 +540,27 @@ export function LiveMapTab({
               duration: 650,
             });
           }}
-          aria-label={t('Center map on my GPS location', 'Itutok ang mapa sa lokasyon ko')}
-          className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/92 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-sm backdrop-blur-md transition active:scale-[0.97] hover:bg-white dark:border-slate-700 dark:bg-slate-900/92 dark:text-slate-100"
+          aria-label={
+            gps
+              ? t('Center on my GPS', 'Itutok sa GPS ko')
+              : gpsPermission === 'denied'
+                ? t('GPS off, center on Route 1', 'Walang GPS, itutok sa Route 1')
+                : t('Center on Route 1', 'Itutok sa Route 1')
+          }
+          className="pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/85 px-3.5 text-xs font-bold text-slate-800 shadow-sm backdrop-blur-xl transition active:scale-[0.97] hover:bg-white dark:border-slate-700/80 dark:bg-slate-900/85 dark:text-slate-100"
+          style={{ touchAction: 'manipulation', userSelect: 'none' }}
         >
-          <LocateFixed className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-          <span>{gps ? t('My GPS', 'GPS Ko') : gpsPermission === 'denied' ? t('GPS Off', 'Walang GPS') : 'Route 1'}</span>
+          <LocateFixed
+            className={`h-4 w-4 shrink-0 ${
+              gps
+                ? 'text-blue-600 dark:text-blue-400'
+                : gpsPermission === 'denied'
+                  ? 'text-amber-500 dark:text-amber-400'
+                  : 'text-slate-400 dark:text-slate-500'
+            }`}
+            aria-hidden="true"
+          />
+          <span>{t('GPS', 'GPS')}</span>
         </button>
 
         {vehicles.length > 0 && (
@@ -552,22 +568,25 @@ export function LiveMapTab({
             <button
               type="button"
               onClick={handleFitFleet}
-              className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/92 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-sm backdrop-blur-md transition active:scale-[0.97] hover:bg-white dark:border-slate-700 dark:bg-slate-900/92 dark:text-slate-100"
+              aria-label={t('Fit all live units', 'Ipakita lahat ng live unit')}
+              className="pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/85 px-3.5 text-xs font-bold text-slate-800 shadow-sm backdrop-blur-xl transition active:scale-[0.97] hover:bg-white dark:border-slate-700/80 dark:bg-slate-900/85 dark:text-slate-100"
+              style={{ touchAction: 'manipulation', userSelect: 'none' }}
             >
-              <Maximize2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-              <span>{t('Fit Fleet', 'Ipakita Lahat')}</span>
+              <Maximize2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              <span>{t('All', 'Lahat')}</span>
             </button>
             <button
               type="button"
               aria-pressed={showTrails}
               onClick={() => setShowTrails((prev) => !prev)}
-              className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-sm backdrop-blur-md transition active:scale-[0.97] ${
+              className={`pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold shadow-sm backdrop-blur-xl transition active:scale-[0.97] ${
                 showTrails
-                  ? 'border-emerald-300 bg-emerald-50/95 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/90 dark:text-emerald-300'
-                  : 'border-slate-200/90 bg-white/92 text-slate-700 dark:border-slate-700 dark:bg-slate-900/92 dark:text-slate-300'
+                  ? 'border-emerald-300/90 bg-emerald-50/90 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/85 dark:text-emerald-300'
+                  : 'border-slate-200/80 bg-white/85 text-slate-700 dark:border-slate-700/80 dark:bg-slate-900/85 dark:text-slate-300'
               }`}
+              style={{ touchAction: 'manipulation', userSelect: 'none' }}
             >
-              <Route className="h-3.5 w-3.5" aria-hidden="true" />
+              <Route className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{t('Trails', 'Bakas')}</span>
             </button>
           </>
@@ -578,16 +597,17 @@ export function LiveMapTab({
       {deepLinkNotice && (
         <div
           role="status"
-          className="absolute top-14 left-3 right-3 z-20 mx-auto flex max-w-md items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50/95 px-3.5 py-2 text-xs font-semibold text-amber-950 shadow-lg backdrop-blur dark:border-amber-700 dark:bg-amber-950/95 dark:text-amber-100"
+          className="absolute top-16 left-3 right-3 z-20 mx-auto flex min-h-11 max-w-md items-center justify-between gap-2 rounded-2xl border border-amber-300/90 bg-amber-50/95 pl-3.5 pr-1 text-xs font-bold text-amber-950 shadow-lg backdrop-blur-xl dark:border-amber-700 dark:bg-amber-950/90 dark:text-amber-100"
         >
-          <span>{deepLinkNotice}</span>
+          <span className="truncate">{deepLinkNotice}</span>
           <button
             type="button"
             aria-label={t('Dismiss notice', 'Isara')}
             onClick={() => setDeepLinkNotice(null)}
-            className="rounded-full p-1 text-amber-700 hover:bg-amber-200/70 dark:text-amber-300 dark:hover:bg-amber-900"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-amber-700 transition active:scale-[0.97] hover:bg-amber-200/70 dark:text-amber-300 dark:hover:bg-amber-900"
+            style={{ touchAction: 'manipulation', userSelect: 'none' }}
           >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       )}
@@ -596,20 +616,21 @@ export function LiveMapTab({
       {triggeredAlert && (
         <div
           role="alert"
-          className="absolute top-14 left-3 right-3 z-20 mx-auto flex max-w-md items-start justify-between gap-2.5 rounded-2xl border border-emerald-400 bg-emerald-600 px-3.5 py-2.5 text-white shadow-xl"
+          className="absolute top-16 left-3 right-3 z-20 mx-auto flex min-h-12 max-w-md items-center justify-between gap-2 rounded-2xl border border-emerald-400 bg-emerald-600/95 pl-3.5 pr-1 text-white shadow-xl backdrop-blur-xl"
         >
-          <div className="flex items-start gap-2 min-w-0">
-            <Bell className="mt-0.5 h-4 w-4 shrink-0 animate-bounce" aria-hidden="true" />
+          <div className="flex min-w-0 items-center gap-2">
+            <Bell className="h-4 w-4 shrink-0 animate-bounce" aria-hidden="true" />
             <div className="min-w-0 text-xs leading-snug">
-              <p className="font-extrabold">{t(triggeredAlert.titleEn, triggeredAlert.titleFil)}</p>
-              <p className="text-emerald-50">{t(triggeredAlert.detailEn, triggeredAlert.detailFil)}</p>
+              <p className="truncate font-extrabold">{t(triggeredAlert.titleEn, triggeredAlert.titleFil)}</p>
+              <p className="truncate text-emerald-50">{t(triggeredAlert.detailEn, triggeredAlert.detailFil)}</p>
             </div>
           </div>
           <button
             type="button"
             aria-label={t('Dismiss arrival alert', 'Isara ang alerto')}
             onClick={handleCancelArrivalAlert}
-            className="rounded-full p-1 text-emerald-100 hover:bg-emerald-500"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-emerald-100 transition active:scale-[0.97] hover:bg-emerald-500"
+            style={{ touchAction: 'manipulation', userSelect: 'none' }}
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -621,16 +642,17 @@ export function LiveMapTab({
         <button
           type="button"
           onClick={handleCancelArrivalAlert}
-          aria-label={t('Cancel armed arrival alert', 'Kanselahin ang nakaset na alerto')}
-          className={`absolute left-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-blue-300 bg-blue-600/95 px-3 py-1 text-[11px] font-bold text-white shadow-md backdrop-blur ${deepLinkNotice ? 'top-26' : 'top-14'}`}
+          aria-label={t('Cancel arrival alert', 'Kanselahin ang alerto')}
+          className={`absolute left-3 z-10 inline-flex min-h-11 max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full border border-blue-300/90 bg-blue-600/92 px-3.5 text-xs font-bold tabular-nums text-white shadow-md backdrop-blur-xl transition active:scale-[0.97] hover:bg-blue-700 ${deepLinkNotice ? 'top-30' : 'top-16'}`}
+          style={{ touchAction: 'manipulation', userSelect: 'none' }}
         >
-          <Bell className="h-3 w-3 animate-pulse" aria-hidden="true" />
-          <span>
+          <Bell className="h-3.5 w-3.5 shrink-0 animate-pulse" aria-hidden="true" />
+          <span className="truncate">
             {arrivalWatch.kind === 'alight_stop'
-              ? t(`Drop-off alarm: ${arrivalWatch.stopName.split('/')[0].trim()}`, `Alarma: ${arrivalWatch.stopName.split('/')[0].trim()}`)
-              : t(`Alert ≤${arrivalWatch.thresholdMinutes}m: ${arrivalWatch.stopName.split('/')[0].trim()}`, `Alerto ≤${arrivalWatch.thresholdMinutes}m: ${arrivalWatch.stopName.split('/')[0].trim()}`)}
+              ? `${t('Drop-off', 'Babaan')} · ${arrivalWatch.stopName.split('/')[0].trim()}`
+              : `${t(`Alert ≤${arrivalWatch.thresholdMinutes}m`, `Alerto ≤${arrivalWatch.thresholdMinutes}m`)} · ${arrivalWatch.stopName.split('/')[0].trim()}`}
           </span>
-          <BellOff className="h-3 w-3 opacity-80" aria-hidden="true" />
+          <BellOff className="h-3.5 w-3.5 shrink-0 opacity-85" aria-hidden="true" />
         </button>
       )}
 
@@ -647,7 +669,7 @@ export function LiveMapTab({
         arrivalAlertActive={Boolean(activeStop && arrivalWatch?.stopId === activeStop.id)}
         arrivalAlertLabel={
           activeStop && arrivalWatch?.stopId === activeStop.id
-            ? t('Alarm Active', 'Naka-on')
+            ? t('Alert On', 'Naka-on')
             : null
         }
         onToggleArrivalAlert={handleToggleArrivalAlert}

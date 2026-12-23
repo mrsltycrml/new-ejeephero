@@ -15,18 +15,18 @@ export function ComplianceSpeedTable({ events, driverNames }: ComplianceSpeedTab
   return (
     <Card className="overflow-hidden [&>div]:p-0">
       {events.length === 0 ? (
-        <EmptyState>{t('No overspeed events recorded.', 'Walang naitalang sobrang bilis.')}</EmptyState>
+        <EmptyState>{t('No overspeed logs', 'Walang overspeed log')}</EmptyState>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
             <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/50">
               <tr>
-                <th className={thClass}>{t('Time / Unit', 'Oras / Yunit')}</th>
+                <th className={thClass}>{t('Unit', 'Yunit')}</th>
                 <th className={thClass}>{t('Driver', 'Drayber')}</th>
-                <th className={thClass}>{t('Speed vs Cap', 'Bilis vs Limit')}</th>
-                <th className={thClass}>{t('Policy / Zone', 'Patakaran / Sona')}</th>
-                <th className={thClass}>{t('Deduction', 'Bawas')}</th>
-                <th className={thClass}>{t('Location', 'Lokasyon')}</th>
+                <th className={thClass}>{t('Speed', 'Bilis')}</th>
+                <th className={thClass}>{t('Zone', 'Sona')}</th>
+                <th className={thClass}>{t('Penalty', 'Bawas')}</th>
+                <th className={thClass}>{t('Map', 'Mapa')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -51,14 +51,14 @@ export function ComplianceSpeedTable({ events, driverNames }: ComplianceSpeedTab
                         <span className="font-bold text-red-600 tabular-nums dark:text-red-400">
                           {speed.toFixed(1)} km/h
                         </span>
-                        <Badge tone="red">+{over.toFixed(1)} / {cap} cap</Badge>
+                        <Badge tone="red" className="tabular-nums">+{over.toFixed(1)}</Badge>
                       </div>
                     </td>
                     <td className={tdClass}>
-                      <span className="text-xs font-medium">{e.zone_label || 'eSAKAY 20 km/h Operator Cap'}</span>
+                      <span className="text-xs font-medium">{e.zone_label || `${cap} km/h cap`}</span>
                     </td>
                     <td className={tdClass}>
-                      <Badge tone="amber">-{e.score_deduction ?? 5} pts</Badge>
+                      <Badge tone="amber" className="tabular-nums">-{e.score_deduction ?? 5} pts</Badge>
                     </td>
                     <td className={tdClass}>
                       {e.latitude != null && e.longitude != null ? (
@@ -66,7 +66,7 @@ export function ComplianceSpeedTable({ events, driverNames }: ComplianceSpeedTab
                           href={`https://www.google.com/maps?q=${e.latitude},${e.longitude}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 font-mono text-xs text-[#0066CC] hover:underline dark:text-blue-400"
+                          className="inline-flex min-h-9 touch-manipulation items-center gap-1 rounded-lg px-2 font-mono text-xs tabular-nums text-[#0066CC] hover:bg-blue-50 hover:underline dark:text-blue-400 dark:hover:bg-blue-950/40"
                         >
                           <span>{e.latitude.toFixed(4)}, {e.longitude.toFixed(4)}</span>
                           <ExternalLink className="h-3 w-3" />

@@ -53,41 +53,39 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
     props.plateNumber.trim().length > 0;
 
   return (
-    <main className="mx-auto w-full max-w-lg px-4 py-5 space-y-4">
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/95 p-5 shadow-xl space-y-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-sky-400">
-              {t('Pre-Shift Setup', 'Paghahanda sa Biyahe')}
-            </p>
-            <h2 className="text-lg font-bold text-slate-50 leading-snug">
-              {t('Prepare e-Jeepney Unit', 'Piliin ang e-Jeepney Unit')}
-            </h2>
-          </div>
+    <main className="mx-auto w-full max-w-lg space-y-3 px-3 py-4">
+      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/95">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-black tracking-tight text-slate-900 dark:text-slate-50">
+            {t('Start Shift', 'Simulan ang Biyahe')}
+          </h2>
           {props.isAdmin && (
-            <span className="shrink-0 rounded-full border border-indigo-400/40 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-bold text-indigo-200">
-              {t('Supervisor Mode', 'Superbisor')}
+            <span className="shrink-0 rounded-full border border-indigo-400/40 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 dark:text-indigo-200">
+              {t('Admin', 'Admin')}
             </span>
           )}
         </div>
 
-        {/* Route Selector */}
+        {/* Step 1: Route */}
         <div className="space-y-1.5">
           <label
             htmlFor="driver-route-select"
-            className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-300"
+            className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-300"
           >
-            <MapPin className="h-3.5 w-3.5 text-sky-400" />
-            <span>{t('Assigned Route', 'Ruta ng Biyahe')}</span>
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-500/15 text-[11px] font-black text-sky-700 dark:text-sky-300">
+              1
+            </span>
+            <MapPin className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+            <span>{t('Route', 'Ruta')}</span>
           </label>
           <select
             id="driver-route-select"
             value={props.selectedRouteId}
             onChange={(e) => props.onSelectRoute(e.target.value)}
-            className="w-full min-h-[48px] rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-semibold text-slate-100 focus:border-sky-400 focus:outline-none"
+            className="min-h-12 w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm font-bold text-slate-900 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-sky-400"
           >
             {props.routes.length === 0 ? (
-              <option value="">{t('Loading Route 1…', 'Nilo-load ang Route 1…')}</option>
+              <option value="">{t('Loading…', 'Nilo-load…')}</option>
             ) : (
               props.routes.map((route) => (
                 <option key={route.id} value={route.id}>
@@ -98,6 +96,7 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
           </select>
         </div>
 
+        {/* Step 2: Unit */}
         <PreShiftUnitPicker
           units={props.units}
           unitsLoading={props.unitsLoading}
@@ -109,70 +108,68 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
           onSelectUnit={props.onSelectUnit}
         />
 
-        {/* Max Capacity Stepper */}
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/75 px-3.5 py-2.5">
-          <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-sky-400 shrink-0" />
-            <div>
-              <p className="text-xs font-semibold text-slate-200">
-                {t('Max Capacity', 'Pinakamaraming Pasahero')}
-              </p>
-              <p className="text-[11px] text-slate-400">
-                {t('Standard e-Jeep: 22', 'Karaniwan: 22')}
-              </p>
-            </div>
+        {/* Compact Seat Capacity */}
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/75">
+          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+            <Users className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+            <span>{t('Seats', 'Upuan')}</span>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => props.onChangeMaxCapacity(Math.max(10, props.maxCapacity - 1))}
-              className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-100 hover:bg-slate-800"
-              aria-label={t('Decrease capacity', 'Bawasan ang kapasidad')}
+              className="flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-900 transition hover:bg-slate-100 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+              aria-label={t('Decrease seats', 'Bawasan')}
             >
-              <Minus className="h-4 w-4" />
+              <Minus className="h-4 w-4" aria-hidden="true" />
             </button>
-            <span className="w-9 text-center text-base font-bold tabular-nums text-slate-50">
+            <span className="w-8 text-center text-base font-black tabular-nums text-slate-900 dark:text-slate-50">
               {props.maxCapacity}
             </span>
             <button
               type="button"
               onClick={() => props.onChangeMaxCapacity(Math.min(36, props.maxCapacity + 1))}
-              className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-100 hover:bg-slate-800"
-              aria-label={t('Increase capacity', 'Dagdagan ang kapasidad')}
+              className="flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-900 transition hover:bg-slate-100 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+              aria-label={t('Increase seats', 'Dagdagan')}
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        {/* Live GPS Signal Indicator */}
+        {/* Step 3: GPS */}
         <div
-          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-3 ${
+          className={`flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 ${
             gpsReady
-              ? 'border-emerald-500/40 bg-emerald-950/30'
-              : 'border-amber-500/40 bg-amber-950/25'
+              ? 'border-emerald-500/45 bg-emerald-50 dark:bg-emerald-950/30'
+              : 'border-amber-500/45 bg-amber-50 dark:bg-amber-950/25'
           }`}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-black ${
+                gpsReady
+                  ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-amber-500/20 text-amber-800 dark:text-amber-300'
+              }`}
+            >
+              3
+            </span>
             <Navigation
-              className={`h-4 w-4 shrink-0 ${gpsReady ? 'text-emerald-400' : 'text-amber-400'}`}
+              className={`h-4 w-4 shrink-0 ${
+                gpsReady ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
+              }`}
+              aria-hidden="true"
             />
             <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-100 leading-tight">
+              <p className="truncate text-xs font-extrabold text-slate-900 tabular-nums dark:text-slate-100">
                 {props.gpsFix
                   ? gpsReady
-                    ? t('GPS Signal Ready', 'Handa ang GPS Signal')
-                    : t('GPS Accuracy Weak', 'Mahina ang GPS Signal')
-                  : t('Waiting for GPS Lock', 'Naghihintay ng GPS')}
-              </p>
-              <p className="text-xs text-slate-300 tabular-nums mt-0.5 break-words">
-                {props.gpsFix
-                  ? `${t('Accuracy', 'Katumpakan')}: ±${accuracy ?? '—'}\u00A0m`
-                  : props.gpsError ||
-                    t(
-                      'Enable location access to publish live telemetry.',
-                      'Paganahin ang lokasyon para sa live tracking.',
-                    )}
+                    ? t(`GPS Ready · ±${accuracy ?? '—'}m`, `GPS Handa · ±${accuracy ?? '—'}m`)
+                    : t(`GPS Weak · ±${accuracy ?? '—'}m`, `GPS Mahina · ±${accuracy ?? '—'}m`)
+                  : props.gpsError
+                    ? t('GPS Error', 'GPS Error')
+                    : t('No GPS', 'Walang GPS')}
               </p>
             </div>
           </div>
@@ -180,18 +177,21 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
           <button
             type="button"
             onClick={props.onEnableGps}
-            className="shrink-0 min-h-[38px] rounded-lg border border-sky-400/50 bg-sky-500/20 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-500/30"
+            className="min-h-11 shrink-0 touch-manipulation rounded-xl border border-sky-500/45 bg-sky-500/15 px-3 text-xs font-extrabold text-sky-800 transition hover:bg-sky-500/25 active:scale-[0.97] dark:text-sky-200"
           >
             {props.gpsEnabled && props.gpsFix
-              ? t('Refresh GPS', 'I-refresh')
-              : t('Enable GPS', 'Paganahin ang GPS')}
+              ? t('Refresh', 'I-refresh')
+              : t('Enable', 'Buksan')}
           </button>
         </div>
 
         {props.startError && (
-          <div className="flex items-start gap-2 rounded-xl border border-rose-500/50 bg-rose-950/50 px-3.5 py-2.5 text-xs text-rose-200">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
-            <p className="leading-relaxed">{props.startError}</p>
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-rose-500/50 bg-rose-50 px-3 py-2.5 text-xs font-bold text-rose-800 dark:bg-rose-950/50 dark:text-rose-200"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500 dark:text-rose-400" aria-hidden="true" />
+            <p className="min-w-0 break-words leading-snug">{props.startError}</p>
           </div>
         )}
 
@@ -199,13 +199,13 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
           type="button"
           disabled={!canStart}
           onClick={props.onStartShift}
-          className="w-full min-h-[56px] inline-flex items-center justify-center gap-2.5 rounded-xl bg-emerald-500 px-5 py-3.5 text-base font-extrabold text-slate-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99] transition"
+          className="inline-flex min-h-[56px] w-full touch-manipulation items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-5 text-base font-black text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <Play className="h-5 w-5 fill-current shrink-0" />
+          <Play className="h-5 w-5 shrink-0 fill-current" aria-hidden="true" />
           <span>
             {props.starting
-              ? t('Starting Shift…', 'Sinisimulan ang Biyahe…')
-              : t('Start Shift', 'Simulan ang Biyahe')}
+              ? t('Starting…', 'Sinisimulan…')
+              : t('Start Shift', 'Simulan')}
           </span>
         </button>
       </div>
@@ -213,10 +213,10 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
       <button
         type="button"
         onClick={() => navigateTo('/')}
-        className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-2.5 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+        className="inline-flex min-h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:bg-slate-100 active:scale-[0.97] dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-300 dark:hover:bg-slate-800"
       >
-        <ArrowLeft className="h-4 w-4 shrink-0" />
-        <span>{t('Back to Commuter Map', 'Bumalik sa Mapa ng Pasahero')}</span>
+        <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span>{t('Commuter Map', 'Mapa')}</span>
       </button>
     </main>
   );

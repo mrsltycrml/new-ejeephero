@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Send, Sparkles, Trash2, User } from 'lucide-react';
+import { Bot, Send, Trash2, User } from 'lucide-react';
 import type { FareMatrixRecord, GeoPoint, GpsFix, LiveVehicle, StopRecord } from '../core/types';
 import type { MakatiWeatherSnapshot } from '../core/weatherAdvisory';
 import { SUPABASE_ANON_KEY, SUPABASE_URL, supabase } from '../core/supabase';
@@ -25,12 +25,37 @@ interface HeroBotTabProps {
   weather?: MakatiWeatherSnapshot | null;
 }
 
-const QUICK_PROMPTS: { en: string; fil: string }[] = [
-  { en: 'Where are live e-jeeps now?', fil: 'Nasaan ang mga live e-jeep?' },
-  { en: 'Student fare Buendia to Maysilo?', fil: 'Student fare Buendia to Maysilo?' },
-  { en: 'Makati weather right now?', fil: 'Panahon sa Makati ngayon?' },
-  { en: 'Nearest official loading stop?', fil: 'Pinakamalapit na opisyal na sakayan?' },
-  { en: 'How does Walk & Save work?', fil: 'Paano gumagana ang Walk & Save?' },
+const QUICK_PROMPTS: { labelEn: string; labelFil: string; queryEn: string; queryFil: string }[] = [
+  {
+    labelEn: 'Next Jeep',
+    labelFil: 'Susunod',
+    queryEn: 'Where are live e-jeeps now?',
+    queryFil: 'Nasaan ang mga live e-jeep?',
+  },
+  {
+    labelEn: 'Nearest Stop',
+    labelFil: 'Sakayan',
+    queryEn: 'Nearest official loading stop?',
+    queryFil: 'Pinakamalapit na opisyal na sakayan?',
+  },
+  {
+    labelEn: 'Fares',
+    labelFil: 'Pamasahe',
+    queryEn: 'Student fare Buendia to Maysilo?',
+    queryFil: 'Student fare Buendia to Maysilo?',
+  },
+  {
+    labelEn: 'Weather',
+    labelFil: 'Panahon',
+    queryEn: 'Makati weather right now?',
+    queryFil: 'Panahon sa Makati ngayon?',
+  },
+  {
+    labelEn: 'Hotlines',
+    labelFil: 'Hotlines',
+    queryEn: 'Emergency SOS hotlines in Makati?',
+    queryFil: 'Mga emergency hotline sa Makati?',
+  },
 ];
 
 function makeWelcomeMessage(t: (en: string, fil: string) => string): ChatMessage {
@@ -38,8 +63,8 @@ function makeWelcomeMessage(t: (en: string, fil: string) => string): ChatMessage
     id: 'welcome',
     role: 'assistant',
     content: t(
-      'Kumusta! I am HeroBot, your e-Sakay Route 1 transit assistant. Ask me about live driver locations & speeds, Sept 28, 2026 LTFRB fares, Makati weather, Walk & Save tips, or designated loading stops — no sign-in required.',
-      'Kumusta! Ako si HeroBot, ang iyong gabay sa e-Sakay Route 1. Magtanong tungkol sa live lokasyon at bilis ng drayber, Set 28, 2026 LTFRB pamasahe, panahon sa Makati, Walk & Save, o mga opisyal na sakayan — hindi kailangang mag-sign in.',
+      'Hi! Ask about live jeeps, stops, fares, weather, or hotlines.',
+      'Kumusta! Magtanong tungkol sa live jeep, sakayan, pamasahe, panahon, o hotline.',
     ),
   };
 }
@@ -223,54 +248,51 @@ export function HeroBotTab({
     <div className="flex h-full flex-col bg-slate-50 dark:bg-slate-950">
       <div className="mx-auto flex h-full w-full max-w-3xl flex-col">
         {/* Compact Assistant Header + Quick Chips */}
-        <div className="border-b border-slate-200/80 bg-white/90 px-3 py-3 backdrop-blur-md sm:px-5 dark:border-slate-800 dark:bg-slate-950/90">
+        <div className="border-b border-slate-200/80 bg-white/85 px-3 py-2.5 backdrop-blur-xl sm:px-5 dark:border-slate-800 dark:bg-slate-950/85">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-xs">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-xs">
                 <Bot className="h-4 w-4" aria-hidden="true" />
               </span>
-              <div>
-                <h2 className="text-sm font-bold text-slate-900 dark:text-slate-50">HeroBot AI</h2>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {t('English & Taglish · Live Route 1 & Weather · Guest ready', 'English at Taglish · Live Route 1 at Panahon · Guest ready')}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5">
-              {messages.length > 1 && (
-                <button
-                  type="button"
-                  onClick={handleClearChat}
-                  aria-label={t('Clear chat history', 'Burahin ang usapan')}
-                  className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  <Trash2 className="h-3 w-3" aria-hidden="true" />
-                  <span className="hidden sm:inline">{t('Clear', 'Burahin')}</span>
-                </button>
-              )}
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-50">HeroBot</h2>
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                   isOnline
                     ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                     : 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300'
                 }`}
               >
-                <Sparkles className="h-3 w-3" aria-hidden="true" />
-                {isOnline ? t('Online', 'Online') : t('Offline Cache', 'Offline Cache')}
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                  aria-hidden="true"
+                />
+                {isOnline ? t('Live', 'Live') : t('Offline', 'Offline')}
               </span>
             </div>
+            {messages.length > 1 && (
+              <button
+                type="button"
+                onClick={handleClearChat}
+                aria-label={t('Clear chat', 'Burahin')}
+                title={t('Clear', 'Burahin')}
+                className="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-full border border-slate-200/80 bg-slate-50 text-slate-600 transition active:scale-[0.97] hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
 
-          <div className="mt-2.5 flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+          <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
             {QUICK_PROMPTS.map((chip) => {
-              const label = t(chip.en, chip.fil);
+              const label = t(chip.labelEn, chip.labelFil);
+              const query = t(chip.queryEn, chip.queryFil);
               return (
                 <button
-                  key={chip.en}
+                  key={chip.labelEn}
                   type="button"
                   disabled={sending}
-                  onClick={() => void sendQuestion(label)}
-                  className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium whitespace-nowrap text-slate-700 transition active:scale-[0.97] hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-500 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"
+                  onClick={() => void sendQuestion(query)}
+                  className="min-h-10 shrink-0 touch-manipulation rounded-full border border-slate-200 bg-slate-50 px-3.5 text-xs font-bold whitespace-nowrap text-slate-700 transition active:scale-[0.97] hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-500 dark:hover:bg-blue-950/60 dark:hover:text-blue-300"
                 >
                   {label}
                 </button>
@@ -299,9 +321,9 @@ export function HeroBotTab({
                 >
                   <p className="whitespace-pre-wrap">{msg.content}</p>
                   {msg.source === 'fallback' && (
-                    <p className="mt-1.5 text-[10px] font-medium text-slate-400 dark:text-slate-500">
-                      {t('Answered from live local Route 1 transit cache', 'Sinagot mula sa lokal na Route 1 transit data')}
-                    </p>
+                    <span className="mt-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                      {t('Offline', 'Offline')}
+                    </span>
                   )}
                 </div>
                 {isUser && (
@@ -331,7 +353,7 @@ export function HeroBotTab({
         {/* Composer */}
         <form
           onSubmit={handleSubmit}
-          className="border-t border-slate-200 bg-white px-3 py-2.5 sm:px-5 dark:border-slate-800 dark:bg-slate-950"
+          className="border-t border-slate-200/80 bg-white/90 px-3 py-2.5 backdrop-blur-xl sm:px-5 dark:border-slate-800 dark:bg-slate-950/90"
         >
           <div className="flex items-center gap-2">
             <input
@@ -340,14 +362,14 @@ export function HeroBotTab({
               onChange={(e) => setInput(e.target.value)}
               enterKeyHint="send"
               maxLength={500}
-              placeholder={t('Ask about fares, stops, or live ETAs…', 'Magtanong tungkol sa pamasahe, sakayan, o ETA…')}
-              className="flex-1 rounded-2xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              placeholder={t('Ask HeroBot…', 'Tanungin si HeroBot…')}
+              className="min-h-11 flex-1 rounded-2xl border border-slate-300 bg-slate-50 px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             />
             <button
               type="submit"
               disabled={!input.trim() || sending}
-              aria-label={t('Send message', 'Ipadala ang mensahe')}
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-xs transition active:scale-[0.96] hover:bg-blue-700 disabled:opacity-50"
+              aria-label={t('Send message', 'Ipadala')}
+              className="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-2xl bg-blue-600 text-white shadow-xs transition active:scale-[0.97] hover:bg-blue-700 disabled:opacity-50"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
             </button>

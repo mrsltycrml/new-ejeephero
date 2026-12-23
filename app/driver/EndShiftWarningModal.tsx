@@ -27,53 +27,61 @@ export function EndShiftWarningModal({
 
   const hasUnvisited = unvisitedStops.length > 0;
   const referenceStops = allStops && allStops.length > 0 ? allStops : unvisitedStops;
+  const missedCount = unvisitedStops.length;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/75 p-4 backdrop-blur-sm sm:items-center"
     >
-      <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl space-y-4">
-        <div className="flex items-start gap-3">
+      <div className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex items-center gap-3">
           <div
             className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
               hasUnvisited
-                ? 'bg-amber-500/20 text-amber-400 ring-1 ring-amber-400/40'
-                : 'bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-400/40'
+                ? 'bg-amber-500/15 text-amber-600 ring-1 ring-amber-500/35 dark:bg-amber-500/20 dark:text-amber-400'
+                : 'bg-emerald-500/15 text-emerald-600 ring-1 ring-emerald-500/35 dark:bg-emerald-500/20 dark:text-emerald-400'
             }`}
           >
-            {hasUnvisited ? <AlertTriangle className="h-6 w-6" /> : <MapPin className="h-6 w-6" />}
+            {hasUnvisited ? (
+              <AlertTriangle className="h-6 w-6" aria-hidden="true" />
+            ) : (
+              <MapPin className="h-6 w-6" aria-hidden="true" />
+            )}
           </div>
-          <div className="space-y-1">
-            <h3 className="text-base font-bold text-slate-50 leading-snug">
-              {hasUnvisited
-                ? t('Unvisited Stops Warning', 'Babala: May Hindi Pa Nadaanan')
-                : t('End Active Shift?', 'Tapusin ang Biyahe?')}
-            </h3>
-            <p className="text-xs text-slate-300 leading-relaxed">
+          <div className="min-w-0">
+            <h3 className="text-lg font-extrabold leading-tight text-slate-900 tabular-nums dark:text-slate-50">
               {hasUnvisited
                 ? t(
-                    'You still have unvisited stops on this run — ending now may record a Trip-Cutting Violation unless there is an emergency/breakdown.',
-                    'May mga hintuan ka pang hindi nadadaanan sa biyaheng ito — ang pagtatapos ngayon ay maaaring maitala bilang Trip-Cutting Violation maliban kung may emergency o sira.',
+                    `${missedCount} ${missedCount === 1 ? 'stop' : 'stops'} missed`,
+                    `${missedCount} hintuan kulang`,
                   )
-                : t(
-                    'All required stops on this route run have been visited. Confirm to end your shift and stop live GPS publishing.',
-                    'Nadaanan na ang lahat ng hintuan sa rutang ito. Kumpirmahin upang tapusin ang biyahe at itigil ang GPS tracking.',
-                  )}
-            </p>
+                : t('End shift?', 'Tapusin?')}
+            </h3>
+            {hasUnvisited && (
+              <p className="text-xs font-bold text-amber-700 dark:text-amber-300">
+                {t('Logs trip-cutting flag', 'Trip-cutting flag')}
+              </p>
+            )}
           </div>
         </div>
 
         {hasUnvisited && (
-          <div className="flex flex-wrap gap-1.5 rounded-xl border border-slate-800 bg-slate-950/75 p-2.5 max-h-28 overflow-y-auto">
+          <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-950/75">
             {unvisitedStops.map((s) => {
-              const refIdx = Math.max(0, referenceStops.findIndex((item) => item.id === s.id));
+              const refIdx = Math.max(
+                0,
+                referenceStops.findIndex((item) => item.id === s.id),
+              );
               const displayNum = normalizeDisplayStopNumber(s, refIdx, referenceStops);
               return (
                 <span
                   key={s.id}
-                  className="rounded-md bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[11px] font-semibold text-amber-200"
+                  className="rounded-lg border border-amber-500/35 bg-amber-500/15 px-2.5 py-1 text-xs font-bold tabular-nums text-amber-900 dark:text-amber-200"
                 >
                   #{displayNum} {s.name}
                 </span>
@@ -82,35 +90,37 @@ export function EndShiftWarningModal({
           </div>
         )}
 
-        <div className="space-y-2 pt-1">
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-12 w-full touch-manipulation rounded-xl bg-sky-600 px-4 text-sm font-extrabold text-white transition hover:bg-sky-500 active:scale-[0.97] dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400"
+          >
+            {t('Keep Driving', 'Magpatuloy')}
+          </button>
+
           {hasUnvisited && (
             <button
               type="button"
               onClick={onReportBreakdownInstead}
-              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl border border-amber-500/60 bg-amber-500/20 px-4 py-2.5 text-sm font-bold text-amber-100 hover:bg-amber-500/30"
+              className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-xl border border-amber-500/50 bg-amber-500/15 px-4 text-sm font-extrabold text-amber-900 transition hover:bg-amber-500/25 active:scale-[0.97] dark:text-amber-100"
             >
-              <Wrench className="h-4 w-4 shrink-0" />
-              <span>{t('Report Breakdown Instead', 'Mag-ulat ng Sira sa Halip')}</span>
+              <Wrench className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{t('Breakdown', 'Sira')}</span>
             </button>
           )}
 
           <button
             type="button"
-            onClick={onClose}
-            className="w-full min-h-[48px] rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-sky-400"
-          >
-            {t('Keep Driving', 'Magpatuloy sa Pagmamaneho')}
-          </button>
-
-          <button
-            type="button"
             disabled={endingShift}
             onClick={onConfirmEndShift}
-            className="w-full min-h-[46px] rounded-xl border border-rose-500/60 bg-rose-950/50 px-4 py-2.5 text-sm font-bold text-rose-200 hover:bg-rose-900/60 disabled:opacity-50"
+            className="min-h-12 w-full touch-manipulation rounded-xl border border-rose-500/50 bg-rose-50 px-4 text-sm font-extrabold text-rose-700 transition hover:bg-rose-100 active:scale-[0.97] disabled:opacity-50 dark:bg-rose-950/50 dark:text-rose-200 dark:hover:bg-rose-900/60"
           >
             {endingShift
-              ? t('Ending Shift…', 'Tinatapos…')
-              : t('Confirm End Shift', 'Kumpirmahing Tapusin ang Biyahe')}
+              ? t('Ending…', 'Tinatapos…')
+              : hasUnvisited
+                ? t('End Anyway', 'Tapusin Na')
+                : t('End Shift', 'Tapusin')}
           </button>
         </div>
       </div>

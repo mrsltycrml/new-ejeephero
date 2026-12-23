@@ -63,10 +63,7 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
     if (status === 'confirmed' && isQaOrSelfViolation(violation)) {
       setNotice({
         tone: 'red',
-        text: t(
-          'Blocked confirming TEST-01 / supervisor-owned trip-cut row to prevent accidental account suspension. Use Dismiss after demos.',
-          'Pinigilan ang pagkumpirma ng TEST-01 / sariling account row upang hindi masuspinde ang supervisor. I-Dismiss na lang.',
-        ),
+        text: t('Blocked: TEST-* / self row. Use Dismiss.', 'Bawal i-confirm: TEST-* / sariling row. I-Dismiss.'),
       });
       return;
     }
@@ -78,8 +75,8 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
       setNotice({
         tone: 'green',
         text: status === 'confirmed'
-          ? t('Trip-cutting violation confirmed (-15 pts).', 'Kinumpirma ang trip-cutting (-15 pts).')
-          : t('Trip-cutting flag dismissed.', 'Na-dismiss ang trip-cutting flag.'),
+          ? t('Confirmed (-15 pts).', 'Kumpirmado (-15 pts).')
+          : t('Dismissed.', 'Na-dismiss.'),
       });
       await onRefresh();
     } catch (err) {
@@ -129,20 +126,16 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
   return (
     <div className="space-y-4">
       <PageHeader
-        title={t('Trip-Cutting & Speed Log', 'Log ng Trip-Cutting at Bilis')}
-        subtitle={t(
-          `Audit incomplete Route 1 trips and overspeed events exceeding the ${OPERATOR_SPEED_CAP_KPH} km/h operator speed cap.`,
-          `Suriin ang putol na biyahe sa Route 1 at sobrang bilis lagpas sa ${OPERATOR_SPEED_CAP_KPH} km/h.`,
-        )}
+        title={t('Speed & Cuts', 'Bilis & Putol')}
         actions={
           <div className="no-print flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={() => window.print()}>
+            <Button variant="secondary" size="sm" onClick={() => window.print()} className="min-h-11 touch-manipulation active:scale-[0.97] sm:min-h-10">
               <Printer className="h-3.5 w-3.5" />
-              <span>{t('Print / Save PDF', 'I-print / PDF')}</span>
+              <span>{t('Print', 'I-print')}</span>
             </Button>
-            <Button variant="primary" size="sm" onClick={handleExportCsv}>
+            <Button variant="primary" size="sm" onClick={handleExportCsv} className="min-h-11 touch-manipulation active:scale-[0.97] sm:min-h-10">
               <Download className="h-3.5 w-3.5" />
-              <span>{t('Export Violations CSV', 'I-export ang CSV')}</span>
+              <span>{t('Export CSV', 'Export CSV')}</span>
             </Button>
           </div>
         }
@@ -150,15 +143,15 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
 
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <Segmented<LogTab>
             label={t('Compliance log section', 'Seksyon ng compliance')}
             value={tab}
             onChange={setTab}
             options={[
-              { value: 'trips', label: `${t('Trip-Cutting', 'Putol na Biyahe')} (${tripViolations.length})` },
-              { value: 'speed', label: `${t('Overspeed Events', 'Sobra sa Bilis')} (${speedEvents.length})` },
+              { value: 'trips', label: `${t('Trip Cuts', 'Putol')} (${tripViolations.length})` },
+              { value: 'speed', label: `${t('Overspeed', 'Mabilis')} (${speedEvents.length})` },
             ]}
           />
           {tab === 'trips' && (
@@ -168,20 +161,20 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
               onChange={setStatusFilter}
               options={[
                 { value: 'all', label: t('All', 'Lahat') },
-                { value: 'pending_review', label: t('Pending Review', 'For Review') },
+                { value: 'pending_review', label: t('Pending', 'Review') },
                 { value: 'confirmed', label: t('Confirmed', 'Kumpirmado') },
                 { value: 'dismissed', label: t('Dismissed', 'Dismissed') },
               ]}
             />
           )}
         </div>
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+        <div className="relative w-full sm:w-60">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder={t('Search unit, driver, stop…', 'Hanapin yunit, drayber…')}
-            className={`${inputClass} !pl-9 !py-1.5`}
+            placeholder={t('Search unit, driver…', 'Hanapin yunit, drayber…')}
+            className={`${inputClass} min-h-10 !py-1.5 !pl-9 !text-xs`}
           />
         </div>
       </div>
@@ -189,17 +182,17 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
       {tab === 'trips' ? (
         <Card className="overflow-hidden [&>div]:p-0">
           {filteredTrips.length === 0 ? (
-            <EmptyState>{t('No trip-cutting flags match this filter.', 'Walang trip-cutting flag sa filter na ito.')}</EmptyState>
+            <EmptyState>{t('No trip cuts', 'Walang putol na biyahe')}</EmptyState>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse">
                 <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/50">
                   <tr>
-                    <th className={thClass}>{t('Time / Unit', 'Oras / Yunit')}</th>
+                    <th className={thClass}>{t('Unit', 'Yunit')}</th>
                     <th className={thClass}>{t('Driver', 'Drayber')}</th>
-                    <th className={thClass}>{t('Missed Stops & Reason', 'Hindi Nadaanan at Dahilan')}</th>
+                    <th className={thClass}>{t('Missed / Reason', 'Hindi Nadaanan')}</th>
                     <th className={thClass}>{t('Status', 'Estado')}</th>
-                    <th className={thClass}>{t('Review Action', 'Aksyon')}</th>
+                    <th className={thClass}>{t('Action', 'Aksyon')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -220,10 +213,10 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
                               <Badge key={`${v.id}-${idx}`} tone="amber">{stop}</Badge>
                             ))
                           ) : (
-                            <Badge tone="neutral">{t('Stops unspecified', 'Walang listahan')}</Badge>
+                            <Badge tone="neutral">{t('Unspecified', 'Walang listahan')}</Badge>
                           )}
                         </div>
-                        {v.reason && <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{v.reason}</p>}
+                        {v.reason && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{v.reason}</p>}
                       </td>
                       <td className={tdClass}><Badge tone={statusTone(v.status)}>{v.status}</Badge></td>
                       <td className={tdClass}>
@@ -235,17 +228,24 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
                               disabled={busyId === v.id || isQaOrSelfViolation(v)}
                               title={
                                 isQaOrSelfViolation(v)
-                                  ? t('QA / supervisor-owned row — use Dismiss instead', 'QA / sariling account row — i-Dismiss')
+                                  ? t('QA/self row — Dismiss only', 'QA/self row — i-Dismiss')
                                   : undefined
                               }
                               onClick={() => void handleReview(v, 'confirmed')}
+                              className="min-h-10 touch-manipulation active:scale-[0.97]"
                             >
                               <CheckCircle2 className="h-3.5 w-3.5" />
-                              <span>{t('Confirm Violation', 'Kumpirmahin')}</span>
+                              <span>{t('Confirm', 'Kumpirmahin')}</span>
                             </Button>
                           )}
                           {v.status !== 'dismissed' && (
-                            <Button variant="secondary" size="sm" disabled={busyId === v.id} onClick={() => void handleReview(v, 'dismissed')}>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled={busyId === v.id}
+                              onClick={() => void handleReview(v, 'dismissed')}
+                              className="min-h-10 touch-manipulation active:scale-[0.97]"
+                            >
                               <XCircle className="h-3.5 w-3.5" />
                               <span>{t('Dismiss', 'I-dismiss')}</span>
                             </Button>

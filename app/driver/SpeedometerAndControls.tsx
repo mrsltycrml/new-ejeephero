@@ -69,249 +69,237 @@ export function SpeedometerAndControls({
   const isWarning = !isOverspeed && speedKph >= SPEED_WARN_KPH;
 
   const speedCardClass = isOverspeed
-    ? 'border-red-500 bg-red-950/75 shadow-lg shadow-red-600/30 animate-pulse'
+    ? 'border-red-500 bg-red-50 shadow-lg shadow-red-500/20 dark:bg-red-950/75 dark:shadow-red-600/30'
     : isWarning
-      ? 'border-amber-400 bg-amber-950/40 shadow-lg shadow-amber-500/15'
-      : 'border-emerald-500/40 bg-slate-900/95';
+      ? 'border-amber-400 bg-amber-50 shadow-lg shadow-amber-500/15 dark:bg-amber-950/40'
+      : 'border-emerald-500/45 bg-white shadow-sm dark:border-emerald-500/40 dark:bg-slate-900/95';
 
   const speedNumberClass = isOverspeed
-    ? 'text-red-300'
+    ? 'text-red-600 dark:text-red-300'
     : isWarning
-      ? 'text-amber-300'
-      : 'text-emerald-300';
+      ? 'text-amber-600 dark:text-amber-300'
+      : 'text-emerald-600 dark:text-emerald-300';
 
   const speedBarClass = isOverspeed
     ? 'bg-red-500'
     : isWarning
       ? 'bg-amber-400'
-      : 'bg-emerald-400';
+      : 'bg-emerald-500 dark:bg-emerald-400';
+
+  const statusPillClass = isOverspeed
+    ? 'bg-red-600 text-white animate-pulse'
+    : isWarning
+      ? 'bg-amber-400 text-slate-950'
+      : 'bg-emerald-500/15 text-emerald-700 ring-1 ring-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300';
+
+  const statusText = isOverspeed
+    ? t('OVERSPEED', 'LAMPAS')
+    : isWarning
+      ? t('SLOW DOWN', 'BAGALAN')
+      : t('SAFE', 'LIGTAS');
 
   const gaugePct = speedGaugePercent(speedKph, SPEED_GAUGE_MAX_KPH);
   const capPct = Math.round((OPERATOR_SPEED_CAP_KPH / SPEED_GAUGE_MAX_KPH) * 100);
 
   const scoreTone =
     safetyScore >= 90
-      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
       : safetyScore >= 75
-        ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-        : 'border-red-500/50 bg-red-500/20 text-red-200';
+        ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+        : 'border-red-500/50 bg-red-500/15 text-red-700 dark:bg-red-500/20 dark:text-red-200';
 
   const occupancyPct = Math.min(100, Math.round((passengerCount / Math.max(1, maxCapacity)) * 100));
+  const seatsOpen = Math.max(0, maxCapacity - passengerCount);
   const showWeatherCaution = weather && (weather.severity === 'rain' || weather.severity === 'storm');
 
+  const hotline911 =
+    MAKATI_HOTLINES.find((h) => h.id === 'national-911') ?? MAKATI_HOTLINES[1] ?? MAKATI_HOTLINES[0];
+  const hotlineMakati =
+    MAKATI_HOTLINES.find((h) => h.id === 'makati-command') ?? MAKATI_HOTLINES[0];
+
+  const coordsTitle = gpsFix
+    ? `${gpsFix.latitude.toFixed(5)}, ${gpsFix.longitude.toFixed(5)}`
+    : undefined;
+
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-3">
       {showWeatherCaution && weather && (
         <div
-          className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${
+          role="status"
+          className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold ${
             weather.severity === 'storm'
-              ? 'border-red-500/50 bg-red-950/60 text-red-100'
-              : 'border-sky-500/50 bg-sky-950/55 text-sky-100'
+              ? 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-950/60 dark:text-red-100'
+              : 'border-sky-500/50 bg-sky-50 text-sky-800 dark:bg-sky-950/55 dark:text-sky-100'
           }`}
         >
           {weather.severity === 'storm' ? (
-            <CloudLightning className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+            <CloudLightning className="h-4 w-4 shrink-0 text-red-500 dark:text-red-400" aria-hidden="true" />
           ) : (
-            <CloudRain className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
+            <CloudRain className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
           )}
-          <span className="leading-snug">
-            {Math.round(weather.tempC)}°C {weather.conditionLabel} — {t(weather.driverTipEn, weather.driverTipFil)}
+          <span className="truncate tabular-nums">
+            {weather.severity === 'storm'
+              ? t(
+                  `Storm · ${Math.round(weather.tempC)}°C · Keep under 15 km/h`,
+                  `Bagyo · ${Math.round(weather.tempC)}°C · Max 15 km/h`,
+                )
+              : t(
+                  `Rain · ${Math.round(weather.tempC)}°C · Keep under 18 km/h`,
+                  `Ulan · ${Math.round(weather.tempC)}°C · Max 18 km/h`,
+                )}
           </span>
         </div>
       )}
 
-      {/* Objective 4: Giant Speedometer & Overspeeding Guard */}
-      <section className={`rounded-2xl border-2 p-4 transition-colors ${speedCardClass}`}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-950/80 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-200">
-            <Gauge className="h-3.5 w-3.5 text-sky-400" />
-            <span>
-              {t(`CAP ${OPERATOR_SPEED_CAP_KPH} km/h`, `LIMIT ${OPERATOR_SPEED_CAP_KPH} km/h`)}
-            </span>
+      {/* Glanceable Speedometer */}
+      <section className={`rounded-2xl border-2 p-3.5 transition-colors ${speedCardClass}`}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-bold tabular-nums text-slate-700 dark:border-slate-700 dark:bg-slate-950/80 dark:text-slate-200">
+            <Gauge className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+            <span>{t(`CAP ${OPERATOR_SPEED_CAP_KPH}`, `MAX ${OPERATOR_SPEED_CAP_KPH}`)}</span>
           </span>
 
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold tabular-nums ${scoreTone}`}
+            className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-black uppercase tracking-wider ${statusPillClass}`}
           >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            <span>
-              {t('Score', 'Puntos')}: {safetyScore}
-            </span>
+            {statusText}
+          </span>
+
+          <span
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold tabular-nums ${scoreTone}`}
+            title={
+              overspeedCount > 0
+                ? t(`${overspeedCount} overspeed alerts`, `${overspeedCount} lampas`)
+                : t('Clean shift', 'Walang lampas')
+            }
+          >
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{safetyScore}</span>
           </span>
         </div>
 
-        <div className="mt-3 flex items-baseline justify-center gap-2">
+        <div className="mt-2.5 flex items-baseline justify-center gap-2">
           <span
-            className={`text-6xl sm:text-7xl font-black tracking-tight tabular-nums leading-none ${speedNumberClass}`}
+            className={`text-7xl font-black leading-none tracking-tight tabular-nums ${speedNumberClass}`}
           >
             {speedKph.toFixed(1)}
           </span>
-          <span className="text-lg font-bold text-slate-400">km/h</span>
+          <span className="text-lg font-bold text-slate-500 dark:text-slate-400">km/h</span>
         </div>
 
-        {/* Life360-style speed bar with 20 km/h cap marker */}
         <div className="mt-3">
-          <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-slate-800">
+          <div className="relative h-3 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
             <div
               className={`h-full rounded-full transition-all duration-300 ${speedBarClass}`}
               style={{ width: `${gaugePct}%` }}
             />
             <div
-              className="absolute inset-y-0 w-0.5 bg-white/90"
+              className="absolute inset-y-0 w-0.5 bg-slate-900/80 dark:bg-white/90"
               style={{ left: `${capPct}%` }}
               aria-hidden="true"
             />
           </div>
-          <div className="mt-1 flex items-center justify-between text-[10px] font-medium tabular-nums text-slate-400">
-            <span>0 km/h</span>
-            <span>{t(`Cap ${OPERATOR_SPEED_CAP_KPH}`, `Limit ${OPERATOR_SPEED_CAP_KPH}`)}</span>
+          <div className="mt-1 flex items-center justify-between text-[10px] font-bold tabular-nums text-slate-500 dark:text-slate-400">
+            <span>0</span>
+            <span>{OPERATOR_SPEED_CAP_KPH}</span>
             <span>{SPEED_GAUGE_MAX_KPH}+</span>
           </div>
         </div>
 
-        <div className="mt-2.5 text-center">
-          {isOverspeed ? (
-            <p className="rounded-lg bg-red-600/90 px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider text-white">
-              {t(
-                `OVERSPEEDING · SLOW DOWN BELOW ${OPERATOR_SPEED_CAP_KPH} KM/H`,
-                `LAMPAS SA BILIS · BAGALAN PABABA SA ${OPERATOR_SPEED_CAP_KPH} KM/H`,
-              )}
-            </p>
-          ) : isWarning ? (
-            <p className="rounded-lg bg-amber-500/20 px-3 py-1.5 text-xs font-bold text-amber-200">
-              {t(
-                `Approaching ${OPERATOR_SPEED_CAP_KPH} km/h Makati e-Sakay Cap`,
-                `Malapit na sa ${OPERATOR_SPEED_CAP_KPH} km/h limitasyon ng e-Sakay`,
-              )}
-            </p>
-          ) : (
-            <p className="text-xs font-medium text-slate-400">
-              {overspeedCount > 0
-                ? t(
-                    `Safe cruise · ${overspeedCount} overspeed alert(s) logged this shift`,
-                    `Ligtas ang takbo · ${overspeedCount} babala sa bilis ngayong biyahe`,
-                  )
-                : t(
-                    'Within Makati e-Sakay safe speed corridor',
-                    'Nasa ligtas na bilis ng e-Sakay Makati',
-                  )}
-            </p>
-          )}
-        </div>
-
-        {/* Exact location being broadcast to Supervisors & Commuters */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/75 px-3 py-2 text-xs">
-          <div className="flex min-w-0 items-center gap-2">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                {t('Broadcasting Location', 'Ibinibigay na Lokasyon')}
-              </p>
-              <p className="truncate font-semibold text-slate-100">
-                {broadcastLocationLabel ||
-                  t('Waiting for GPS lock…', 'Naghihintay ng GPS…')}
-              </p>
-            </div>
+        {/* 1-line street address */}
+        <div
+          className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-slate-50 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/75"
+          title={coordsTitle}
+        >
+          <div className="flex min-w-0 items-center gap-1.5">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+            <span className="truncate font-semibold text-slate-900 dark:text-slate-100">
+              {broadcastLocationLabel || t('Waiting GPS…', 'Walang GPS…')}
+            </span>
           </div>
-          {gpsFix && (
-            <div className="shrink-0 text-right font-mono text-[10px] tabular-nums text-slate-400">
-              <p>
-                {gpsFix.latitude.toFixed(5)}, {gpsFix.longitude.toFixed(5)}
-              </p>
-              {headingLabel && (
-                <p className="inline-flex items-center gap-1 text-sky-300">
-                  <Compass className="h-2.5 w-2.5" />
-                  <span>{headingLabel}</span>
-                </p>
-              )}
-            </div>
+          {headingLabel && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-sky-500/15 px-1.5 py-0.5 text-[11px] font-bold text-sky-700 dark:text-sky-300">
+              <Compass className="h-3 w-3" aria-hidden="true" />
+              <span>{headingLabel}</span>
+            </span>
           )}
         </div>
 
-        {/* 4-cell live shift telemetry strip */}
-        <div className="mt-2.5 grid grid-cols-4 gap-1.5 rounded-xl border border-slate-800/80 bg-slate-950/60 p-2 text-center">
+        {/* Compact 4-stat bar */}
+        <div className="mt-2 grid grid-cols-4 gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/90 px-2 py-2 text-center dark:border-slate-800/80 dark:bg-slate-950/60">
           <div>
-            <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
-              {t('Elapsed', 'Oras')}
+            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+              {t('Time', 'Oras')}
             </p>
-            <p className="mt-0.5 text-xs font-extrabold tabular-nums text-slate-100">
+            <p className="text-xs font-extrabold tabular-nums text-slate-900 dark:text-slate-100">
               {shiftElapsedLabel ?? '00:00:00'}
             </p>
           </div>
           <div>
-            <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
-              {t('Distance', 'Layo')}
+            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+              km
             </p>
-            <p className="mt-0.5 text-xs font-extrabold tabular-nums text-sky-300">
-              {(shiftDistanceKm ?? 0).toFixed(2)} km
+            <p className="text-xs font-extrabold tabular-nums text-sky-700 dark:text-sky-300">
+              {(shiftDistanceKm ?? 0).toFixed(2)}
             </p>
           </div>
           <div>
-            <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
               {t('Peak', 'Max')}
             </p>
-            <p className="mt-0.5 text-xs font-extrabold tabular-nums text-amber-300">
+            <p className="text-xs font-extrabold tabular-nums text-amber-700 dark:text-amber-300">
               {(shiftPeakSpeedKph ?? 0).toFixed(1)}
             </p>
           </div>
           <div>
-            <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
               {t('Stops', 'Hinto')}
             </p>
-            <p className="mt-0.5 text-xs font-extrabold tabular-nums text-emerald-300">
+            <p className="text-xs font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">
               {stopsVisitedCount ?? 0}/{totalStopsCount ?? 0}
             </p>
           </div>
         </div>
       </section>
 
-      {/* Occupancy Stepper + Quick Presets */}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/95 p-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-300">
-            <Users className="h-4 w-4 text-sky-400" />
-            <span>{t('Passengers', 'Mga Pasahero')}</span>
-          </span>
-          <span className="text-sm font-extrabold tabular-nums text-slate-100">
-            {passengerCount} / {maxCapacity}
-          </span>
-        </div>
-
-        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+      {/* Extra-large Occupancy Stepper */}
+      <section className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/95">
+        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
           <div
             className={`h-full rounded-full transition-all ${
               occupancyPct >= 95
                 ? 'bg-rose-500'
                 : occupancyPct >= 75
                   ? 'bg-amber-400'
-                  : 'bg-sky-400'
+                  : 'bg-sky-500 dark:bg-sky-400'
             }`}
             style={{ width: `${occupancyPct}%` }}
           />
         </div>
 
-        <div className="grid grid-cols-[68px_1fr_68px] items-center gap-3">
+        <div className="grid grid-cols-[76px_1fr_76px] items-center gap-2.5">
           <button
             type="button"
             disabled={updatingOccupancy || passengerCount <= 0}
             onClick={() => onChangeOccupancy(passengerCount - 1)}
-            className="min-h-[56px] flex items-center justify-center rounded-xl border border-slate-700 bg-slate-950 text-slate-100 hover:bg-slate-800 disabled:opacity-40 active:scale-[0.97] transition"
-            aria-label={t('Remove one passenger', 'Magbawas ng isang pasahero')}
+            className="flex min-h-[64px] touch-manipulation items-center justify-center rounded-2xl border border-slate-300 bg-slate-100 text-slate-900 transition hover:bg-slate-200 active:scale-[0.97] disabled:opacity-40 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
+            aria-label={t('Remove one passenger', 'Magbawas ng isa')}
           >
-            <Minus className="h-6 w-6" />
+            <Minus className="h-7 w-7 stroke-[2.5]" aria-hidden="true" />
           </button>
 
           <div className="text-center">
-            <p className="text-lg font-black tabular-nums text-slate-50 leading-tight">
-              {t('Passengers', 'Pasahero')}: {passengerCount} / {maxCapacity}
-            </p>
-            <p className="text-[11px] text-slate-400">
-              {passengerCount >= maxCapacity
-                ? t('Full Load', 'Puno na')
-                : t(
-                    `${maxCapacity - passengerCount} seats open`,
-                    `${maxCapacity - passengerCount} bakanteng upuan`,
-                  )}
+            <div className="inline-flex items-baseline justify-center gap-1">
+              <Users className="mr-1 h-4 w-4 self-center text-sky-600 dark:text-sky-400" aria-hidden="true" />
+              <span className="text-3xl font-black leading-none tabular-nums text-slate-900 dark:text-slate-50">
+                {passengerCount}
+              </span>
+              <span className="text-sm font-bold tabular-nums text-slate-500 dark:text-slate-400">
+                /{maxCapacity}
+              </span>
+            </div>
+            <p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">
+              {seatsOpen === 0 ? t('Full', 'Puno') : t(`${seatsOpen} open`, `${seatsOpen} bakante`)}
             </p>
           </div>
 
@@ -319,10 +307,10 @@ export function SpeedometerAndControls({
             type="button"
             disabled={updatingOccupancy || passengerCount >= maxCapacity}
             onClick={() => onChangeOccupancy(passengerCount + 1)}
-            className="min-h-[56px] flex items-center justify-center rounded-xl border border-sky-400/50 bg-sky-500/20 text-sky-200 hover:bg-sky-500/30 disabled:opacity-40 active:scale-[0.97] transition"
-            aria-label={t('Add one passenger', 'Magdagdag ng isang pasahero')}
+            className="flex min-h-[64px] touch-manipulation items-center justify-center rounded-2xl border border-sky-500/50 bg-sky-500 text-white shadow-sm transition hover:bg-sky-600 active:scale-[0.97] disabled:opacity-40 dark:border-sky-400/50 dark:bg-sky-500/20 dark:text-sky-200 dark:hover:bg-sky-500/30"
+            aria-label={t('Add one passenger', 'Magdagdag ng isa')}
           >
-            <Plus className="h-6 w-6" />
+            <Plus className="h-7 w-7 stroke-[2.5]" aria-hidden="true" />
           </button>
         </div>
 
@@ -331,47 +319,44 @@ export function SpeedometerAndControls({
             type="button"
             disabled={updatingOccupancy || passengerCount === 0}
             onClick={() => onChangeOccupancy(0)}
-            className="rounded-lg border border-slate-700 bg-slate-950 py-1.5 text-xs font-bold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+            className="min-h-[48px] touch-manipulation rounded-xl border border-slate-300 bg-slate-100 text-sm font-extrabold tabular-nums text-slate-800 transition hover:bg-slate-200 active:scale-[0.97] disabled:opacity-40 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+            aria-label={t('Empty (0)', 'Walang tao (0)')}
           >
-            {t('Empty (0)', 'Walang Tao (0)')}
+            0
           </button>
           <button
             type="button"
             disabled={updatingOccupancy || passengerCount >= maxCapacity}
             onClick={() => onChangeOccupancy(Math.min(maxCapacity, passengerCount + 3))}
-            className="rounded-lg border border-sky-500/40 bg-sky-500/15 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-500/25 disabled:opacity-40"
+            className="min-h-[48px] touch-manipulation rounded-xl border border-sky-500/40 bg-sky-500/15 text-sm font-extrabold tabular-nums text-sky-800 transition hover:bg-sky-500/25 active:scale-[0.97] disabled:opacity-40 dark:text-sky-200"
           >
-            +3 {t('Board', 'Sakay')}
+            +3
           </button>
           <button
             type="button"
             disabled={updatingOccupancy || passengerCount >= maxCapacity}
             onClick={() => onChangeOccupancy(maxCapacity)}
-            className="rounded-lg border border-rose-500/40 bg-rose-500/15 py-1.5 text-xs font-bold text-rose-200 hover:bg-rose-500/25 disabled:opacity-40"
+            className="min-h-[48px] touch-manipulation rounded-xl border border-rose-500/40 bg-rose-500/15 text-sm font-extrabold text-rose-800 transition hover:bg-rose-500/25 active:scale-[0.97] disabled:opacity-40 dark:text-rose-200"
           >
-            {t(`Full (${maxCapacity})`, `Puno (${maxCapacity})`)}
+            {t('Full', 'Puno')}
           </button>
         </div>
       </section>
 
-      {/* Objective 3b: 1-Tap Fleet Ops Incident Dispatch */}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/95 p-3.5 space-y-2.5">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-          {t('1-Tap Fleet Ops Dispatch', 'Mabilisang Ulat sa Fleet Ops')}
-        </p>
-
+      {/* 1-Tap Incident Dispatch + Emergency Calls */}
+      <section className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900/95">
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
             disabled={dispatchingIncident !== null}
             onClick={() => onDispatchIncident('accident')}
-            className="min-h-[54px] flex items-center justify-center gap-2 rounded-xl border border-rose-500/60 bg-rose-600/20 px-3 py-2.5 text-xs font-bold text-rose-100 hover:bg-rose-600/35 disabled:opacity-50 active:scale-[0.98] transition"
+            className="flex min-h-[56px] touch-manipulation items-center justify-center gap-2 rounded-xl border border-rose-500/60 bg-rose-600 px-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-rose-500 active:scale-[0.97] disabled:opacity-50 dark:bg-rose-600/25 dark:text-rose-100 dark:hover:bg-rose-600/40"
           >
-            <AlertOctagon className="h-4 w-4 shrink-0 text-rose-400" />
-            <span className="leading-tight text-center">
+            <AlertOctagon className="h-5 w-5 shrink-0 text-white dark:text-rose-400" aria-hidden="true" />
+            <span>
               {dispatchingIncident === 'accident'
-                ? t('Sending…', 'Ipinapadala…')
-                : t('Report Accident', 'Ulat ng Aksidente')}
+                ? t('Sending…', 'Nagpapadala…')
+                : t('Accident', 'Aksidente')}
             </span>
           </button>
 
@@ -379,29 +364,40 @@ export function SpeedometerAndControls({
             type="button"
             disabled={dispatchingIncident !== null}
             onClick={() => onDispatchIncident('breakdown')}
-            className="min-h-[54px] flex items-center justify-center gap-2 rounded-xl border border-amber-500/60 bg-amber-500/20 px-3 py-2.5 text-xs font-bold text-amber-100 hover:bg-amber-500/30 disabled:opacity-50 active:scale-[0.98] transition"
+            className="flex min-h-[56px] touch-manipulation items-center justify-center gap-2 rounded-xl border border-amber-500/60 bg-amber-500 px-3 text-sm font-extrabold text-slate-950 shadow-sm transition hover:bg-amber-400 active:scale-[0.97] disabled:opacity-50 dark:bg-amber-500/20 dark:text-amber-100 dark:hover:bg-amber-500/35"
           >
-            <Wrench className="h-4 w-4 shrink-0 text-amber-400" />
-            <span className="leading-tight text-center">
+            <Wrench className="h-5 w-5 shrink-0 text-slate-950 dark:text-amber-400" aria-hidden="true" />
+            <span>
               {dispatchingIncident === 'breakdown'
-                ? t('Sending…', 'Ipinapadala…')
-                : t('Mechanical Breakdown', 'Sira ang Sasakyan')}
+                ? t('Sending…', 'Nagpapadala…')
+                : t('Breakdown', 'Sira')}
             </span>
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          {MAKATI_HOTLINES.slice(0, 2).map((hotline) => (
+        <div className="grid grid-cols-2 gap-2">
+          {hotline911 && (
             <a
-              key={hotline.id}
-              href={hotline.href}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-[11px] font-semibold text-slate-300 hover:border-slate-500 hover:text-white"
+              href={hotline911.href}
+              aria-label={`${hotline911.label}: ${hotline911.number}`}
+              title={`${hotline911.label}: ${hotline911.number}`}
+              className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3 text-xs font-extrabold tabular-nums text-slate-800 transition hover:bg-slate-200 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
             >
-              <Phone className="h-3 w-3 text-rose-400 shrink-0" />
-              <span>{hotline.label}:</span>
-              <span className="font-mono text-slate-100">{hotline.number}</span>
+              <Phone className="h-3.5 w-3.5 shrink-0 text-rose-500 dark:text-rose-400" aria-hidden="true" />
+              <span>911</span>
             </a>
-          ))}
+          )}
+          {hotlineMakati && (
+            <a
+              href={hotlineMakati.href}
+              aria-label={`${hotlineMakati.label}: ${hotlineMakati.number}`}
+              title={`${hotlineMakati.label}: ${hotlineMakati.number}`}
+              className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3 text-xs font-extrabold text-slate-800 transition hover:bg-slate-200 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <Phone className="h-3.5 w-3.5 shrink-0 text-rose-500 dark:text-rose-400" aria-hidden="true" />
+              <span>Makati</span>
+            </a>
+          )}
         </div>
       </section>
     </div>

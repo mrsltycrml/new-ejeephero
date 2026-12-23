@@ -20,21 +20,19 @@ export function SupervisorAuthGate() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <header className="safe-pt mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-4">
+      <header className="safe-pt mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-4">
         <div className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0066CC] text-white shadow-sm">
             <ShieldCheck className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-sm font-bold tracking-tight">EjeepHero Supervisor</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {t('e-Sakay Makati Fleet Control Portal', 'e-Sakay Makati Kontrol ng Flota')}
-            </p>
+            <p className="text-sm font-bold tracking-tight">EjeepHero Ops</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Makati Route 1</p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
             {themeOptions.map(opt => {
               const Icon = opt.icon;
               return (
@@ -43,7 +41,7 @@ export function SupervisorAuthGate() {
                   type="button"
                   onClick={() => setMode(opt.value)}
                   className={cx(
-                    'inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors',
+                    'inline-flex min-h-9 touch-manipulation items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-all active:scale-[0.97]',
                     mode === opt.value
                       ? 'bg-[#0066CC] text-white'
                       : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white',
@@ -55,14 +53,14 @@ export function SupervisorAuthGate() {
               );
             })}
           </div>
-          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
             {(['en', 'fil'] as const).map(code => (
               <button
                 key={code}
                 type="button"
                 onClick={() => setLang(code)}
                 className={cx(
-                  'rounded-md px-2.5 py-1 text-xs font-semibold uppercase transition-colors',
+                  'min-h-9 touch-manipulation rounded-lg px-2.5 text-xs font-semibold uppercase transition-all active:scale-[0.97]',
                   lang === code
                     ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
                     : 'text-slate-600 dark:text-slate-300',
@@ -75,83 +73,78 @@ export function SupervisorAuthGate() {
         </div>
       </header>
 
-      <main className="mx-auto flex min-h-[calc(100vh-140px)] max-w-xl flex-col items-center justify-center gap-4 px-4 py-8 sm:px-6">
+      <main className="mx-auto flex min-h-[calc(100vh-140px)] max-w-md flex-col items-center justify-center gap-4 px-4 py-8 sm:px-6">
         {loading ? (
           <Card className="w-full">
-            <div className="flex flex-col items-center gap-3 py-8 text-center">
+            <div className="flex flex-col items-center gap-3 py-6 text-center">
               <span className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-[#0066CC] dark:border-slate-700" />
               <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-                {t('Checking supervisor credentials…', 'Sinusuri ang kredensyal ng superbisor…')}
+                {t('Checking access…', 'Sinusuri…')}
               </p>
             </div>
           </Card>
         ) : !user ? (
           <Card className="w-full">
-            <div className="space-y-5">
-              <div className="flex items-start gap-3.5">
+            <div className="space-y-4">
+              <div className="flex items-start gap-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0066CC] dark:bg-blue-500/15 dark:text-blue-300">
                   <ShieldCheck className="h-6 w-6" />
                 </span>
                 <div>
-                  <Badge tone="blue">{t('PC Operations Portal', 'PC Portal ng Operasyon')}</Badge>
-                  <h1 className="mt-2 text-xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-                    {t('Supervisor Sign-In Required', 'Kinakailangan ang Sign-In ng Superbisor')}
+                  <Badge tone="blue">{t('Ops Portal', 'Ops Portal')}</Badge>
+                  <h1 className="mt-1.5 text-xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+                    {t('Supervisor Sign-In', 'Sign-In ng Superbisor')}
                   </h1>
-                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                    {t(
-                      'Sign in with an approved e-Sakay supervisor account to monitor live Makati Route 1 units, dispatch SOS incidents, audit compliance, and run the Objective 6 QA Lab.',
-                      'Mag-sign in gamit ang aprubadong account ng superbisor upang subaybayan ang mga e-jeep sa Makati Route 1, rumesponde sa SOS, at gamitin ang QA Lab.',
-                    )}
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    {t('Approved e-Sakay account required.', 'Aprubadong e-Sakay account lang.')}
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Button variant="primary" onClick={() => navigateTo('/login')} className="flex-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Button variant="primary" onClick={() => navigateTo('/login')} className="min-h-11 flex-1 touch-manipulation active:scale-[0.97]">
                   <LogIn className="h-4 w-4" />
-                  <span>{t('Sign In as Supervisor', 'Mag-sign In Bilang Superbisor')}</span>
+                  <span>{t('Sign In', 'Mag-sign In')}</span>
                 </Button>
-                <Button variant="secondary" onClick={() => navigateTo('/')}>
+                <Button variant="secondary" onClick={() => navigateTo('/')} className="min-h-11 touch-manipulation active:scale-[0.97]">
                   <Map className="h-4 w-4" />
-                  <span>{t('Commuter Live Map', 'Mapa ng Pasahero')}</span>
+                  <span>{t('Commuter', 'Pasahero')}</span>
                 </Button>
               </div>
             </div>
           </Card>
         ) : (
           <Card className="w-full">
-            <div className="space-y-5">
-              <div className="flex items-start gap-3.5">
+            <div className="space-y-4">
+              <div className="flex items-start gap-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
                   <Lock className="h-6 w-6" />
                 </span>
-                <div>
-                  <Badge tone="amber">{t('Supervisor Access Required', 'Para sa Superbisor Lamang')}</Badge>
-                  <h1 className="mt-2 text-xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-                    {t('This account does not have supervisor access', 'Walang pahintulot bilang superbisor ang account na ito')}
+                <div className="min-w-0">
+                  <Badge tone="amber">{t('Restricted', 'Superbisor Lang')}</Badge>
+                  <h1 className="mt-1.5 text-xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+                    {t('Supervisor only', 'Para sa superbisor')}
                   </h1>
-                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                    {t(
-                      'Signed in as',
-                      'Naka-sign in bilang',
-                    )}{' '}
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">{profile?.email || user.email || 'Account'}</span>{' '}
-                    ({t('role', 'papel')}: <span className="font-mono">{profile?.role ?? 'passenger'}</span>,{' '}
-                    {t('status', 'estado')}: <span className="font-mono">{profile?.status ?? 'pending'}</span>).
+                  <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">
+                    <span className="font-semibold text-slate-700 dark:text-slate-200">{profile?.email || user.email || 'Account'}</span>
+                    {' · '}
+                    <span className="font-mono">{profile?.role ?? 'passenger'}</span>
+                    {' · '}
+                    <span className="font-mono">{profile?.status ?? 'pending'}</span>
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                <Button variant="primary" onClick={() => navigateTo('/')}>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="primary" onClick={() => navigateTo('/')} className="min-h-11 touch-manipulation active:scale-[0.97]">
                   <Map className="h-4 w-4" />
-                  <span>{t('Go to Commuter App', 'Pumunta sa Pasahero')}</span>
+                  <span>{t('Commuter', 'Pasahero')}</span>
                 </Button>
-                <Button variant="secondary" onClick={() => navigateTo('/driver')}>
+                <Button variant="secondary" onClick={() => navigateTo('/driver')} className="min-h-11 touch-manipulation active:scale-[0.97]">
                   <Car className="h-4 w-4" />
-                  <span>{t('Go to Driver Cockpit', 'Pumunta sa Drayber')}</span>
+                  <span>{t('Driver', 'Drayber')}</span>
                 </Button>
-                <Button variant="ghost" onClick={() => void signOut()}>
+                <Button variant="ghost" onClick={() => void signOut()} className="min-h-11 touch-manipulation active:scale-[0.97]">
                   <LogOut className="h-4 w-4" />
                   <span>{t('Sign Out', 'Mag-sign Out')}</span>
                 </Button>
@@ -167,11 +160,11 @@ export function SupervisorAuthGate() {
 
       <footer className="safe-pb mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-5 px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
         <a href="/fare-matrix" className="inline-flex items-center gap-1 hover:text-[#0066CC]">
-          <span>{t('LTFRB Fare Matrix', 'Taripa ng LTFRB')}</span>
+          <span>{t('Fares', 'Taripa')}</span>
           <ExternalLink className="h-3 w-3" />
         </a>
-        <a href="/privacy" className="hover:text-[#0066CC]">{t('Privacy Policy', 'Patakaran sa Privacy')}</a>
-        <a href="/support" className="hover:text-[#0066CC]">{t('Support & Hotlines', 'Suporta at Hotline')}</a>
+        <a href="/privacy" className="hover:text-[#0066CC]">{t('Privacy', 'Privacy')}</a>
+        <a href="/support" className="hover:text-[#0066CC]">{t('Support', 'Suporta')}</a>
       </footer>
     </div>
   );
