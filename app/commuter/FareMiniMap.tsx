@@ -12,6 +12,15 @@ interface FareMiniMapProps {
   destStop: StopRecord;
 }
 
+function hasWebGlSupport(): boolean {
+  try {
+    const canvas = document.createElement('canvas');
+    return Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
 export function FareMiniMap({ routeCoords, originStop, destStop }: FareMiniMapProps) {
   const { isDark } = useTheme();
   const { t } = useI18n();
@@ -19,16 +28,23 @@ export function FareMiniMap({ routeCoords, originStop, destStop }: FareMiniMapPr
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [fallbackMode, setFallbackMode] = useState(() => !hasWebGlSupport());
 
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
-    const map = new maplibregl.Map({
-      container: containerRef.current,
-      style: MAP_STYLE_URL,
-      center: [originStop.longitude, originStop.latitude],
-      zoom: 13.5,
-      attributionControl: false,
-    });
+    if (fallbackMode || !containerRef.current || mapRef.current) return;
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container: containerRef.current,
+        style: MAP_STYLE_URL,
+        center: [originStop.longitude, originStop.latitude],
+        zoom: 13.5,
+        attributionControl: false,
+      });
+    } catch {
+      setFallbackMode(true);
+      return;
+    }
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
 
@@ -58,7 +74,7 @@ export function FareMiniMap({ routeCoords, originStop, destStop }: FareMiniMapPr
       mapRef.current = null;
       setLoaded(false);
     };
-  }, []);
+  }, [fallbackMode]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -135,6 +151,19 @@ export function FareMiniMap({ routeCoords, originStop, destStop }: FareMiniMapPr
     bounds.extend([destStop.longitude, destStop.latitude]);
     map.fitBounds(bounds, { padding: 48, maxZoom: 15.5, duration: 500 });
   }, [originStop, destStop]);
+
+  if (fallbackMode) {
+    return (
+      <div className="flex h-56 w-full flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-100 p-4 text-center sm:h-64 dark:border-slate-800 dark:bg-slate-900">
+        <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+          {originStop.name} → {destStop.name}
+        </p>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          {t('Mini-map preview unavailable without WebGL.', 'Hindi available ang mini-map kung walang WebGL.')}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="relative h-56 w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 sm:h-64 dark:border-slate-800 dark:bg-slate-900">

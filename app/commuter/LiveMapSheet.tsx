@@ -117,6 +117,7 @@ export function LiveMapSheet({
             etaMinutes={selectedVehicleEta}
             isLinkedRide={isLinkedRide}
             arrivalAlertActive={arrivalAlertActive}
+            arrivalAlertMode={activeRide ? 'alight' : 'board'}
             onToggleArrivalAlert={onToggleArrivalAlert}
             onRecordRide={() =>
               onSelectRide({

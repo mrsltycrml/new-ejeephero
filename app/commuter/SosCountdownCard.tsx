@@ -1,4 +1,4 @@
-import { CheckCircle2, MessageSquareWarning, Settings } from 'lucide-react';
+import { AlertOctagon, CheckCircle2, Clock, MessageSquareWarning, Settings } from 'lucide-react';
 import type { ActiveRideLink } from '../core/types';
 import { useI18n } from '../core/i18n';
 
@@ -6,11 +6,13 @@ interface SosCountdownCardProps {
   countdownSeconds: number;
   secondsLeft: number;
   dispatched: boolean;
+  cancelled?: boolean;
   supervisorStatus: 'idle' | 'sending' | 'sent' | 'error';
   smsUri: string;
   contactCount: number;
   activeRide: ActiveRideLink | null;
   onCancel: () => void;
+  onSendNow?: () => void;
   onOpenSettings: () => void;
 }
 
@@ -18,17 +20,44 @@ export function SosCountdownCard({
   countdownSeconds,
   secondsLeft,
   dispatched,
+  cancelled = false,
   supervisorStatus,
   smsUri,
   contactCount,
   activeRide,
   onCancel,
+  onSendNow,
   onOpenSettings,
 }: SosCountdownCardProps) {
   const { t } = useI18n();
   const progress = ((countdownSeconds - secondsLeft) / countdownSeconds) * 100;
   const ringCircumference = 2 * Math.PI * 44;
   const ringOffset = ringCircumference * (1 - progress / 100);
+
+  if (!dispatched && cancelled) {
+    return (
+      <div className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 text-center dark:border-slate-800 dark:bg-slate-900">
+        <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+          {t('Auto-SOS countdown paused', 'Nakapahinga ang auto-SOS countdown')}
+        </p>
+        <p className="text-xs text-slate-600 dark:text-slate-400">
+          {t(
+            'Use the incident buttons or hotlines below, or send a panic SOS immediately.',
+            'Gamitin ang ulat o hotline sa ibaba, o magpadala agad ng panic SOS.',
+          )}
+        </p>
+        {onSendNow && (
+          <button
+            type="button"
+            onClick={onSendNow}
+            className="w-full rounded-2xl bg-red-600 py-3 text-sm font-extrabold text-white shadow-md transition active:scale-[0.98] hover:bg-red-700"
+          >
+            {t('Send Emergency SOS Now', 'Ipadala ang Emergency SOS Ngayon')}
+          </button>
+        )}
+      </div>
+    );
+  }
 
   if (!dispatched) {
     return (
@@ -87,14 +116,25 @@ export function SosCountdownCard({
 
   return (
     <div className="mt-4 space-y-3 rounded-2xl border border-red-300 bg-red-50 p-4 dark:border-red-800 dark:bg-red-950/50">
-      <div className="flex items-center gap-2 text-sm font-bold text-red-900 dark:text-red-100">
-        <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+      <div className="flex items-start gap-2 text-sm font-bold text-red-900 dark:text-red-100">
+        {supervisorStatus === 'sent' ? (
+          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+        ) : supervisorStatus === 'sending' ? (
+          <Clock className="mt-0.5 h-5 w-5 shrink-0 animate-pulse text-amber-600 dark:text-amber-400" aria-hidden="true" />
+        ) : (
+          <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
+        )}
         <span>
           {supervisorStatus === 'sent'
             ? t('Alert sent to Supervisor PC Inbox!', 'Naipadala ang alerto sa Supervisor PC!')
             : supervisorStatus === 'sending'
               ? t('Alerting Supervisor Ops…', 'Inaalerto ang Supervisor…')
-              : t('Ready to send cellular SMS alert', 'Handa nang ipadala ang cellular SMS')}
+              : supervisorStatus === 'error'
+                ? t(
+                    'Could not reach Supervisor Ops online — send cellular SMS or call a hotline immediately.',
+                    'Hindi naabot ang Supervisor Ops — magpadala ng SMS o tumawag agad sa hotline.',
+                  )
+                : t('Ready to send cellular SMS alert', 'Handa nang ipadala ang cellular SMS')}
         </span>
       </div>
 

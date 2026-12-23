@@ -1,9 +1,12 @@
+import { createUuid } from '../core/liveTracking.ts';
 import type { GpsFix } from '../core/types.ts';
 
 export const TELEMETRY_QUEUE_STORAGE_KEY = 'ejeephero_driver_telemetry_queue_v1';
 export const MAX_TELEMETRY_QUEUE_ITEMS = 60;
+export const MAX_RLS_TELEMETRY_AGE_MS = 55_000;
 
 export interface QueuedTelemetryItem {
+  id?: string;
   vehicleId: string;
   fix: GpsFix;
   capturedAtIso: string;
@@ -33,18 +36,23 @@ function readQueue(storage?: StorageLike | null): QueuedTelemetryItem[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is QueuedTelemetryItem =>
-        Boolean(
-          item &&
-            typeof item === 'object' &&
-            typeof (item as QueuedTelemetryItem).vehicleId === 'string' &&
-            typeof (item as QueuedTelemetryItem).capturedAtIso === 'string' &&
-            (item as QueuedTelemetryItem).fix &&
-            Number.isFinite((item as QueuedTelemetryItem).fix.latitude) &&
-            Number.isFinite((item as QueuedTelemetryItem).fix.longitude),
-        ),
-    );
+    return parsed
+      .filter(
+        (item): item is QueuedTelemetryItem =>
+          Boolean(
+            item &&
+              typeof item === 'object' &&
+              typeof (item as QueuedTelemetryItem).vehicleId === 'string' &&
+              typeof (item as QueuedTelemetryItem).capturedAtIso === 'string' &&
+              (item as QueuedTelemetryItem).fix &&
+              Number.isFinite((item as QueuedTelemetryItem).fix.latitude) &&
+              Number.isFinite((item as QueuedTelemetryItem).fix.longitude),
+          ),
+      )
+      .map((item) => ({
+        ...item,
+        id: typeof item.id === 'string' && item.id.length > 0 ? item.id : createUuid(),
+      }));
   } catch {
     return [];
   }
@@ -70,7 +78,11 @@ export function enqueueTelemetryItem(
   storage?: StorageLike | null,
 ): number {
   const current = readQueue(storage);
-  const next = [...current, item].slice(-MAX_TELEMETRY_QUEUE_ITEMS);
+  const withId: QueuedTelemetryItem = {
+    ...item,
+    id: item.id && item.id.length > 0 ? item.id : createUuid(),
+  };
+  const next = [...current, withId].slice(-MAX_TELEMETRY_QUEUE_ITEMS);
   writeQueue(next, storage);
   return next.length;
 }
@@ -81,6 +93,28 @@ export function peekTelemetryItems(
 ): QueuedTelemetryItem[] {
   if (limit <= 0) return [];
   return readQueue(storage).slice(0, limit);
+}
+
+export function removeTelemetryItemsById(
+  ids: ReadonlySet<string>,
+  storage?: StorageLike | null,
+): number {
+  if (ids.size === 0) return readQueue(storage).length;
+  const remaining = readQueue(storage).filter((item) => !item.id || !ids.has(item.id));
+  writeQueue(remaining, storage);
+  return remaining.length;
+}
+
+export function pruneTelemetryQueue(
+  keep: (item: QueuedTelemetryItem) => boolean,
+  storage?: StorageLike | null,
+): number {
+  const current = readQueue(storage);
+  const remaining = current.filter(keep);
+  if (remaining.length !== current.length) {
+    writeQueue(remaining, storage);
+  }
+  return remaining.length;
 }
 
 export function dropTelemetryItems(

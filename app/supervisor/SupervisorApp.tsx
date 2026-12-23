@@ -118,7 +118,16 @@ export function SupervisorApp() {
     setFareMatrix(catalog.activeFareMatrix);
   }, []);
 
+  const opsInFlightRef = useRef(false);
+  const opsPendingRef = useRef(false);
+  const opsDebounceRef = useRef<number | null>(null);
+
   const loadOperations = useCallback(async () => {
+    if (opsInFlightRef.current) {
+      opsPendingRef.current = true;
+      return;
+    }
+    opsInFlightRef.current = true;
     setRefreshing(true);
     try {
       const [incidentsRes, tripsRes, speedRes, driversRes] = await Promise.all([
@@ -127,12 +136,12 @@ export function SupervisorApp() {
           .from('trip_violations')
           .select('id,vehicle_id,driver_id,route_id,body_number,plate_number,reason,missed_stops,last_latitude,last_longitude,status,auto_confirmed,reviewed_at,created_at')
           .order('created_at', { ascending: false })
-          .limit(200),
+          .limit(1000),
         supabase
           .from('speed_events')
           .select('id,vehicle_id,driver_id,route_id,body_number,plate_number,policy_type,zone_label,speed_kph,limit_kph,score_deduction,latitude,longitude,created_at')
           .order('created_at', { ascending: false })
-          .limit(200),
+          .limit(1000),
         supabase
           .from('profiles')
           .select('id,email,role,status,is_admin,is_approved,full_name,created_at')
@@ -154,9 +163,22 @@ export function SupervisorApp() {
       }
       setLastSyncedAt(new Date().toISOString());
     } finally {
+      opsInFlightRef.current = false;
       setRefreshing(false);
+      if (opsPendingRef.current) {
+        opsPendingRef.current = false;
+        void loadOperations();
+      }
     }
   }, []);
+
+  const scheduleLoadOperations = useCallback(() => {
+    if (opsDebounceRef.current !== null) return;
+    opsDebounceRef.current = window.setTimeout(() => {
+      opsDebounceRef.current = null;
+      void loadOperations();
+    }, 400);
+  }, [loadOperations]);
 
   const refreshAll = useCallback(async () => {
     await Promise.all([fleetTracker.refresh(), loadOperations()]);
@@ -182,12 +204,13 @@ export function SupervisorApp() {
     }
   }, [isAdmin, incidents, lastSyncedAt]);
 
-  // Real-time overspeed alert chime + desktop notification (30s cooldown per unit)
+  // Real-time overspeed alert chime + desktop notification (only fresh live fixes, 30s cooldown per unit)
   useEffect(() => {
     if (!isAdmin || vehicles.length === 0) return;
     const now = Date.now();
     for (const v of vehicles) {
       if (v.speedState !== 'overspeed') continue;
+      if (v.signalFreshness !== 'live' || v.ageSeconds > 20) continue;
       const last = overspeedAlertCooldownRef.current.get(v.id) ?? 0;
       if (now - last < 30_000) continue;
       overspeedAlertCooldownRef.current.set(v.id, now);
@@ -243,21 +266,25 @@ export function SupervisorApp() {
     const channel = supabase
       .channel('supervisor-portal-realtime')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sos_events' }, () => {
-        void loadOperations();
+        scheduleLoadOperations();
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'speed_events' }, () => {
-        void loadOperations();
+        scheduleLoadOperations();
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_violations' }, () => {
-        void loadOperations();
+        scheduleLoadOperations();
       })
       .subscribe();
 
     return () => {
       window.clearInterval(opsTimer);
+      if (opsDebounceRef.current !== null) {
+        window.clearTimeout(opsDebounceRef.current);
+        opsDebounceRef.current = null;
+      }
       void supabase.removeChannel(channel);
     };
-  }, [isAdmin, loadCatalog, loadOperations]);
+  }, [isAdmin, loadCatalog, loadOperations, scheduleLoadOperations]);
 
   const counts = useMemo(() => {
     const openIncidents = incidents.filter(i => i.status !== 'resolved').length;

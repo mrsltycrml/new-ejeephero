@@ -265,12 +265,17 @@ export function computeVehicleEtaMinutes(
   if (polyline && polyline.length >= 2) {
     const vProj = projectOntoPolyline(vehicle, polyline);
     const sProj = projectOntoPolyline(targetStop, polyline);
-    const signedDelta = sProj.alongMeters - vProj.alongMeters;
-    // If vehicle is clearly past the stop on this directional polyline, do not report a false ETA.
-    if (signedDelta < -150 && vProj.perpMeters <= 400 && sProj.perpMeters <= 400) {
-      return null;
+    const onCorridor = vProj.perpMeters <= 400 && sProj.perpMeters <= 400;
+    if (onCorridor) {
+      const signedDelta = sProj.alongMeters - vProj.alongMeters;
+      // If vehicle is already past the stop on this directional polyline, do not report a false 0 min ETA.
+      if (signedDelta < -40) {
+        return null;
+      }
+      remainingMeters = Math.max(0, signedDelta);
+    } else {
+      remainingMeters = haversineMeters(vehicle, targetStop);
     }
-    remainingMeters = Math.max(0, signedDelta);
   } else {
     remainingMeters = haversineMeters(vehicle, targetStop);
   }
@@ -387,7 +392,7 @@ export function detectCoMovingVehicle(
 
   const commuterMoving = Number.isFinite(fix.speedKph) && fix.speedKph >= 6;
   const vehicleMoving = Number.isFinite(closest.speed) && closest.speed >= 6;
-  if (commuterMoving || vehicleMoving) {
+  if (commuterMoving && vehicleMoving) {
     return closest;
   }
 
@@ -395,7 +400,13 @@ export function detectCoMovingVehicle(
     return closest;
   }
 
-  if (prevFix && fix.timestamp - prevFix.timestamp >= 2000 && haversineMeters(prevFix, closest) <= 65) {
+  if (
+    prevFix &&
+    commuterMoving &&
+    fix.timestamp - prevFix.timestamp >= 2000 &&
+    haversineMeters(prevFix, fix) >= 10 &&
+    haversineMeters(prevFix, closest) <= 65
+  ) {
     return closest;
   }
 
@@ -571,9 +582,9 @@ function resolveCutoffMs(
   if (!periodOrSince || periodOrSince === 'all') return null;
   if (periodOrSince instanceof Date) return periodOrSince.getTime();
   if (periodOrSince === 'today') {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d.getTime();
+    const phOffsetMs = 8 * 3_600_000;
+    const phNow = Date.now() + phOffsetMs;
+    return Math.floor(phNow / 86_400_000) * 86_400_000 - phOffsetMs;
   }
   if (periodOrSince === '7d') return Date.now() - 7 * 86_400_000;
   if (periodOrSince === '30d') return Date.now() - 30 * 86_400_000;
@@ -649,9 +660,11 @@ export function computeDriverScorecards(
     .sort((a, b) => b.score - a.score || a.driverName.localeCompare(b.driverName));
 }
 
-function escapeCsvCell(value: unknown): string {
+export function escapeCsvCell(value: unknown): string {
   if (value === null || value === undefined) return '';
-  const text = String(value);
+  const raw = String(value);
+  // Neutralize spreadsheet formula injection (CWE-1236) on untrusted strings while preserving numeric values.
+  const text = typeof value === 'string' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   if (/[",\r\n]/.test(text)) {
     return `"${text.replace(/"/g, '""')}"`;
   }

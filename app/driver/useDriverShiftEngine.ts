@@ -16,6 +16,7 @@ import {
   readSavedVisitedStops,
   useShiftTelemetry,
 } from './useShiftTelemetry';
+import { pruneTelemetryQueue } from './telemetryQueue';
 
 export function useDriverShiftEngine(params: {
   userId: string | null;
@@ -56,6 +57,12 @@ export function useDriverShiftEngine(params: {
     }
   });
 
+  const pendingOccupancyRef = useRef<number | null>(null);
+  const occupancyFlushTimerRef = useRef<number | null>(null);
+  const occupancyInFlightRef = useRef(false);
+  const activeShiftRef = useRef<ActiveDriverShift | null>(null);
+  activeShiftRef.current = activeShift;
+
   const toggleAudioMuted = useCallback(() => {
     setAudioMuted((prev) => {
       const next = !prev;
@@ -78,10 +85,15 @@ export function useDriverShiftEngine(params: {
     window.setTimeout(() => setToast((curr) => (curr?.id === id ? null : curr)), 5_000);
   }, []);
 
-  const handleOverspeedLogged = useCallback(() => {
-    setShiftDeductions((prev) => prev + 5);
-    setOverspeedCount((prev) => prev + 1);
-  }, []);
+  const syncDeductionsFromServer = useCallback(() => {
+    const shiftId = activeShiftRef.current?.id;
+    if (!userId || !shiftId) return;
+    void fetchShiftSpeedDeductions(userId, shiftId).then((deductions) => {
+      if (activeShiftRef.current?.id !== shiftId) return;
+      setShiftDeductions(deductions);
+      setOverspeedCount(Math.round(deductions / 5));
+    });
+  }, [userId]);
 
   const telemetry = useShiftTelemetry({
     userId,
@@ -92,7 +104,7 @@ export function useDriverShiftEngine(params: {
     visitedStopIds,
     setVisitedStopIds,
     audioMuted,
-    onOverspeedLogged: handleOverspeedLogged,
+    onSyncDeductions: syncDeductionsFromServer,
     onRequestGpsRefresh: gps.requestOnce,
     showToast,
   });
@@ -154,6 +166,15 @@ export function useDriverShiftEngine(params: {
     };
   }, [authorized, userId, refreshUnits]);
 
+  useEffect(() => {
+    return () => {
+      if (occupancyFlushTimerRef.current !== null) {
+        window.clearTimeout(occupancyFlushTimerRef.current);
+        occupancyFlushTimerRef.current = null;
+      }
+    };
+  }, []);
+
   const handleEnableGps = useCallback(() => {
     setGpsEnabled(true);
     gps.requestOnce();
@@ -186,23 +207,45 @@ export function useDriverShiftEngine(params: {
     }
   }, [userId, selectedRouteId, bodyNumber, plateNumber, maxCapacity, isAdmin, gps, showToast, t]);
 
-  const handleChangeOccupancy = useCallback(
-    async (nextCount: number) => {
-      if (!activeShift || updatingOccupancy) return;
-      const clamped = Math.max(0, Math.min(activeShift.max_capacity, nextCount));
-      const previous = activeShift.passenger_count;
-      setActiveShift({ ...activeShift, passenger_count: clamped });
-      setUpdatingOccupancy(true);
-      try {
-        await updateVehicleOccupancy(activeShift.id, clamped);
-      } catch {
-        setActiveShift((curr) => (curr ? { ...curr, passenger_count: previous } : curr));
-        showToast('warning', t('Could not sync passenger count.', 'Hindi nai-save ang bilang ng pasahero.'));
-      } finally {
+  const flushOccupancy = useCallback(async () => {
+    if (occupancyInFlightRef.current) return;
+    const shift = activeShiftRef.current;
+    const target = pendingOccupancyRef.current;
+    if (!shift || target === null) return;
+    pendingOccupancyRef.current = null;
+    occupancyInFlightRef.current = true;
+    setUpdatingOccupancy(true);
+    try {
+      await updateVehicleOccupancy(shift.id, target);
+    } catch {
+      showToast('warning', t('Could not sync passenger count.', 'Hindi nai-save ang bilang ng pasahero.'));
+    } finally {
+      occupancyInFlightRef.current = false;
+      if (pendingOccupancyRef.current !== null && activeShiftRef.current) {
+        void flushOccupancy();
+      } else {
         setUpdatingOccupancy(false);
       }
+    }
+  }, [showToast, t]);
+
+  // Optimistically accept every rapid + / - tap and coalesce network syncs (300ms debounce).
+  const handleChangeOccupancy = useCallback(
+    (nextCount: number) => {
+      const shift = activeShiftRef.current;
+      if (!shift) return;
+      const clamped = Math.max(0, Math.min(shift.max_capacity, nextCount));
+      setActiveShift((curr) => (curr ? { ...curr, passenger_count: clamped } : curr));
+      pendingOccupancyRef.current = clamped;
+      if (occupancyFlushTimerRef.current !== null) {
+        window.clearTimeout(occupancyFlushTimerRef.current);
+      }
+      occupancyFlushTimerRef.current = window.setTimeout(() => {
+        occupancyFlushTimerRef.current = null;
+        void flushOccupancy();
+      }, 300);
     },
-    [activeShift, updatingOccupancy, showToast, t],
+    [flushOccupancy],
   );
 
   const handleDispatchIncident = useCallback(
@@ -228,9 +271,16 @@ export function useDriverShiftEngine(params: {
   const handleConfirmEndShift = useCallback(async () => {
     if (!activeShift || endingShift) return;
     setEndingShift(true);
+    const endedId = activeShift.id;
     try {
-      await endDriverShift(activeShift.id);
-      clearSavedVisitedStops(activeShift.id);
+      await endDriverShift(endedId);
+      clearSavedVisitedStops(endedId);
+      pruneTelemetryQueue((item) => item.vehicleId !== endedId);
+      pendingOccupancyRef.current = null;
+      if (occupancyFlushTimerRef.current !== null) {
+        window.clearTimeout(occupancyFlushTimerRef.current);
+        occupancyFlushTimerRef.current = null;
+      }
       setActiveShift(null);
       setVisitedStopIds([]);
       showToast('success', t('Shift ended cleanly.', 'Natapos nang maayos ang biyahe.'));
@@ -264,6 +314,7 @@ export function useDriverShiftEngine(params: {
     toggleAudioMuted,
     safetyScore: Math.max(0, 100 - shiftDeductions), overspeedCount,
     stopChecklistRows: telemetry.stopChecklistRows,
+    weakGpsNearNextStop: telemetry.weakGpsNearNextStop,
     broadcastLocationLabel: telemetry.broadcastLocationLabel,
     headingLabel: telemetry.headingLabel,
     toast, refreshUnits, handleEnableGps,

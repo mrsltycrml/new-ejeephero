@@ -7,6 +7,7 @@ import { EndShiftWarningModal } from './EndShiftWarningModal';
 interface StopChecklistAndEndModalProps {
   routeName: string;
   stops: StopChecklistRow[];
+  weakGpsNearNextStop?: boolean;
   endingShift: boolean;
   endModalOpen: boolean;
   onOpenEndModal: () => void;
@@ -24,6 +25,7 @@ function formatMeters(meters: number | null): string {
 export function StopChecklistAndEndModal({
   routeName,
   stops,
+  weakGpsNearNextStop = false,
   endingShift,
   endModalOpen,
   onOpenEndModal,
@@ -71,32 +73,42 @@ export function StopChecklistAndEndModal({
 
         {/* Highlighted Next Required Stop */}
         {nextRequired ? (
-          <div className="rounded-xl border border-sky-400/50 bg-sky-500/15 p-3 flex items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500 text-xs font-black text-slate-950">
-                #{nextDisplayNum}
+          <div className="rounded-xl border border-sky-400/50 bg-sky-500/15 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500 text-xs font-black text-slate-950">
+                  #{nextDisplayNum}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-sky-300">
+                    {t('Next Required Stop', 'Susunod na Hintuan')}
+                  </p>
+                  <p className="text-sm font-bold text-slate-50 leading-snug break-words">
+                    {nextRequired.name}
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-sky-300">
-                  {t('Next Required Stop', 'Susunod na Hintuan')}
+              <div className="shrink-0 text-right">
+                <p className="inline-flex items-center gap-1 text-sm font-extrabold tabular-nums text-sky-200">
+                  <Navigation className="h-3.5 w-3.5 text-sky-400" />
+                  <span>{formatMeters(nextRequired.distanceMeters)}</span>
                 </p>
-                <p className="text-sm font-bold text-slate-50 leading-snug break-words">
-                  {nextRequired.name}
+                <p className="text-[10px] text-slate-400">
+                  {t(
+                    `Radius ${nextRequired.geofence_radius_meters}m`,
+                    `Saklaw ${nextRequired.geofence_radius_meters}m`,
+                  )}
                 </p>
               </div>
             </div>
-            <div className="shrink-0 text-right">
-              <p className="inline-flex items-center gap-1 text-sm font-extrabold tabular-nums text-sky-200">
-                <Navigation className="h-3.5 w-3.5 text-sky-400" />
-                <span>{formatMeters(nextRequired.distanceMeters)}</span>
-              </p>
-              <p className="text-[10px] text-slate-400">
+            {weakGpsNearNextStop && (
+              <p className="rounded-lg border border-amber-400/40 bg-amber-950/60 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200">
                 {t(
-                  `Radius ${nextRequired.geofence_radius_meters}m`,
-                  `Saklaw ${nextRequired.geofence_radius_meters}m`,
+                  'Weak GPS accuracy — move closer to the stop center (needs ≤30m accuracy) so server compliance records this stop.',
+                  'Mahina ang GPS — lumapit sa gitna ng hintuan (kailangan ≤30m accuracy) para maitala sa server.',
                 )}
               </p>
-            </div>
+            )}
           </div>
         ) : allComplete ? (
           <div className="rounded-xl border border-emerald-500/50 bg-emerald-950/40 p-3 flex items-center gap-2.5 text-emerald-200">
@@ -179,6 +191,7 @@ export function StopChecklistAndEndModal({
       <EndShiftWarningModal
         open={endModalOpen}
         unvisitedStops={unvisitedStops}
+        allStops={stops}
         endingShift={endingShift}
         onClose={onCloseEndModal}
         onConfirmEndShift={onConfirmEndShift}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RefreshCw, Wifi, WifiOff, X } from 'lucide-react';
 import { useI18n } from './i18n';
 
@@ -10,16 +10,33 @@ export function NetworkAndUpdateBanner() {
   const [showReconnected, setShowReconnected] = useState(false);
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const [dismissedUpdate, setDismissedUpdate] = useState(false);
+  const hadControllerRef = useRef<boolean>(
+    typeof navigator !== 'undefined' &&
+      'serviceWorker' in navigator &&
+      Boolean(navigator.serviceWorker.controller),
+  );
+  const userRequestedUpdateRef = useRef(false);
+  const reconnectTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const onOffline = () => {
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
       setOnline(false);
       setShowReconnected(false);
     };
     const onOnline = () => {
       setOnline(true);
       setShowReconnected(true);
-      window.setTimeout(() => setShowReconnected(false), 3500);
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+      }
+      reconnectTimerRef.current = window.setTimeout(() => {
+        reconnectTimerRef.current = null;
+        setShowReconnected(false);
+      }, 3500);
     };
 
     window.addEventListener('offline', onOffline);
@@ -27,6 +44,10 @@ export function NetworkAndUpdateBanner() {
     return () => {
       window.removeEventListener('offline', onOffline);
       window.removeEventListener('online', onOnline);
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -35,7 +56,7 @@ export function NetworkAndUpdateBanner() {
 
     let refreshing = false;
     const onControllerChange = () => {
-      if (refreshing) return;
+      if (!hadControllerRef.current || !userRequestedUpdateRef.current || refreshing) return;
       refreshing = true;
       window.location.reload();
     };
@@ -72,6 +93,8 @@ export function NetworkAndUpdateBanner() {
   }, []);
 
   const handleReloadToUpdate = () => {
+    userRequestedUpdateRef.current = true;
+    hadControllerRef.current = true;
     if (waitingWorker) {
       waitingWorker.postMessage({ type: 'SKIP_WAITING' });
     } else {

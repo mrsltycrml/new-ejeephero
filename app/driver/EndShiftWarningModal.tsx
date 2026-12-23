@@ -1,10 +1,12 @@
 import { AlertTriangle, MapPin, Wrench } from 'lucide-react';
 import { useI18n } from '../core/i18n';
+import { normalizeDisplayStopNumber } from '../core/liveTracking';
 import type { StopChecklistRow } from './driverTypes';
 
 interface EndShiftWarningModalProps {
   open: boolean;
   unvisitedStops: StopChecklistRow[];
+  allStops?: StopChecklistRow[];
   endingShift: boolean;
   onClose: () => void;
   onConfirmEndShift: () => void;
@@ -14,6 +16,7 @@ interface EndShiftWarningModalProps {
 export function EndShiftWarningModal({
   open,
   unvisitedStops,
+  allStops,
   endingShift,
   onClose,
   onConfirmEndShift,
@@ -23,6 +26,7 @@ export function EndShiftWarningModal({
   if (!open) return null;
 
   const hasUnvisited = unvisitedStops.length > 0;
+  const referenceStops = allStops && allStops.length > 0 ? allStops : unvisitedStops;
 
   return (
     <div
@@ -63,14 +67,18 @@ export function EndShiftWarningModal({
 
         {hasUnvisited && (
           <div className="flex flex-wrap gap-1.5 rounded-xl border border-slate-800 bg-slate-950/75 p-2.5 max-h-28 overflow-y-auto">
-            {unvisitedStops.map((s) => (
-              <span
-                key={s.id}
-                className="rounded-md bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[11px] font-semibold text-amber-200"
-              >
-                #{s.sequence_order} {s.name}
-              </span>
-            ))}
+            {unvisitedStops.map((s) => {
+              const refIdx = Math.max(0, referenceStops.findIndex((item) => item.id === s.id));
+              const displayNum = normalizeDisplayStopNumber(s, refIdx, referenceStops);
+              return (
+                <span
+                  key={s.id}
+                  className="rounded-md bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[11px] font-semibold text-amber-200"
+                >
+                  #{displayNum} {s.name}
+                </span>
+              );
+            })}
           </div>
         )}
 

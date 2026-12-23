@@ -311,8 +311,18 @@ export async function fetchFleetSnapshot(): Promise<FleetSnapshot> {
         longitude,
         speed: speedVal,
         speed_kph: speedVal,
-        heading: Number.isFinite(Number(v.heading)) ? Number(v.heading) : null,
-        accuracy: Number.isFinite(Number(v.accuracy)) ? Number(v.accuracy) : null,
+        heading:
+          v.heading === null || v.heading === undefined || v.heading === ''
+            ? null
+            : Number.isFinite(Number(v.heading))
+              ? Number(v.heading)
+              : null,
+        accuracy:
+          v.accuracy === null || v.accuracy === undefined || v.accuracy === ''
+            ? null
+            : Number.isFinite(Number(v.accuracy))
+              ? Number(v.accuracy)
+              : null,
         recorded_at: typeof v.recorded_at === 'string' ? v.recorded_at : new Date().toISOString(),
       };
     })

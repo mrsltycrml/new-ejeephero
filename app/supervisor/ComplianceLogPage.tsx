@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Download, CheckCircle2, Printer, XCircle, Search } from 'lucide-react';
+import { useAuth } from '../core/auth';
 import { supabase } from '../core/supabase';
 import { downloadCsv, OPERATOR_SPEED_CAP_KPH } from '../core/transitMath';
 import { useI18n } from '../core/i18n';
@@ -18,6 +19,7 @@ type LogTab = 'trips' | 'speed';
 type ViolationStatusFilter = 'all' | 'pending_review' | 'confirmed' | 'dismissed';
 
 export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefresh }: ComplianceLogPageProps) {
+  const { user } = useAuth();
   const { t } = useI18n();
   const [tab, setTab] = useState<LogTab>('trips');
   const [statusFilter, setStatusFilter] = useState<ViolationStatusFilter>('all');
@@ -51,11 +53,27 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
     });
   }, [speedEvents, query, driverNames]);
 
-  const handleReview = async (id: string, status: 'confirmed' | 'dismissed') => {
-    setBusyId(id);
+  const isQaOrSelfViolation = (v: TripViolationRecord) =>
+    Boolean(
+      /^TEST-/i.test((v.body_number ?? '').trim()) ||
+        (user?.id && v.driver_id === user.id),
+    );
+
+  const handleReview = async (violation: TripViolationRecord, status: 'confirmed' | 'dismissed') => {
+    if (status === 'confirmed' && isQaOrSelfViolation(violation)) {
+      setNotice({
+        tone: 'red',
+        text: t(
+          'Blocked confirming TEST-01 / supervisor-owned trip-cut row to prevent accidental account suspension. Use Dismiss after demos.',
+          'Pinigilan ang pagkumpirma ng TEST-01 / sariling account row upang hindi masuspinde ang supervisor. I-Dismiss na lang.',
+        ),
+      });
+      return;
+    }
+    setBusyId(violation.id);
     setNotice(null);
     try {
-      const { error } = await supabase.from('trip_violations').update({ status }).eq('id', id);
+      const { error } = await supabase.from('trip_violations').update({ status }).eq('id', violation.id);
       if (error) throw error;
       setNotice({
         tone: 'green',
@@ -211,13 +229,23 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
                       <td className={tdClass}>
                         <div className="flex flex-wrap gap-1.5">
                           {v.status !== 'confirmed' && (
-                            <Button variant="danger" size="sm" disabled={busyId === v.id} onClick={() => void handleReview(v.id, 'confirmed')}>
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              disabled={busyId === v.id || isQaOrSelfViolation(v)}
+                              title={
+                                isQaOrSelfViolation(v)
+                                  ? t('QA / supervisor-owned row — use Dismiss instead', 'QA / sariling account row — i-Dismiss')
+                                  : undefined
+                              }
+                              onClick={() => void handleReview(v, 'confirmed')}
+                            >
                               <CheckCircle2 className="h-3.5 w-3.5" />
                               <span>{t('Confirm Violation', 'Kumpirmahin')}</span>
                             </Button>
                           )}
                           {v.status !== 'dismissed' && (
-                            <Button variant="secondary" size="sm" disabled={busyId === v.id} onClick={() => void handleReview(v.id, 'dismissed')}>
+                            <Button variant="secondary" size="sm" disabled={busyId === v.id} onClick={() => void handleReview(v, 'dismissed')}>
                               <XCircle className="h-3.5 w-3.5" />
                               <span>{t('Dismiss', 'I-dismiss')}</span>
                             </Button>

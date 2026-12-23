@@ -8,17 +8,87 @@ const contentTypes = {
   webp: 'image/webp',
 };
 
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://*.openfreemap.org",
+  "font-src 'self' data: https://*.openfreemap.org",
+  "worker-src 'self' blob:",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.openfreemap.org https://api.openweathermap.org",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
 function applySecurityHeaders(headers) {
+  headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('X-Frame-Options', 'DENY');
-  headers.set('Content-Security-Policy', "frame-ancestors 'none'");
+  headers.set('Content-Security-Policy', CONTENT_SECURITY_POLICY);
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   headers.set('Permissions-Policy', 'geolocation=(self), camera=(), microphone=()');
+}
+
+async function handleReverseGeocode(request, url) {
+  if (!['GET', 'HEAD'].includes(request.method)) {
+    return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+  }
+  const lat = Number(url.searchParams.get('lat'));
+  const lon = Number(url.searchParams.get('lon'));
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < 13.5 || lat > 15.5 || lon < 120.0 || lon > 122.0) {
+    const headers = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    applySecurityHeaders(headers);
+    return new Response(JSON.stringify({ error: 'Coordinates out of Metro Manila service bounds.' }), {
+      status: 400,
+      headers,
+    });
+  }
+
+  const upstreamUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=${encodeURIComponent(
+    lat.toFixed(5),
+  )}&lon=${encodeURIComponent(lon.toFixed(5))}`;
+
+  try {
+    const upstream = await fetch(upstreamUrl, {
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'EjeepHero-PWA/2.0 (https://ejeephero.carlosbusuego15.workers.dev)',
+      },
+    });
+    const headers = new Headers({
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': upstream.ok ? 'public, max-age=3600' : 'no-store',
+    });
+    applySecurityHeaders(headers);
+    if (!upstream.ok) {
+      return new Response(JSON.stringify({ error: 'Geocoder unavailable.' }), {
+        status: 502,
+        headers,
+      });
+    }
+    return new Response(request.method === 'HEAD' ? null : upstream.body, {
+      status: 200,
+      headers,
+    });
+  } catch {
+    const headers = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    applySecurityHeaders(headers);
+    return new Response(JSON.stringify({ error: 'Geocoder request failed.' }), {
+      status: 502,
+      headers,
+    });
+  }
 }
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    if (url.pathname === '/api/reverse-geocode') {
+      return handleReverseGeocode(request, url);
+    }
 
     if (prefixes.some((prefix) => url.pathname.startsWith(prefix))) {
       if (request.method === 'OPTIONS') {

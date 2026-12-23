@@ -21,11 +21,23 @@ interface NominatimResponse {
   address?: NominatimAddress;
 }
 
+const MAX_CACHE_ENTRIES = 200;
+const THROTTLE_MS = 1500;
 const addressCache = new Map<string, string>();
 let lastRequestAtMs = 0;
 
 function cacheKey(point: GeoPoint): string {
   return `${point.latitude.toFixed(4)},${point.longitude.toFixed(4)}`;
+}
+
+function setCachedAddress(key: string, value: string): void {
+  if (addressCache.has(key)) {
+    addressCache.delete(key);
+  } else if (addressCache.size >= MAX_CACHE_ENTRIES) {
+    const oldest = addressCache.keys().next().value;
+    if (oldest !== undefined) addressCache.delete(oldest);
+  }
+  addressCache.set(key, value);
 }
 
 function formatNominatimAddress(data: NominatimResponse): string | null {
@@ -56,35 +68,36 @@ function formatNominatimAddress(data: NominatimResponse): string | null {
   return null;
 }
 
-async function resolveReverseAddress(point: GeoPoint): Promise<string | null> {
+async function resolveReverseAddress(
+  point: GeoPoint,
+): Promise<{ status: 'ok'; address: string } | { status: 'throttled'; retryInMs: number } | { status: 'miss' }> {
   const key = cacheKey(point);
   const cached = addressCache.get(key);
-  if (cached) return cached;
+  if (cached) return { status: 'ok', address: cached };
 
   const now = Date.now();
-  if (now - lastRequestAtMs < 1500) {
-    return null;
+  const elapsed = now - lastRequestAtMs;
+  if (elapsed < THROTTLE_MS) {
+    return { status: 'throttled', retryInMs: THROTTLE_MS - elapsed + 50 };
   }
   lastRequestAtMs = now;
 
   try {
-    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=${encodeURIComponent(
-      point.latitude.toFixed(6),
-    )}&lon=${encodeURIComponent(point.longitude.toFixed(6))}`;
+    const url = `/api/reverse-geocode?lat=${encodeURIComponent(point.latitude.toFixed(6))}&lon=${encodeURIComponent(point.longitude.toFixed(6))}`;
     const res = await fetch(url, {
       headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(3500),
+      signal: AbortSignal.timeout(4000),
     });
-    if (!res.ok) return null;
+    if (!res.ok) return { status: 'miss' };
     const json = (await res.json()) as NominatimResponse;
     const formatted = formatNominatimAddress(json);
     if (formatted) {
-      addressCache.set(key, formatted);
-      return formatted;
+      setCachedAddress(key, formatted);
+      return { status: 'ok', address: formatted };
     }
-    return null;
+    return { status: 'miss' };
   } catch {
-    return null;
+    return { status: 'miss' };
   }
 }
 
@@ -125,17 +138,26 @@ export function useExactLocationLabel(
     }
 
     let alive = true;
-    const timer = window.setTimeout(() => {
-      void resolveReverseAddress(point).then((addr) => {
-        if (alive && addr) {
-          setResolvedMap({ key, address: addr });
-        }
-      });
-    }, 350);
+    let timer: number | undefined;
+
+    const runLookup = (delayMs: number, retriesLeft: number) => {
+      timer = window.setTimeout(() => {
+        void resolveReverseAddress(point).then((result) => {
+          if (!alive) return;
+          if (result.status === 'ok') {
+            setResolvedMap({ key, address: result.address });
+          } else if (result.status === 'throttled' && retriesLeft > 0) {
+            runLookup(result.retryInMs, retriesLeft - 1);
+          }
+        });
+      }, delayMs);
+    };
+
+    runLookup(350, 3);
 
     return () => {
       alive = false;
-      window.clearTimeout(timer);
+      if (timer !== undefined) window.clearTimeout(timer);
     };
   }, [key, point?.latitude, point?.longitude]);
 

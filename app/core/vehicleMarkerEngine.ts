@@ -27,6 +27,8 @@ interface ManagedVehicleMarker {
   pillOcc: HTMLSpanElement;
   currentLng: number;
   currentLat: number;
+  targetLng: number;
+  targetLat: number;
   rafId: number | null;
 }
 
@@ -73,7 +75,7 @@ function createManagedMarkerDom(
   vehicle: TrackedVehicleTelemetry,
   showDriverName: boolean,
   onClick: () => void,
-): Omit<ManagedVehicleMarker, 'marker' | 'currentLng' | 'currentLat' | 'rafId'> {
+): Omit<ManagedVehicleMarker, 'marker' | 'currentLng' | 'currentLat' | 'targetLng' | 'targetLat' | 'rafId'> {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'group relative flex h-10 w-10 cursor-pointer items-center justify-center focus:outline-none';
@@ -200,6 +202,11 @@ export function createVehicleMarkerEngine(
   };
 
   const animateMarkerTo = (managed: ManagedVehicleMarker, targetLng: number, targetLat: number) => {
+    if (Math.abs(targetLng - managed.targetLng) < 1e-6 && Math.abs(targetLat - managed.targetLat) < 1e-6) {
+      return;
+    }
+    managed.targetLng = targetLng;
+    managed.targetLat = targetLat;
     cancelAnimation(managed);
     const startLng = managed.currentLng;
     const startLat = managed.currentLat;
@@ -262,6 +269,8 @@ export function createVehicleMarkerEngine(
           marker,
           currentLng: v.longitude,
           currentLat: v.latitude,
+          targetLng: v.longitude,
+          targetLat: v.latitude,
           rafId: null,
         };
         updateMarkerVisuals(managed, v, selected, showDriverName);

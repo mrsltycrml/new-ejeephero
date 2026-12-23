@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Zap, Scissors, Square, FlaskConical } from 'lucide-react';
 import { supabase } from '../core/supabase';
 import { useAuth } from '../core/auth';
@@ -29,6 +29,13 @@ export function QaScenarioSimulator({ routes, stops, onDataMutated }: QaScenario
   const [logs, setLogs] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef(false);
+
+  // Stop any active simulation loop when navigating away from the QA tab.
+  useEffect(() => {
+    return () => {
+      abortRef.current = true;
+    };
+  }, []);
 
   const routeId = useMemo(
     () => routes.find(r => r.id === ROUTE1_OUTBOUND_ID)?.id ?? routes[0]?.id ?? ROUTE1_OUTBOUND_ID,
@@ -72,7 +79,7 @@ export function QaScenarioSimulator({ routes, stops, onDataMutated }: QaScenario
         await onDataMutated();
         if (i < smoothSteps.length - 1) await sleepMs(1200);
       }
-      appendLog('Smooth Life360 replay complete. TEST-01 stays live on connected commuter & supervisor maps.');
+      appendLog('Smooth Life360 replay complete. TEST-01 stays live on Supervisor Map and Commuter ?qa=1 / ?unit=TEST-01.');
     } catch (err) {
       setError(errorText(err, 'Normal approach scenario failed.'));
     } finally {
@@ -90,6 +97,7 @@ export function QaScenarioSimulator({ routes, stops, onDataMutated }: QaScenario
       await publishQaPosition(vehicleId, 14.5651, 121.0261, 27, 52);
       appendLog('Published spike fix #1 (27 km/h) along J.P. Rizal / Makati Ave.');
       await sleepMs(1200);
+      if (abortRef.current) return;
       await publishQaPosition(vehicleId, 14.565532, 121.026584, 27, 52);
       await ensureQaOverspeedRow(vehicleId, driverId, routeId, 14.565532, 121.026584);
       appendLog('Overspeed 27 km/h event logged (-5 pts). Red pulsing pin active on Live Map.');
@@ -115,8 +123,10 @@ export function QaScenarioSimulator({ routes, stops, onDataMutated }: QaScenario
       await publishQaPosition(vehicleId, s1.latitude, s1.longitude, 6, 30);
       appendLog(`Departed Stop 1: ${s1.name}`);
       await sleepMs(1100);
+      if (abortRef.current) return;
       await publishQaPosition(vehicleId, midLat, midLng, 16, 35);
       await sleepMs(1100);
+      if (abortRef.current) return;
       await publishQaPosition(vehicleId, s2.latitude, s2.longitude, 12, 40);
       appendLog(`Visited Stop 2: ${s2.name}. Skipping remaining Route 1 stops…`);
       await sleepMs(800);
@@ -126,7 +136,7 @@ export function QaScenarioSimulator({ routes, stops, onDataMutated }: QaScenario
         .update({ is_active: false, ended_at: new Date().toISOString() })
         .eq('id', vehicleId);
       if (endErr) throw endErr;
-      appendLog('Closed TEST-01 mid-route. Check Trip-Cutting & Speed Log for missed stops.');
+      appendLog('Closed TEST-01 mid-route. Check Trip-Cutting & Speed Log (Dismiss after demo — do not Confirm QA rows).');
       await onDataMutated();
     } catch (err) {
       setError(errorText(err, 'Trip-cutting scenario failed.'));
@@ -156,8 +166,8 @@ export function QaScenarioSimulator({ routes, stops, onDataMutated }: QaScenario
       <div className="space-y-4">
         <p className="text-xs text-slate-600 dark:text-slate-400">
           {t(
-            'Streams real Makati Route 1 telemetry under TEST-01 (Plate TEST-LAB, is_sample: false) so connected iPhones, Android phones, and Supervisor PC demonstrate live ETAs, overspeeding, and trip-cutting indoors.',
-            'Nagpapadala ng Makati Route 1 telemetry gamit ang TEST-01 (TEST-LAB) upang makita nang live sa iPhone, Android, at PC.',
+            'Streams Route 1 telemetry under TEST-01 (Plate TEST-LAB). Regular commuter views automatically hide TEST-* units — open /?qa=1 or /?unit=TEST-01 on commuter devices during demos. Always Dismiss (never Confirm) TEST-01 trip-cut rows.',
+            'Nagpapadala ng Route 1 telemetry gamit ang TEST-01. Nakatago ang TEST-* sa regular na pasahero — buksan ang /?qa=1 o /?unit=TEST-01 kapag demo. Laging i-Dismiss ang TEST-01 rows.',
           )}
         </p>
 

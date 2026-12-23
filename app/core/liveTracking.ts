@@ -40,6 +40,22 @@ export const ROUTE1_STREET_ANCHORS: ReadonlyArray<StreetAnchor> = [
   { label: 'Mandaluyong City Hall', latitude: 14.578322, longitude: 121.034201 },
 ];
 
+export function toNullableFiniteNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
+export function createUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
 export function classifySpeedState(
   speedKph: number | null | undefined,
   capKph = OPERATOR_SPEED_CAP_KPH,
@@ -217,7 +233,8 @@ export function appendVehicleTrail(
     const dist = haversineMeters(prev, next);
     const impliedKph = (dist / Math.max(dtMs / 1000, 0.25)) * 3.6;
     if (impliedKph > MAX_PLAUSIBLE_TELEPORT_KPH) return [...existing];
-    if (dist < MIN_TRAIL_STEP_METERS) return [...existing];
+    const speedChanged = Math.abs(next.speedKph - prev.speedKph) >= 3;
+    if (dist < MIN_TRAIL_STEP_METERS && !speedChanged && dtMs < 15_000) return [...existing];
   }
 
   const nextList = [...existing, next];
@@ -272,6 +289,7 @@ export function buildSpeedColoredTrailGeoJson(
   for (let i = 0; i < trail.length - 1; i++) {
     const a = trail[i];
     const b = trail[i + 1];
+    if (a.latitude === b.latitude && a.longitude === b.longitude) continue;
     features.push({
       type: 'Feature',
       properties: {

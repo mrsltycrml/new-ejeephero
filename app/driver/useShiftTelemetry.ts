@@ -4,7 +4,10 @@ import { useI18n } from '../core/i18n';
 import { describeCorridorLocation, headingToCompass } from '../core/liveTracking';
 import { OPERATOR_SPEED_CAP_KPH, haversineMeters } from '../core/transitMath';
 import type { GpsFix, StopRecord } from '../core/types';
-import { logOverspeedEvent, publishVehicleTelemetry } from './driverTelemetryService';
+import {
+  isPermanentTelemetryError,
+  publishVehicleTelemetry,
+} from './driverTelemetryService';
 import {
   playOverspeedWarningBeep,
   type ActiveDriverShift,
@@ -12,10 +15,12 @@ import {
   type StopChecklistRow,
 } from './driverTypes';
 import {
-  dropTelemetryItems,
+  MAX_RLS_TELEMETRY_AGE_MS,
   enqueueTelemetryItem,
   getTelemetryQueueSize,
   peekTelemetryItems,
+  pruneTelemetryQueue,
+  removeTelemetryItemsById,
 } from './telemetryQueue';
 
 const TELEMETRY_INTERVAL_MS = 3_000;
@@ -23,9 +28,10 @@ const MIN_PUBLISH_GAP_MS = 2_000;
 const GPS_REFRESH_STALE_MS = 12_000;
 const STATIONARY_HEARTBEAT_GAP_MS = 8_000;
 const MAX_HEARTBEAT_FIX_AGE_MS = 5 * 60 * 1000;
-const OVERSPEED_COOLDOWN_MS = 30_000;
 const OVERSPEED_BEEP_INTERVAL_MS = 4_000;
+const OVERSPEED_DEDUCTION_SYNC_DELAY_MS = 1_500;
 const FLUSH_BATCH_SIZE = 5;
+const SERVER_MAX_STOP_ACCURACY_M = 30;
 
 function formatElapsed(createdAtIso: string, nowMs: number): string {
   const startMs = Date.parse(createdAtIso);
@@ -63,6 +69,18 @@ export function clearSavedVisitedStops(vehicleId: string): void {
   }
 }
 
+function isQueueItemFreshForShift(
+  capturedAtIso: string,
+  itemVehicleId: string,
+  activeVehicleId: string,
+  nowMs = Date.now(),
+): boolean {
+  if (itemVehicleId !== activeVehicleId) return false;
+  const ts = Date.parse(capturedAtIso);
+  if (!Number.isFinite(ts)) return false;
+  return nowMs - ts <= MAX_RLS_TELEMETRY_AGE_MS;
+}
+
 interface UseShiftTelemetryParams {
   userId: string | null;
   activeShift: ActiveDriverShift | null;
@@ -72,7 +90,7 @@ interface UseShiftTelemetryParams {
   visitedStopIds: string[];
   setVisitedStopIds: (ids: string[]) => void;
   audioMuted?: boolean;
-  onOverspeedLogged: () => void;
+  onSyncDeductions: () => void;
   onRequestGpsRefresh?: () => void;
   showToast: (tone: DriverToast['tone'], message: string) => void;
 }
@@ -86,7 +104,7 @@ export function useShiftTelemetry({
   visitedStopIds,
   setVisitedStopIds,
   audioMuted = false,
-  onOverspeedLogged,
+  onSyncDeductions,
   onRequestGpsRefresh,
   showToast,
 }: UseShiftTelemetryParams) {
@@ -105,14 +123,16 @@ export function useShiftTelemetry({
   const flushingRef = useRef(false);
   const lastPublishAttemptRef = useRef(0);
   const lastGpsRefreshRef = useRef(0);
-  const lastOverspeedLogAtRef = useRef(0);
   const lastBeepAtRef = useRef(0);
+  const deductionSyncTimerRef = useRef<number | null>(null);
   const audioMutedRef = useRef(audioMuted);
   audioMutedRef.current = audioMuted;
   const refreshCbRef = useRef(onRequestGpsRefresh);
   refreshCbRef.current = onRequestGpsRefresh;
+  const syncDeductionsRef = useRef(onSyncDeductions);
+  syncDeductionsRef.current = onSyncDeductions;
 
-  // Reset per-shift timers and counters when shift changes
+  // Reset per-shift timers/counters and prune stale or previous-shift buffered fixes.
   useEffect(() => {
     setLastPublishMs(null);
     setTelemetryError(null);
@@ -120,8 +140,20 @@ export function useShiftTelemetry({
     setShiftPeakSpeedKph(0);
     lastTrackedFixRef.current = null;
     lastPublishAttemptRef.current = 0;
-    lastOverspeedLogAtRef.current = 0;
-    setQueuedFixCount(getTelemetryQueueSize());
+    if (deductionSyncTimerRef.current !== null) {
+      window.clearTimeout(deductionSyncTimerRef.current);
+      deductionSyncTimerRef.current = null;
+    }
+    if (activeShift?.id) {
+      const now = Date.now();
+      setQueuedFixCount(
+        pruneTelemetryQueue((item) =>
+          isQueueItemFreshForShift(item.capturedAtIso, item.vehicleId, activeShift.id, now),
+        ),
+      );
+    } else {
+      setQueuedFixCount(getTelemetryQueueSize());
+    }
   }, [activeShift?.id]);
 
   // Accumulate odometer distance (5m..400m filter rejects GPS jitter & teleports) and peak speed
@@ -152,29 +184,50 @@ export function useShiftTelemetry({
   }, [activeShift]);
 
   const flushQueuedFixes = useCallback(async () => {
-    if (flushingRef.current) return;
+    if (!activeShift || flushingRef.current) return;
+    const now = Date.now();
+    // Drop expired (>55s RLS window) or ended-shift items before attempting upload so queue never deadlocks.
+    const prunedSize = pruneTelemetryQueue((item) =>
+      isQueueItemFreshForShift(item.capturedAtIso, item.vehicleId, activeShift.id, now),
+    );
+    if (prunedSize === 0) {
+      setQueuedFixCount(0);
+      return;
+    }
+
     const batch = peekTelemetryItems(FLUSH_BATCH_SIZE);
     if (batch.length === 0) return;
 
     flushingRef.current = true;
-    let flushedCount = 0;
+    const removeIds = new Set<string>();
     try {
       for (const item of batch) {
+        if (!isQueueItemFreshForShift(item.capturedAtIso, item.vehicleId, activeShift.id)) {
+          if (item.id) removeIds.add(item.id);
+          continue;
+        }
         try {
           await publishVehicleTelemetry(item.vehicleId, item.fix, item.capturedAtIso);
-          flushedCount += 1;
-        } catch {
+          if (item.id) removeIds.add(item.id);
+        } catch (err) {
+          if (isPermanentTelemetryError(err)) {
+            if (item.id) removeIds.add(item.id);
+            continue;
+          }
+          // Transient network/5xx failure: stop and retry on next cycle.
           break;
         }
       }
-      if (flushedCount > 0) {
-        const remaining = dropTelemetryItems(flushedCount);
+      if (removeIds.size > 0) {
+        const remaining = removeTelemetryItemsById(removeIds);
         setQueuedFixCount(remaining);
+      } else {
+        setQueuedFixCount(getTelemetryQueueSize());
       }
     } finally {
       flushingRef.current = false;
     }
-  }, []);
+  }, [activeShift]);
 
   useEffect(() => {
     if (!activeShift) return;
@@ -217,26 +270,40 @@ export function useShiftTelemetry({
         await publishVehicleTelemetry(activeShift.id, payloadFix, capturedAtIso);
         setLastPublishMs(Date.now());
         setTelemetryError(null);
+        // Postgres trigger is the single source of truth for speed_events deductions.
+        if (payloadFix.speedKph > OPERATOR_SPEED_CAP_KPH && userId) {
+          if (deductionSyncTimerRef.current !== null) {
+            window.clearTimeout(deductionSyncTimerRef.current);
+          }
+          deductionSyncTimerRef.current = window.setTimeout(() => {
+            deductionSyncTimerRef.current = null;
+            syncDeductionsRef.current();
+          }, OVERSPEED_DEDUCTION_SYNC_DELAY_MS);
+        }
         if (getTelemetryQueueSize() > 0) {
           void flushQueuedFixes();
         }
       } catch (err) {
-        const qSize = enqueueTelemetryItem({
-          vehicleId: activeShift.id,
-          fix: payloadFix,
-          capturedAtIso,
-        });
-        setQueuedFixCount(qSize);
-        setTelemetryError(
-          err instanceof Error
-            ? `${err.message} (${qSize} buffered)`
-            : `Offline — ${qSize} GPS point(s) buffered.`,
-        );
+        if (isPermanentTelemetryError(err)) {
+          setTelemetryError(err instanceof Error ? err.message : 'Telemetry update rejected.');
+        } else {
+          const qSize = enqueueTelemetryItem({
+            vehicleId: activeShift.id,
+            fix: payloadFix,
+            capturedAtIso,
+          });
+          setQueuedFixCount(qSize);
+          setTelemetryError(
+            err instanceof Error
+              ? `${err.message} (${qSize} buffered)`
+              : `Offline — ${qSize} GPS point(s) buffered.`,
+          );
+        }
       } finally {
         publishingRef.current = false;
       }
     },
-    [activeShift, flushQueuedFixes],
+    [activeShift, userId, flushQueuedFixes],
   );
 
   // Immediate debounced publish on every fresh GPS fix
@@ -257,11 +324,21 @@ export function useShiftTelemetry({
     return () => window.clearInterval(timer);
   }, [activeShift, sendFix]);
 
+  // Cleanup pending deduction sync timer on unmount.
+  useEffect(() => {
+    return () => {
+      if (deductionSyncTimerRef.current !== null) {
+        window.clearTimeout(deductionSyncTimerRef.current);
+        deductionSyncTimerRef.current = null;
+      }
+    };
+  }, []);
+
   // Current speed (0.0 when stationary)
   const currentSpeedKph =
     gpsFix && Number.isFinite(gpsFix.speedKph) && gpsFix.speedKph >= 0.5 ? gpsFix.speedKph : 0;
 
-  // Objective 4: Overspeeding (> 20 km/h) audio beep + haptic + 30s debounced `speed_events` log
+  // Immediate dashboard audio/haptic overspeed warning (> 20 km/h); DB penalties are owned solely by Postgres triggers.
   useEffect(() => {
     if (!activeShift || !userId || !gpsFix) return;
     if (currentSpeedKph <= OPERATOR_SPEED_CAP_KPH) return;
@@ -274,24 +351,10 @@ export function useShiftTelemetry({
       }
       triggerHaptic([220, 100, 220]);
     }
+  }, [activeShift, userId, gpsFix, currentSpeedKph]);
 
-    if (now - lastOverspeedLogAtRef.current < OVERSPEED_COOLDOWN_MS) return;
-    lastOverspeedLogAtRef.current = now;
-    onOverspeedLogged();
-
-    void logOverspeedEvent({
-      driverId: userId,
-      vehicleId: activeShift.id,
-      routeId: activeShift.route_id,
-      bodyNumber: activeShift.body_number,
-      plateNumber: activeShift.plate_number,
-      latitude: gpsFix.latitude,
-      longitude: gpsFix.longitude,
-      speedKph: currentSpeedKph,
-    });
-  }, [activeShift, userId, gpsFix, currentSpeedKph, onOverspeedLogged]);
-
-  // Objective 4: Ordered Anti-Trip-Cutting Stop Checklist geofence progression
+  // Ordered Anti-Trip-Cutting Stop Checklist geofence progression aligned strictly with Postgres compliance:
+  // accuracy <= 30m AND distance + accuracy <= geofence_radius_meters.
   const activeRouteStops = useMemo(() => {
     const routeId = activeShift?.route_id || selectedRouteId;
     return stops
@@ -299,16 +362,26 @@ export function useShiftTelemetry({
       .sort((a, b) => a.sequence_order - b.sequence_order);
   }, [stops, activeShift?.route_id, selectedRouteId]);
 
+  const weakGpsNearNextStop = useMemo(() => {
+    if (!activeShift || !gpsFix || activeRouteStops.length === 0) return false;
+    const nextStop = activeRouteStops.find((s) => !visitedStopIds.includes(s.id));
+    if (!nextStop) return false;
+    const radius = nextStop.geofence_radius_meters || 45;
+    const dist = haversineMeters(gpsFix, nextStop);
+    const acc = Number.isFinite(gpsFix.accuracy) ? Math.max(0, gpsFix.accuracy) : 999;
+    return dist <= radius && (acc > SERVER_MAX_STOP_ACCURACY_M || dist + acc > radius);
+  }, [activeShift, gpsFix, activeRouteStops, visitedStopIds]);
+
   useEffect(() => {
     if (!activeShift || !gpsFix || activeRouteStops.length === 0) return;
     const nextStop = activeRouteStops.find((s) => !visitedStopIds.includes(s.id));
     if (!nextStop) return;
 
     const radius = nextStop.geofence_radius_meters || 45;
-    const accuracyPad = Math.min(gpsFix.accuracy || 15, 25);
+    const acc = Number.isFinite(gpsFix.accuracy) ? Math.max(0, gpsFix.accuracy) : Infinity;
     const dist = haversineMeters(gpsFix, nextStop);
 
-    if (dist <= radius + accuracyPad) {
+    if (acc <= SERVER_MAX_STOP_ACCURACY_M && dist + acc <= radius) {
       const updated = [...visitedStopIds, nextStop.id];
       setVisitedStopIds(updated);
       saveVisitedStops(activeShift.id, updated);
@@ -366,6 +439,7 @@ export function useShiftTelemetry({
     shiftPeakSpeedKph,
     shiftElapsedLabel,
     stopChecklistRows,
+    weakGpsNearNextStop,
     broadcastLocationLabel,
     headingLabel,
   };

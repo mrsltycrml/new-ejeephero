@@ -34,6 +34,7 @@ export function evaluateArrivalWatch(
   stops: readonly StopRecord[],
   routeCoords: readonly GeoPoint[],
   userGps: GpsFix | null,
+  nowMs = Date.now(),
 ): ArrivalWatchEvaluation {
   const targetStop = stops.find((s) => s.id === watch.stopId);
   if (!targetStop) {
@@ -78,7 +79,21 @@ export function evaluateArrivalWatch(
   }
 
   // kind === 'board_stop'
-  if (vehicles.length === 0) {
+  const hasCorridor = routeCoords.length >= 2;
+  const freshMatchingVehicles = vehicles.filter((v) => {
+    if (targetStop.route_id && v.route_id && v.route_id !== targetStop.route_id) {
+      return false;
+    }
+    if (v.recorded_at) {
+      const recordedMs = Date.parse(v.recorded_at);
+      if (Number.isFinite(recordedMs) && nowMs - recordedMs > 45_000) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  if (freshMatchingVehicles.length === 0) {
     return {
       triggered: false,
       titleEn: 'Arrival Alert Armed',
@@ -89,13 +104,20 @@ export function evaluateArrivalWatch(
   }
 
   let best: { vehicle: LiveVehicle; eta: number | null; dist: number } | null = null;
-  for (const v of vehicles) {
-    const eta = computeVehicleEtaMinutes(v, targetStop, [...routeCoords]);
+  for (const v of freshMatchingVehicles) {
+    const eta = computeVehicleEtaMinutes(v, targetStop, hasCorridor ? [...routeCoords] : undefined);
+    // On a defined directional corridor, ignore units that have already passed the stop.
+    if (hasCorridor && eta === null) continue;
     const dist = haversineMeters(v, targetStop);
     if (!best) {
       best = { vehicle: v, eta, dist };
       continue;
     }
+    if (eta !== null && best.eta === null) {
+      best = { vehicle: v, eta, dist };
+      continue;
+    }
+    if (eta === null && best.eta !== null) continue;
     const currScore = eta ?? (dist / 1000) * 4;
     const bestScore = best.eta ?? (best.dist / 1000) * 4;
     if (currScore < bestScore) {
@@ -103,7 +125,11 @@ export function evaluateArrivalWatch(
     }
   }
 
-  if (best && ((best.eta !== null && best.eta <= watch.thresholdMinutes) || best.dist <= 250)) {
+  const shouldTrigger = hasCorridor
+    ? Boolean(best && best.eta !== null && best.eta <= watch.thresholdMinutes)
+    : Boolean(best && ((best.eta !== null && best.eta <= watch.thresholdMinutes) || best.dist <= 250));
+
+  if (shouldTrigger && best) {
     const distRounded = Math.round(best.dist);
     const etaLabel = best.eta !== null ? `~${best.eta} min` : `${distRounded} m`;
     return {

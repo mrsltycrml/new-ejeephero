@@ -7,6 +7,7 @@ import {
   computeVehicleEtaMinutes,
   detectCoMovingVehicle,
   distanceToPolylineMeters,
+  escapeCsvCell,
   evaluateCommuterGeofence,
   findWalkAndSaveTip,
   haversineMeters,
@@ -31,6 +32,7 @@ import {
   normalizeDisplayStopNumber,
   speedGaugePercent,
   speedStateColor,
+  toNullableFiniteNumber,
 } from '../app/core/liveTracking.ts';
 import {
   buildShareableTripMessage,
@@ -49,9 +51,11 @@ import {
   getTelemetryQueueSize,
   MAX_TELEMETRY_QUEUE_ITEMS,
   peekTelemetryItems,
+  pruneTelemetryQueue,
+  removeTelemetryItemsById,
   type StorageLike,
 } from '../app/driver/telemetryQueue.ts';
-import { buildLocalHeroBotReply } from '../app/commuter/commuterHelpers.ts';
+import { buildLocalHeroBotReply, getOldLtfrbRate } from '../app/commuter/commuterHelpers.ts';
 import { detectInstallPlatform } from '../app/core/pwaPlatform.ts';
 import type {
   GeoPoint,
@@ -319,9 +323,11 @@ test('co-moving active ride detection links commuter to nearby moving or persist
   const matchedTwoFixes = detectCoMovingVehicle(stoppedFix, [stoppedVehicle], 'veh-04');
   assert.equal(matchedTwoFixes?.id, 'veh-04');
 
-  // Alternate overload (fix, prevFix, vehicles) used by commuter hook
+  // Alternate overload (fix, prevFix, vehicles): stationary standing must NOT auto-link; moving >=10m together matches.
   const prevStopFix: GpsFix = { ...stoppedFix, timestamp: now - 3500 };
-  assert.equal(detectCoMovingVehicle(stoppedFix, prevStopFix, [stoppedVehicle])?.id, 'veh-04');
+  assert.equal(detectCoMovingVehicle(stoppedFix, prevStopFix, [stoppedVehicle]), null);
+  const prevMovingFix: GpsFix = { ...ridingFix, latitude: 14.56025, longitude: 121.03095, timestamp: now - 3500 };
+  assert.equal(detectCoMovingVehicle(ridingFix, prevMovingFix, [stoppedVehicle])?.id, 'veh-04');
 
   // Too far (> 45 m) -> null
   const farFix: GpsFix = { ...ridingFix, latitude: 14.5620, longitude: 121.0309 };
@@ -650,24 +656,24 @@ test('evaluateArrivalWatch triggers for board_stop <=2m and alight_stop <=250m',
     { latitude: 14.5557, longitude: 121.0353 },
     { latitude: 14.5768, longitude: 121.0331 },
   ];
-  const closeVehicle: LiveVehicle = {
+  const approachingStop2: LiveVehicle = {
     id: 'v1', route_id: 'r1', body_number: 'EJEEP-04', plate_number: 'NBO-4821',
-    passenger_count: 10, max_capacity: 22, latitude: 14.5562, longitude: 121.0353,
-    speed: 18, heading: 180, accuracy: 8, recorded_at: new Date().toISOString(),
+    passenger_count: 10, max_capacity: 22, latitude: 14.5760, longitude: 121.0331,
+    speed: 18, heading: 0, accuracy: 8, recorded_at: new Date().toISOString(),
   };
   const farVehicle: LiveVehicle = {
-    ...closeVehicle, id: 'v2', body_number: 'EJEEP-09', latitude: 14.5765, longitude: 121.0331,
+    ...approachingStop2, id: 'v2', body_number: 'EJEEP-09', latitude: 14.5562, longitude: 121.0353,
   };
 
   const boardHit = evaluateArrivalWatch(
-    { kind: 'board_stop', stopId: 's1', stopName: stops[0].name, thresholdMinutes: 2, createdAt: 1 },
-    [closeVehicle], stops, line, null,
+    { kind: 'board_stop', stopId: 's2', stopName: stops[1].name, thresholdMinutes: 2, createdAt: 1 },
+    [approachingStop2], stops, line, null,
   );
   assert.equal(boardHit.triggered, true);
   assert.equal(boardHit.matchingVehicleId, 'v1');
 
   const boardMiss = evaluateArrivalWatch(
-    { kind: 'board_stop', stopId: 's1', stopName: stops[0].name, thresholdMinutes: 2, createdAt: 1 },
+    { kind: 'board_stop', stopId: 's2', stopName: stops[1].name, thresholdMinutes: 2, createdAt: 1 },
     [farVehicle], stops, line, null,
   );
   assert.equal(boardMiss.triggered, false);
@@ -806,5 +812,156 @@ test('upgraded buildLocalHeroBotReply answers stop-pair fares, live speeds/seats
   });
   assert.ok(sosReply.includes('SOS'));
   assert.ok(sosReply.includes('911') || sosReply.includes('Makati') || sosReply.includes('Hotline'));
+});
+
+test('toNullableFiniteNumber avoids Number(null) === 0 corruption', () => {
+  assert.equal(toNullableFiniteNumber(null), null);
+  assert.equal(toNullableFiniteNumber(undefined), null);
+  assert.equal(toNullableFiniteNumber(''), null);
+  assert.equal(toNullableFiniteNumber('bad'), null);
+  assert.equal(toNullableFiniteNumber(0), 0);
+  assert.equal(toNullableFiniteNumber(12.5), 12.5);
+  assert.equal(toNullableFiniteNumber('180'), 180);
+});
+
+test('computeVehicleEtaMinutes returns null for passed stops (-40..-150m) and uses haversine off-corridor', () => {
+  const corridor: GeoPoint[] = [
+    { latitude: 14.555, longitude: 121.03 },
+    { latitude: 14.565, longitude: 121.03 },
+  ];
+  const stop: GeoPoint = { latitude: 14.558, longitude: 121.03 };
+  // ~100m past stop (north of stop along northbound corridor)
+  const passedVehicle = { latitude: 14.5589, longitude: 121.03, speed: 15 };
+  assert.equal(computeVehicleEtaMinutes(passedVehicle, stop, corridor), null);
+
+  // Off-corridor (>400m east) uses haversine instead of clamping negative signedDelta to 0
+  const offCorridorVehicle = { latitude: 14.559, longitude: 121.036, speed: 15 };
+  const offEta = computeVehicleEtaMinutes(offCorridorVehicle, stop, corridor);
+  assert.ok(offEta !== null && offEta >= 1);
+});
+
+test('evaluateArrivalWatch rejects passed, stale, and mismatched-route vehicles even within 250m', () => {
+  const now = Date.now();
+  const stops: StopRecord[] = [
+    { id: 's1', route_id: 'r1', name: 'Stop 1', latitude: 14.558, longitude: 121.03, sequence_order: 0, geofence_radius_meters: 45 },
+    { id: 's2', route_id: 'r1', name: 'Stop 2', latitude: 14.565, longitude: 121.03, sequence_order: 1, geofence_radius_meters: 45 },
+  ];
+  const line: GeoPoint[] = [
+    { latitude: 14.555, longitude: 121.03 },
+    { latitude: 14.565, longitude: 121.03 },
+  ];
+  const watch = { kind: 'board_stop' as const, stopId: 's1', stopName: 'Stop 1', thresholdMinutes: 2, createdAt: now };
+
+  const passedClose: LiveVehicle = {
+    id: 'v-passed', route_id: 'r1', body_number: 'EJEEP-01', plate_number: 'AAA-111',
+    passenger_count: 5, max_capacity: 22, latitude: 14.5592, longitude: 121.03, // ~133m past stop
+    speed: 15, heading: 0, accuracy: 8, recorded_at: new Date(now - 2_000).toISOString(),
+  };
+  const staleClose: LiveVehicle = {
+    ...passedClose, id: 'v-stale', latitude: 14.5575, recorded_at: new Date(now - 90_000).toISOString(),
+  };
+  const wrongRouteClose: LiveVehicle = {
+    ...passedClose, id: 'v-wrong', route_id: 'r2', latitude: 14.5575,
+  };
+
+  assert.equal(evaluateArrivalWatch(watch, [passedClose, staleClose, wrongRouteClose], stops, line, null, now).triggered, false);
+
+  const approaching: LiveVehicle = {
+    ...passedClose, id: 'v-ok', latitude: 14.5565, // ~167m before stop
+  };
+  const hit = evaluateArrivalWatch(watch, [passedClose, staleClose, wrongRouteClose, approaching], stops, line, null, now);
+  assert.equal(hit.triggered, true);
+  assert.equal(hit.matchingVehicleId, 'v-ok');
+});
+
+test('detectCoMovingVehicle does not auto-link a stationary sidewalk commuter to a passing e-jeep', () => {
+  const sidewalkGps: GpsFix = {
+    latitude: 14.5600, longitude: 121.0300, accuracy: 8, speedKph: 0, heading: null, timestamp: 10_000,
+  };
+  const passingJeep: LiveVehicle = {
+    id: 'v-pass', route_id: 'r1', body_number: 'EJEEP-07', plate_number: 'NBO-7777',
+    passenger_count: 8, max_capacity: 22, latitude: 14.5601, longitude: 121.0301,
+    speed: 14, heading: 45, accuracy: 8, recorded_at: new Date().toISOString(),
+  };
+  assert.equal(detectCoMovingVehicle(sidewalkGps, [passingJeep]), null);
+
+  const ridingGps: GpsFix = { ...sidewalkGps, speedKph: 13 };
+  assert.equal(detectCoMovingVehicle(ridingGps, [passingJeep])?.id, 'v-pass');
+});
+
+test('telemetryQueue ID removal and pruning remain safe under concurrent enqueue at 60-item cap', () => {
+  const mem = new Map<string, string>();
+  const mockStore: StorageLike = {
+    getItem: (k) => mem.get(k) ?? null,
+    setItem: (k, v) => { mem.set(k, v); },
+    removeItem: (k) => { mem.delete(k); },
+  };
+  clearTelemetryQueue(mockStore);
+  for (let i = 0; i < MAX_TELEMETRY_QUEUE_ITEMS; i++) {
+    enqueueTelemetryItem({
+      id: `item-${i}`,
+      vehicleId: i < 2 ? 'old-shift' : 'active-shift',
+      fix: { latitude: 14.55, longitude: 121.03, accuracy: 8, speedKph: i, heading: 0, timestamp: 1000 + i },
+      capturedAtIso: new Date(Date.now() - (i < 5 ? 90_000 : 1_000)).toISOString(),
+    }, mockStore);
+  }
+  const peeked = peekTelemetryItems(2, mockStore);
+  // Concurrent enqueue evicts oldest 2 items (item-0, item-1)
+  enqueueTelemetryItem({
+    id: 'item-60',
+    vehicleId: 'active-shift',
+    fix: { latitude: 14.56, longitude: 121.03, accuracy: 8, speedKph: 10, heading: 0, timestamp: 2000 },
+    capturedAtIso: new Date().toISOString(),
+  }, mockStore);
+  enqueueTelemetryItem({
+    id: 'item-61',
+    vehicleId: 'active-shift',
+    fix: { latitude: 14.56, longitude: 121.03, accuracy: 8, speedKph: 10, heading: 0, timestamp: 2001 },
+    capturedAtIso: new Date().toISOString(),
+  }, mockStore);
+  // Removing already-evicted peeked IDs must NOT remove item-2/item-3!
+  const remainingAfterIdRemove = removeTelemetryItemsById(new Set(peeked.map((p) => p.id!)), mockStore);
+  assert.equal(remainingAfterIdRemove, MAX_TELEMETRY_QUEUE_ITEMS);
+  assert.equal(peekTelemetryItems(1, mockStore)[0].id, 'item-2');
+
+  const now = Date.now();
+  const afterPrune = pruneTelemetryQueue(
+    (item) => item.vehicleId === 'active-shift' && now - Date.parse(item.capturedAtIso) <= 55_000,
+    mockStore,
+  );
+  assert.equal(afterPrune, MAX_TELEMETRY_QUEUE_ITEMS - 3);
+  clearTelemetryQueue(mockStore);
+});
+
+test('escapeCsvCell neutralizes spreadsheet formula injection while preserving numeric values', () => {
+  assert.equal(escapeCsvCell('=HYPERLINK("http://evil")'), `"'=HYPERLINK(""http://evil"")"`);
+  assert.equal(escapeCsvCell('+cmd|calc'), "'+cmd|calc");
+  assert.equal(escapeCsvCell('-10+2'), "'-10+2");
+  assert.equal(escapeCsvCell('@SUM(A1)'), "'@SUM(A1)");
+  assert.equal(escapeCsvCell(-5), '-5');
+  assert.equal(escapeCsvCell('Juan Dela Cruz'), 'Juan Dela Cruz');
+});
+
+test('appendVehicleTrail records stationary speed drop for sparkline without zero-length map segments', () => {
+  const t0 = 1700000000000;
+  let trail: TrailPoint[] = [];
+  trail = appendVehicleTrail(trail, { latitude: 14.555, longitude: 121.03, speedKph: 16, heading: 0, accuracy: 8, timestamp: t0 });
+  trail = appendVehicleTrail(trail, { latitude: 14.5551, longitude: 121.03, speedKph: 16, heading: 0, accuracy: 8, timestamp: t0 + 3000 });
+  trail = appendVehicleTrail(trail, { latitude: 14.5551, longitude: 121.03, speedKph: 0, heading: 0, accuracy: 8, timestamp: t0 + 6000 });
+  assert.equal(trail.length, 3);
+  assert.equal(trail[2].speedKph, 0);
+  const spark = buildSpeedSparklinePoints(trail);
+  assert.equal(spark?.strokeColor, '#475569');
+  const geo = buildSpeedColoredTrailGeoJson(trail);
+  assert.equal(geo.features.length, 1);
+});
+
+test('getOldLtfrbRate matches SEPT_2026_FALLBACK_BRACKETS across all 1-50 km entries', () => {
+  for (const bracket of SEPT_2026_FALLBACK_BRACKETS) {
+    const old = getOldLtfrbRate(bracket.up_to_km);
+    assert.ok(old, `Missing old rate for ${bracket.up_to_km} km`);
+    assert.equal(old.regular, bracket.old_regular);
+    assert.equal(old.discounted, bracket.old_discounted);
+  }
 });
 

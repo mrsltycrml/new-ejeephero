@@ -1,10 +1,30 @@
+import { createUuid } from '../core/liveTracking';
 import { supabase } from '../core/supabase';
 import { OPERATOR_SPEED_CAP_KPH } from '../core/transitMath';
 import type { GpsFix } from '../core/types';
 import type { ActiveDriverShift } from './driverTypes';
 
 const STALE_GPS_MS = 60_000;
+const RLS_MAX_ACCURACY_METERS = 5_000;
 const MAKATI_ROUTE1_FALLBACK_COORD = { latitude: 14.5547, longitude: 121.0244 };
+
+export class TelemetryPublishError extends Error {
+  readonly code?: string;
+  readonly isPermanent: boolean;
+
+  constructor(message: string, opts?: { code?: string; isPermanent?: boolean }) {
+    super(message);
+    this.name = 'TelemetryPublishError';
+    this.code = opts?.code;
+    this.isPermanent = Boolean(opts?.isPermanent);
+  }
+}
+
+export function isPermanentTelemetryError(err: unknown): boolean {
+  if (err instanceof TelemetryPublishError) return err.isPermanent;
+  const code = typeof err === 'object' && err !== null ? String((err as { code?: unknown }).code ?? '') : '';
+  return code === '42501' || code.startsWith('22') || code.startsWith('23') || code.startsWith('PGRST');
+}
 
 export async function publishVehicleTelemetry(
   vehicleId: string,
@@ -19,9 +39,11 @@ export async function publishVehicleTelemetry(
     fix.heading != null && Number.isFinite(fix.heading)
       ? Number((((fix.heading % 360) + 360) % 360).toFixed(1))
       : null;
-  const safeAccuracy = Number.isFinite(fix.accuracy)
-    ? Math.max(0, Math.min(100_000, Number(fix.accuracy.toFixed(1))))
-    : null;
+  // Postgres RLS enforces accuracy between 0 and 5000m; send null if coarser than 5000m.
+  const safeAccuracy =
+    Number.isFinite(fix.accuracy) && fix.accuracy >= 0 && fix.accuracy <= RLS_MAX_ACCURACY_METERS
+      ? Number(fix.accuracy.toFixed(1))
+      : null;
 
   const { error } = await supabase.from('vehicle_positions').insert({
     vehicle_id: vehicleId,
@@ -35,7 +57,17 @@ export async function publishVehicleTelemetry(
   });
 
   if (error) {
-    throw new Error(error.message || 'Telemetry publish failed.');
+    const code = typeof error.code === 'string' ? error.code : '';
+    const isPermanent =
+      code === '42501' ||
+      code.startsWith('22') ||
+      code.startsWith('23') ||
+      code.startsWith('PGRST') ||
+      /row-level security|violates/i.test(error.message || '');
+    throw new TelemetryPublishError(error.message || 'Telemetry publish failed.', {
+      code: code || undefined,
+      isPermanent,
+    });
   }
 
   return isoNow;
@@ -90,10 +122,7 @@ export async function dispatchDriverIncident(params: {
   fix: GpsFix | null;
   notes?: string;
 }): Promise<{ viaFallback: boolean }> {
-  const requestId =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  const requestId = createUuid();
 
   const fixAgeMs = params.fix ? Math.abs(Date.now() - params.fix.timestamp) : Infinity;
   const isFreshGps = Boolean(params.fix && fixAgeMs <= STALE_GPS_MS);

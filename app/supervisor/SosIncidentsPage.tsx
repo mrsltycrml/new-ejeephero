@@ -43,17 +43,6 @@ export function SosIncidentsPage({ incidents, onIncidentsSynced, onLocateOnMap }
 
   useEffect(() => {
     void fetchInbox();
-    const timer = window.setInterval(() => void fetchInbox(), 8000);
-    const channel = supabase
-      .channel('supervisor-sos-events-live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'sos_events' }, () => {
-        void fetchInbox();
-      })
-      .subscribe();
-    return () => {
-      window.clearInterval(timer);
-      void supabase.removeChannel(channel);
-    };
   }, [fetchInbox]);
 
   const filtered = useMemo(() => {

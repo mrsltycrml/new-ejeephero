@@ -21,6 +21,20 @@ test('asset gateway returns R2 JSON and genuine missing-file errors, never the a
   const page=await worker.fetch(new Request('https://app.example/'),env);
   assert.equal(page.headers.get('cache-control'),'no-cache');
   assert.equal(page.headers.get('x-content-type-options'),'nosniff');
+  assert.equal(page.headers.get('strict-transport-security'),'max-age=31536000; includeSubDomains');
+  const csp=page.headers.get('content-security-policy') || '';
+  assert.ok(csp.includes("default-src 'self'"));
+  assert.ok(csp.includes("object-src 'none'"));
+  assert.ok(csp.includes("frame-ancestors 'none'"));
+  assert.ok(csp.includes("worker-src 'self' blob:"));
+
+  const geoBadMethod=await worker.fetch(new Request('https://app.example/api/reverse-geocode?lat=14.5655&lon=121.0266',{method:'POST'}),env);
+  assert.equal(geoBadMethod.status,405);
+  const geoOutOfBounds=await worker.fetch(new Request('https://app.example/api/reverse-geocode?lat=0&lon=0'),env);
+  assert.equal(geoOutOfBounds.status,400);
+  const geoMissing=await worker.fetch(new Request('https://app.example/api/reverse-geocode'),env);
+  assert.equal(geoMissing.status,400);
+
   const assetEnv={EJEEPHERO_STATIC:env.EJEEPHERO_STATIC,ASSETS:{fetch:async()=>new Response('console.log(1)',{headers:{'Content-Type':'application/javascript'}})}};
   const jsAsset=await worker.fetch(new Request('https://app.example/_expo/static/js/web/entry-abc123.js'),assetEnv);
   assert.equal(jsAsset.headers.get('cache-control'),'public, max-age=31536000, immutable');

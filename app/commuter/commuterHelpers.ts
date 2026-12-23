@@ -65,25 +65,15 @@ export const ROUTE1_FALLBACK_STOPS: StopRecord[] = [
   },
 ];
 
-/** Old pre-Sept 28, 2026 LTFRB Modern PUJ rates (1-50 km) for comparison toggle. */
-const OLD_RATE_SERIES: ReadonlyArray<[number, number]> = [
-  [15, 12], [15, 12], [15, 12], [15, 12], [17.25, 13.75],
-  [19.5, 15.5], [21.5, 17.25], [23.75, 19], [26, 20.75], [28.25, 22.5],
-  [30.5, 24.25], [32.5, 26], [34.75, 27.75], [37, 29.5], [39.25, 31.25],
-  [41.5, 33], [43.5, 35], [45.75, 36.75], [48, 38.5], [50.25, 40.25],
-  [52.5, 42], [54.5, 43.75], [56.75, 45.5], [59, 47.25], [61.25, 49],
-  [63.5, 50.75], [65.5, 52.5], [67.75, 54.25], [70, 56], [72.25, 57.75],
-  [74.5, 59.5], [76.5, 61.25], [78.75, 63], [81, 64.75], [83.25, 66.5],
-  [85.5, 68.25], [87.5, 70], [89.75, 71.75], [92, 73.5], [94.25, 75.25],
-  [96.5, 77], [98.5, 79], [100.75, 80.75], [103, 82.5], [105.25, 84.25],
-  [107.5, 86], [109.5, 87.75], [111.75, 89.5], [114, 91.25], [116.25, 93],
-];
-
+/** Old pre-Sept 28, 2026 LTFRB Modern PUJ rates derived from SEPT_2026_FALLBACK_BRACKETS (single source of truth). */
 export function getOldLtfrbRate(km: number): { regular: number; discounted: number } | null {
-  const idx = Math.round(km) - 1;
-  if (idx < 0 || idx >= OLD_RATE_SERIES.length) return null;
-  const [regular, discounted] = OLD_RATE_SERIES[idx];
-  return { regular, discounted };
+  const targetKm = Math.round(km);
+  const bracket = SEPT_2026_FALLBACK_BRACKETS.find((b) => b.up_to_km === targetKm);
+  if (!bracket) return null;
+  return {
+    regular: Number(bracket.old_regular ?? bracket.oldRegular ?? 15),
+    discounted: Number(bracket.old_discounted ?? bracket.oldDiscounted ?? 12),
+  };
 }
 
 export function formatPhp(value: number): string {
@@ -100,15 +90,7 @@ export function formatWalkMeters(meters: number): string {
   return `${Math.max(1, Math.round(meters))}\u00A0m`;
 }
 
-export function createUuid(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
-  });
-}
+export { createUuid } from '../core/liveTracking.ts';
 
 export function extractRouteCoords(route: RouteRecord | undefined | null): GeoPoint[] {
   const raw = route?.coordinates;

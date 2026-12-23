@@ -39,6 +39,7 @@ interface Life360DriverCardProps {
   onRecordRide?: () => void;
   onEndRide?: () => void;
   arrivalAlertActive?: boolean;
+  arrivalAlertMode?: 'board' | 'alight';
   onToggleArrivalAlert?: () => void;
   onForceEndShift?: () => void;
   endingShift?: boolean;
@@ -58,6 +59,7 @@ export function Life360DriverCard({
   onRecordRide,
   onEndRide,
   arrivalAlertActive,
+  arrivalAlertMode = 'board',
   onToggleArrivalAlert,
   onForceEndShift,
   endingShift,
@@ -470,7 +472,13 @@ export function Life360DriverCard({
             }`}
           >
             {arrivalAlertActive ? <BellOff className="h-3.5 w-3.5" /> : <Bell className="h-3.5 w-3.5" />}
-            <span>{arrivalAlertActive ? t('Alert On', 'Naka-on') : t('Alert ≤2m', 'Alerto ≤2m')}</span>
+            <span>
+              {arrivalAlertActive
+                ? t('Alert On', 'Naka-on')
+                : arrivalAlertMode === 'alight'
+                  ? t('Drop-off Alert', 'Alerto Babaan')
+                  : t('Alert ≤2m', 'Alerto ≤2m')}
+            </span>
           </button>
         )}
 

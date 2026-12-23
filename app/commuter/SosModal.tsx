@@ -44,14 +44,17 @@ export function SosModal({
     const unitInfo = activeRide
       ? `${activeRide.bodyNumber} (Plate ${activeRide.plateNumber})`
       : 'Not recorded';
+    const locationLine = gps
+      ? `Location: https://maps.google.com/?q=${lat.toFixed(6)},${lng.toFixed(6)}`
+      : `Location: GPS unavailable (Makati Route 1 ref: https://maps.google.com/?q=${FALLBACK_LAT.toFixed(6)},${FALLBACK_LNG.toFixed(6)})`;
     const body = [
       'EMERGENCY SOS via EjeepHero (e-Sakay Makati)',
-      `Location: https://maps.google.com/?q=${lat.toFixed(6)},${lng.toFixed(6)}`,
+      locationLine,
       `E-Jeep Unit: ${unitInfo}`,
       `Time: ${new Date().toLocaleString('en-PH')}`,
     ].join('\n');
     return buildCellularSmsUri(phones, body);
-  }, [contacts, activeRide, lat, lng]);
+  }, [contacts, activeRide, gps, lat, lng]);
 
   const sendIncidentRpc = useCallback(
     async (incidentType: 'passenger_sos' | 'accident' | 'breakdown', notes: string) => {
@@ -74,11 +77,12 @@ export function SosModal({
     if (firedRef.current) return;
     firedRef.current = true;
     setDispatched(true);
+    setCancelled(false);
     setSupervisorStatus('sending');
 
     const ok = await sendIncidentRpc(
       'passenger_sos',
-      gps ? 'Commuter 5s panic SOS dispatched' : 'Commuter 5s panic SOS (Makati Route 1 ref)',
+      gps ? 'Commuter 5s panic SOS dispatched' : 'Commuter 5s panic SOS (GPS unavailable — Makati Route 1 ref)',
     );
     setSupervisorStatus(ok ? 'sent' : 'error');
 
@@ -90,6 +94,9 @@ export function SosModal({
       }
     }
   }, [sendIncidentRpc, gps, smsUri, contacts.length]);
+
+  const fireSosAlertRef = useRef(fireSosAlert);
+  fireSosAlertRef.current = fireSosAlert;
 
   useEffect(() => {
     if (!open) return;
@@ -116,14 +123,16 @@ export function SosModal({
   useEffect(() => {
     if (!open || dispatched || cancelled) return;
     if (secondsLeft <= 0) {
-      void fireSosAlert();
+      void fireSosAlertRef.current();
       return;
     }
     const timer = window.setTimeout(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000);
     return () => window.clearTimeout(timer);
-  }, [open, secondsLeft, dispatched, cancelled, fireSosAlert]);
+  }, [open, secondsLeft, dispatched, cancelled]);
 
   async function handleFleetIncident(type: 'accident' | 'breakdown') {
+    // Disarm the panic SOS countdown so non-panic breakdown/accident reports never double-fire SOS.
+    setCancelled(true);
     setIncidentFeedback(t('Sending report to Supervisor Ops…', 'Ipinapadala ang ulat sa Supervisor…'));
     const label = type === 'accident' ? 'Commuter vehicular accident report' : 'Commuter mechanical breakdown report';
     const ok = await sendIncidentRpc(type, label);
@@ -170,6 +179,7 @@ export function SosModal({
           countdownSeconds={COUNTDOWN_SECONDS}
           secondsLeft={secondsLeft}
           dispatched={dispatched}
+          cancelled={cancelled}
           supervisorStatus={supervisorStatus}
           smsUri={smsUri}
           contactCount={contacts.length}
@@ -178,7 +188,11 @@ export function SosModal({
             setCancelled(true);
             onClose();
           }}
+          onSendNow={() => {
+            void fireSosAlertRef.current();
+          }}
           onOpenSettings={() => {
+            setCancelled(true);
             onClose();
             onOpenSettings();
           }}
@@ -220,6 +234,7 @@ export function SosModal({
               <a
                 key={h.id}
                 href={h.href}
+                onClick={() => setCancelled(true)}
                 className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-900 transition hover:border-emerald-400 hover:bg-emerald-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-emerald-600"
               >
                 <span className="truncate">{h.label}</span>

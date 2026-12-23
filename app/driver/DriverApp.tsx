@@ -173,6 +173,7 @@ export function DriverApp() {
         <StopChecklistAndEndModal
           routeName={engine.activeRouteName}
           stops={engine.stopChecklistRows}
+          weakGpsNearNextStop={engine.weakGpsNearNextStop}
           endingShift={engine.endingShift}
           endModalOpen={endModalOpen}
           onOpenEndModal={() => setEndModalOpen(true)}

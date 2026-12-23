@@ -28,7 +28,7 @@ function readIsStandalone(): boolean {
   return false;
 }
 
-function ensureGlobalListeners() {
+export function initPwaInstallListeners() {
   if (listenersInitialized || typeof window === 'undefined') return;
   listenersInitialized = true;
 
@@ -54,7 +54,7 @@ export interface PwaInstallState {
 }
 
 export function usePwaInstall(): PwaInstallState {
-  ensureGlobalListeners();
+  initPwaInstallListeners();
 
   const [, setTick] = useState(0);
   const [installing, setInstalling] = useState(false);
@@ -75,17 +75,18 @@ export function usePwaInstall(): PwaInstallState {
   const promptInstall = useCallback(async (): Promise<'accepted' | 'dismissed' | 'unavailable'> => {
     if (!deferredPrompt) return 'unavailable';
     setInstalling(true);
+    const promptEvent = deferredPrompt;
+    deferredPrompt = null;
     try {
-      const promptEvent = deferredPrompt;
       await promptEvent.prompt();
       const choice = await promptEvent.userChoice;
       if (choice.outcome === 'accepted') {
-        deferredPrompt = null;
         appInstalledFlag = true;
       }
       notifySubscribers();
       return choice.outcome;
     } catch {
+      notifySubscribers();
       return 'unavailable';
     } finally {
       setInstalling(false);

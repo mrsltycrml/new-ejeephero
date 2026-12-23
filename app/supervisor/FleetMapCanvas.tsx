@@ -226,13 +226,20 @@ export function FleetMapCanvas({
     }
   }, [styleSeq, routeLine, isDark]);
 
-  // Speed-colored trails & selected-vehicle GPS accuracy halo
+  // Speed-colored trails & selected-vehicle GPS accuracy halo (keyed on coords/trail length, not 1s clock ticks)
+  const trailLayerSig = useMemo(
+    () =>
+      vehicles
+        .map((v) => `${v.id}:${v.latitude.toFixed(5)}:${v.longitude.toFixed(5)}:${v.trail.length}:${v.accuracy ?? ''}`)
+        .join('|'),
+    [vehicles],
+  );
   useEffect(() => {
     const map = mapRef.current;
     if (!map || styleSeq === 0) return;
     syncVehicleTrailLayers(map, vehicles, selectedVehicleId, showTrails);
     syncAccuracyCircleLayer(map, selectedVehicle);
-  }, [styleSeq, vehicles, selectedVehicleId, selectedVehicle, showTrails]);
+  }, [styleSeq, trailLayerSig, selectedVehicleId, showTrails]);
 
   // Smooth animated Life360 vehicle pins
   useEffect(() => {
@@ -266,7 +273,7 @@ export function FleetMapCanvas({
       stopMarkersRef.current.push(marker);
     });
 
-    if (orderedStops.length >= 2 && !hasFittedRef.current) {
+    if (orderedStops.length >= 2 && !hasFittedRef.current && !focusTarget) {
       hasFittedRef.current = true;
       const bounds = new maplibregl.LngLatBounds();
       orderedStops.forEach((s) => bounds.extend([s.longitude, s.latitude]));
@@ -277,7 +284,7 @@ export function FleetMapCanvas({
         duration: 0,
       });
     }
-  }, [orderedStops, routeLine]);
+  }, [orderedStops, routeLine, focusTarget]);
 
   // Open SOS & fleet incident pins on supervisor map
   useEffect(() => {
@@ -319,10 +326,14 @@ export function FleetMapCanvas({
     });
   }, [openIncidents]);
 
-  // Smooth pan to selected vehicle
+  // Smooth pan to selected vehicle (skipped when an explicit incident focusTarget triggered the selection)
+  const lastFocusSeqRef = useRef<number>(0);
+  const lastFollowCoordRef = useRef<string | null>(null);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !selectedVehicleId) return;
+    if (focusTarget && focusTarget.seq !== lastFocusSeqRef.current) return;
     const found = vehicles.find((v) => v.id === selectedVehicleId);
     if (found && Number.isFinite(found.latitude) && Number.isFinite(found.longitude)) {
       map.easeTo({
@@ -333,15 +344,22 @@ export function FleetMapCanvas({
     }
   }, [selectedVehicleId]);
 
-  // Active camera follow lock
+  // Active camera follow lock — pan only when followed vehicle coordinates move so user zoom stays respected.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !followVehicleId) return;
+    if (!map || !followVehicleId) {
+      lastFollowCoordRef.current = null;
+      return;
+    }
     const target = vehicles.find((v) => v.id === followVehicleId);
     if (target && Number.isFinite(target.latitude) && Number.isFinite(target.longitude)) {
+      const coordKey = `${target.id}:${target.latitude.toFixed(6)}:${target.longitude.toFixed(6)}`;
+      if (lastFollowCoordRef.current === coordKey) return;
+      const isInitialLock = !lastFollowCoordRef.current?.startsWith(`${target.id}:`);
+      lastFollowCoordRef.current = coordKey;
       map.easeTo({
         center: [target.longitude, target.latitude],
-        zoom: Math.max(map.getZoom(), 15.6),
+        zoom: isInitialLock ? Math.max(map.getZoom(), 15.6) : map.getZoom(),
         duration: 650,
       });
     }
@@ -351,6 +369,7 @@ export function FleetMapCanvas({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || fitFleetSignal === 0) return;
+    lastFollowCoordRef.current = null;
     if (vehicles.length === 0) {
       map.flyTo({ center: [121.0295, 14.5665], zoom: 13.8, duration: 600 });
       return;
@@ -364,17 +383,23 @@ export function FleetMapCanvas({
     map.fitBounds(bounds, { padding: 80, maxZoom: 16, duration: 700 });
   }, [fitFleetSignal]);
 
-  // Jump-to-incident camera focus
+  // Jump-to-incident camera focus (wait until map tab is visible, resize synchronously, then flyTo).
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !focusTarget) return;
+    if (!isActive || !map || !focusTarget) return;
+    if (focusTarget.seq === lastFocusSeqRef.current) return;
     if (!Number.isFinite(focusTarget.latitude) || !Number.isFinite(focusTarget.longitude)) return;
-    map.flyTo({
-      center: [focusTarget.longitude, focusTarget.latitude],
-      zoom: 16,
-      duration: 750,
+    lastFocusSeqRef.current = focusTarget.seq;
+    const raf = requestAnimationFrame(() => {
+      map.resize();
+      map.flyTo({
+        center: [focusTarget.longitude, focusTarget.latitude],
+        zoom: 16,
+        duration: 750,
+      });
     });
-  }, [focusTarget?.seq]);
+    return () => cancelAnimationFrame(raf);
+  }, [isActive, focusTarget?.seq]);
 
   if (fallbackMode) {
     return (

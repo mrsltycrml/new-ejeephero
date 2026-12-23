@@ -95,16 +95,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
           loadedUserIdRef.current = targetUser.id;
           if (!data) {
+            const fallbackRole = targetUser.user_metadata?.role === 'driver' ? 'driver' : 'passenger';
             const fallback: UserProfile = {
               id: targetUser.id,
               email: targetUser.email ?? null,
-              role:
-                typeof targetUser.user_metadata?.role === 'string'
-                  ? targetUser.user_metadata.role
-                  : 'passenger',
-              status: targetUser.user_metadata?.role === 'driver' ? 'pending' : 'approved',
+              role: fallbackRole,
+              status: fallbackRole === 'driver' ? 'pending' : 'approved',
               is_admin: false,
-              is_approved: targetUser.user_metadata?.role !== 'driver',
+              is_approved: fallbackRole !== 'driver',
               full_name:
                 typeof targetUser.user_metadata?.full_name === 'string'
                   ? targetUser.user_metadata.full_name

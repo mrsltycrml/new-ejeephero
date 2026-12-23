@@ -138,6 +138,7 @@ export function CommuterApp() {
             gps={transit.gps}
             gpsPermission={transit.gpsPermission}
             loadingCatalog={transit.loadingCatalog}
+            loadingFleet={transit.loadingFleet}
             focusStop={focusStop}
             focusSeq={focusSeq}
             activeRide={transit.activeRide}

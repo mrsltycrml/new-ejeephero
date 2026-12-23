@@ -22,12 +22,13 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
   );
 
   const summary = useMemo(() => {
-    const count = scorecards.length;
-    if (count === 0) return { avg: 100, exemplary: 0, needsCoaching: 0, totalDeductions: 0 };
-    const totalScore = scorecards.reduce((s, d) => s + d.score, 0);
-    const exemplary = scorecards.filter(d => d.score >= 90).length;
-    const needsCoaching = scorecards.filter(d => d.score < 75).length;
-    const totalDeductions = scorecards.reduce((s, d) => s + d.totalDeductions, 0);
+    const activeDrivers = scorecards.filter(d => d.status !== 'pending');
+    const count = activeDrivers.length;
+    if (count === 0) return { avg: 0, exemplary: 0, needsCoaching: 0, totalDeductions: 0 };
+    const totalScore = activeDrivers.reduce((s, d) => s + d.score, 0);
+    const exemplary = activeDrivers.filter(d => d.score >= 90).length;
+    const needsCoaching = activeDrivers.filter(d => d.score < 75).length;
+    const totalDeductions = activeDrivers.reduce((s, d) => s + d.totalDeductions, 0);
     return { avg: Math.round(totalScore / count), exemplary, needsCoaching, totalDeductions };
   }, [scorecards]);
 

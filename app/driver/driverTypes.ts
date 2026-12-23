@@ -43,49 +43,7 @@ interface WakeLockSentinelLike {
   addEventListener?: (type: 'release', listener: () => void) => void;
 }
 
-let sharedAudioCtx: AudioContext | null = null;
-
-/**
- * Plays a short, high-contrast dual-tone dashboard warning chime using Web Audio API
- * when the driver exceeds the 20 km/h operator speed cap. Safe no-op if audio is blocked.
- */
-export function playOverspeedWarningBeep(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-
-    if (!sharedAudioCtx) {
-      sharedAudioCtx = new AudioCtx();
-    }
-    if (sharedAudioCtx.state === 'suspended') {
-      void sharedAudioCtx.resume().catch(() => {});
-    }
-
-    const now = sharedAudioCtx.currentTime;
-    const playTone = (freq: number, startOffset: number, duration: number) => {
-      if (!sharedAudioCtx) return;
-      const osc = sharedAudioCtx.createOscillator();
-      const gain = sharedAudioCtx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now + startOffset);
-      gain.gain.setValueAtTime(0.001, now + startOffset);
-      gain.gain.exponentialRampToValueAtTime(0.22, now + startOffset + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
-      osc.connect(gain);
-      gain.connect(sharedAudioCtx.destination);
-      osc.start(now + startOffset);
-      osc.stop(now + startOffset + duration + 0.01);
-    };
-
-    playTone(880, 0, 0.14);
-    playTone(988, 0.18, 0.18);
-  } catch {
-    // Ignore Web Audio autoplay restrictions before user gesture
-  }
-}
+export { playOverspeedWarningBeep } from '../core/alertSound';
 
 /**
  * Requests and maintains a Web Screen Wake Lock (`navigator.wakeLock?.request('screen')`)
@@ -104,6 +62,8 @@ export function useScreenWakeLock(enabled: boolean): {
 
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const sentinelRef = useRef<WakeLockSentinelLike | null>(null);
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
 
   const releaseCurrent = useCallback(async () => {
     const current = sentinelRef.current;
@@ -119,7 +79,7 @@ export function useScreenWakeLock(enabled: boolean): {
   }, []);
 
   const acquire = useCallback(async () => {
-    if (!enabled || !supported || typeof document === 'undefined') return;
+    if (!enabledRef.current || !supported || typeof document === 'undefined') return;
     if (document.visibilityState !== 'visible') return;
     if (sentinelRef.current && !sentinelRef.current.released) {
       setWakeLockActive(true);
@@ -131,6 +91,16 @@ export function useScreenWakeLock(enabled: boolean): {
       };
       const sentinel = await nav.wakeLock?.request('screen');
       if (!sentinel) return;
+      // Guard against shift ending while request('screen') was still pending.
+      if (!enabledRef.current || document.visibilityState !== 'visible') {
+        try {
+          await sentinel.release();
+        } catch {
+          // Ignore release errors
+        }
+        setWakeLockActive(false);
+        return;
+      }
       sentinelRef.current = sentinel;
       setWakeLockActive(true);
       sentinel.addEventListener?.('release', () => {
@@ -141,7 +111,7 @@ export function useScreenWakeLock(enabled: boolean): {
     } catch {
       setWakeLockActive(false);
     }
-  }, [enabled, supported]);
+  }, [supported]);
 
   useEffect(() => {
     if (!enabled) {

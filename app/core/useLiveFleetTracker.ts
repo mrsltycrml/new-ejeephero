@@ -7,6 +7,7 @@ import {
   describeCorridorLocation,
   headingToCompass,
   speedGaugePercent,
+  toNullableFiniteNumber,
 } from './liveTracking';
 import { supabase } from './supabase';
 import { fetchFleetSnapshot } from './transitStore';
@@ -22,7 +23,20 @@ const ACTIVE_POLL_MS = 2500;
 const HIDDEN_POLL_MS = 10000;
 const REALTIME_THROTTLE_MS = 700;
 const BRIEF_DROPOUT_GRACE_MS = 45_000;
+const STALE_SUPERVISOR_HIDE_MS = 5 * 60 * 1000;
 const HYDRATE_LOOKBACK_MS = 15 * 60 * 1000;
+
+function allowQaUnitsInCommuterView(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('qa') === '1') return true;
+    const unit = params.get('unit');
+    return Boolean(unit && /^TEST-/i.test(unit.trim()));
+  } catch {
+    return false;
+  }
+}
 
 interface ActiveVehicleMeta {
   id: string;
@@ -131,8 +145,8 @@ export function useLiveFleetTracker({
         const lng = Number(row.longitude);
         if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
         const speedVal = Number(row.speed);
-        const headingVal = Number(row.heading);
-        const accVal = Number(row.accuracy);
+        const headingVal = toNullableFiniteNumber(row.heading);
+        const accVal = toNullableFiniteNumber(row.accuracy);
         const tsIso =
           typeof row.captured_at === 'string'
             ? row.captured_at
@@ -143,8 +157,8 @@ export function useLiveFleetTracker({
           latitude: lat,
           longitude: lng,
           speedKph: Number.isFinite(speedVal) ? Math.max(0, speedVal) : 0,
-          heading: Number.isFinite(headingVal) ? headingVal : null,
-          accuracy: Number.isFinite(accVal) ? accVal : null,
+          heading: headingVal,
+          accuracy: accVal,
           timestamp: toTimestampMs(tsIso),
         };
         built = appendVehicleTrail(built, point);
@@ -160,6 +174,7 @@ export function useLiveFleetTracker({
     inFlightRef.current = true;
     try {
       const now = Date.now();
+      const includeQaInCommuter = includeSupervisorMetadata || allowQaUnitsInCommuterView();
       const snapshotPromise = fetchFleetSnapshot();
       const activeMetaPromise = includeSupervisorMetadata
         ? supabase
@@ -209,6 +224,9 @@ export function useLiveFleetTracker({
 
       const incomingById = new Map<string, LiveVehicle>();
       for (const v of snapshot.vehicles) {
+        if (!includeQaInCommuter && /^TEST-/i.test(v.body_number.trim())) {
+          continue;
+        }
         const meta = activeMetaMap.get(v.id);
         incomingById.set(v.id, {
           ...v,
@@ -293,11 +311,14 @@ export function useLiveFleetTracker({
         });
       }
 
-      // Apply brief-dropout grace buffer for vehicles not present in this snapshot tick.
+      // Apply brief-dropout grace buffer for vehicles not present in this snapshot tick,
+      // and prune vehicles that have gone completely silent (> 5 min) even if is_active=true.
       for (const [id, mem] of Array.from(memoryRef.current.entries())) {
         if (incomingById.has(id)) continue;
+        const fixAgeMs = now - toTimestampMs(mem.lastVehicle.recorded_at, mem.lastSeenMs);
         const graceExpired = now - mem.lastSeenMs > BRIEF_DROPOUT_GRACE_MS;
-        if (graceExpired && (!verifiedActiveIds || !verifiedActiveIds.has(id))) {
+        const supervisorSilenceExpired = includeSupervisorMetadata && fixAgeMs > STALE_SUPERVISOR_HIDE_MS;
+        if (supervisorSilenceExpired || (graceExpired && (!verifiedActiveIds || !verifiedActiveIds.has(id)))) {
           memoryRef.current.delete(id);
           hydratedShiftIdsRef.current.delete(id);
           continue;
@@ -334,7 +355,7 @@ export function useLiveFleetTracker({
     }
   }, [enabled, includeSupervisorMetadata, hydrateShiftTrail, lookupDriverName]);
 
-  // Adaptive polling (2.5s active tab / 10s hidden tab) + immediate visibility resume.
+  // Single monotonic adaptive polling loop (2.5s active / 10s hidden) without multiplying timers.
   useEffect(() => {
     if (!enabled) {
       setLoading(false);
@@ -343,40 +364,83 @@ export function useLiveFleetTracker({
 
     let disposed = false;
     let timerId: number | null = null;
+    let loopRunning = false;
+    let pendingImmediate = false;
 
-    const scheduleNext = () => {
+    const clearTimer = () => {
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+        timerId = null;
+      }
+    };
+
+    const scheduleNext = (delayOverride?: number) => {
       if (disposed) return;
+      clearTimer();
       const delay =
-        typeof document !== 'undefined' && document.visibilityState === 'hidden'
-          ? HIDDEN_POLL_MS
-          : ACTIVE_POLL_MS;
+        delayOverride !== undefined
+          ? delayOverride
+          : typeof document !== 'undefined' && document.visibilityState === 'hidden'
+            ? HIDDEN_POLL_MS
+            : ACTIVE_POLL_MS;
       timerId = window.setTimeout(() => {
-        void refresh().finally(scheduleNext);
+        timerId = null;
+        void runCycle();
       }, delay);
     };
 
-    void refresh().finally(scheduleNext);
+    const runCycle = async () => {
+      if (disposed) return;
+      if (loopRunning) {
+        pendingImmediate = true;
+        return;
+      }
+      loopRunning = true;
+      try {
+        await refresh();
+      } finally {
+        loopRunning = false;
+        if (disposed) return;
+        if (pendingImmediate) {
+          pendingImmediate = false;
+          scheduleNext(0);
+        } else {
+          scheduleNext();
+        }
+      }
+    };
+
+    void runCycle();
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        if (timerId !== null) window.clearTimeout(timerId);
-        void refresh().finally(scheduleNext);
+        clearTimer();
+        void runCycle();
       }
     };
 
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       disposed = true;
-      if (timerId !== null) window.clearTimeout(timerId);
+      clearTimer();
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [enabled, refresh]);
 
-  // Subscribe to Supabase Realtime when authenticated for sub-second updates.
+  // Subscribe to Supabase Realtime across initial session & subsequent sign-ins/sign-outs.
   useEffect(() => {
     if (!enabled) return;
     let activeChannel: ReturnType<typeof supabase.channel> | null = null;
     let cancelled = false;
+
+    const detachChannel = () => {
+      setRealtimeConnected(false);
+      if (activeChannel) {
+        const ch = activeChannel;
+        activeChannel = null;
+        void supabase.removeChannel(ch);
+      }
+    };
 
     const triggerThrottled = () => {
       const now = Date.now();
@@ -385,8 +449,8 @@ export function useLiveFleetTracker({
       void refresh();
     };
 
-    void supabase.auth.getSession().then(({ data }) => {
-      if (cancelled || !data.session) return;
+    const attachChannel = () => {
+      if (cancelled || activeChannel) return;
       const channelName = includeSupervisorMetadata
         ? 'life360-supervisor-fleet'
         : 'life360-commuter-fleet';
@@ -412,14 +476,27 @@ export function useLiveFleetTracker({
             setRealtimeConnected(status === 'SUBSCRIBED');
           }
         });
+    };
+
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!cancelled && data.session) {
+        attachChannel();
+      }
+    });
+
+    const { data: authSub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (cancelled) return;
+      if (session) {
+        attachChannel();
+      } else {
+        detachChannel();
+      }
     });
 
     return () => {
       cancelled = true;
-      setRealtimeConnected(false);
-      if (activeChannel) {
-        void supabase.removeChannel(activeChannel);
-      }
+      authSub.subscription.unsubscribe();
+      detachChannel();
     };
   }, [enabled, includeSupervisorMetadata, refresh]);
 

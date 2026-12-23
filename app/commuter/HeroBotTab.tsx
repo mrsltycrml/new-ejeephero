@@ -73,7 +73,20 @@ export function HeroBotTab({
   const [messages, setMessages] = useState<ChatMessage[]>(() => readStoredMessages(t));
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true,
+  );
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const syncOnline = () => setIsOnline(navigator.onLine);
+    window.addEventListener('online', syncOnline);
+    window.addEventListener('offline', syncOnline);
+    return () => {
+      window.removeEventListener('online', syncOnline);
+      window.removeEventListener('offline', syncOnline);
+    };
+  }, []);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -103,7 +116,8 @@ export function HeroBotTab({
     if (!trimmed || sending) return;
 
     const userMsg: ChatMessage = { id: `u-${Date.now()}`, role: 'user', content: trimmed };
-    const nextHistory = [...messages, userMsg].slice(-6).map((m) => ({
+    // Exclude the new user turn because the Edge Function appends `message` itself.
+    const priorHistory = messages.slice(-6).map((m) => ({
       role: m.role,
       content: m.content,
     }));
@@ -111,6 +125,29 @@ export function HeroBotTab({
     setMessages((prev) => [...prev, userMsg]);
     setInput('');
     setSending(true);
+
+    // Answer live weather or GPS nearest-stop queries locally so quick chips always show real data.
+    const lower = trimmed.toLowerCase();
+    const isWeatherQuery = /\b(weather|panahon|rain|ulan|temp|temperature|forecast|hot|init)\b/.test(lower);
+    const isNearestStopQuery = /\b(nearest|pinakamalapit|closest)\b/.test(lower) && /\b(stop|sakayan|loading|bay|hintuan)\b/.test(lower);
+    if ((isWeatherQuery && weather) || (isNearestStopQuery && gps) || !navigator.onLine) {
+      const localText = buildLocalHeroBotReply({
+        question: trimmed,
+        lang,
+        stops,
+        vehicles,
+        fareMatrix,
+        routeCoords,
+        gps,
+        weather,
+      });
+      setMessages((prev) => [
+        ...prev,
+        { id: `a-${Date.now()}`, role: 'assistant', content: localText, source: 'fallback' },
+      ]);
+      setSending(false);
+      return;
+    }
 
     try {
       const { data: sessionData } = await supabase.auth.getSession();
@@ -125,7 +162,7 @@ export function HeroBotTab({
         },
         body: JSON.stringify({
           message: trimmed,
-          history: nextHistory,
+          history: priorHistory,
           lang,
         }),
         signal: AbortSignal.timeout(15000),
@@ -198,9 +235,15 @@ export function HeroBotTab({
                   <span className="hidden sm:inline">{t('Clear', 'Burahin')}</span>
                 </button>
               )}
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  isOnline
+                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                    : 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300'
+                }`}
+              >
                 <Sparkles className="h-3 w-3" aria-hidden="true" />
-                {t('Online', 'Online')}
+                {isOnline ? t('Online', 'Online') : t('Offline Cache', 'Offline Cache')}
               </span>
             </div>
           </div>
