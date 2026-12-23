@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { playStopCheckinChime, triggerHaptic } from '../core/alertSound';
 import { useI18n } from '../core/i18n';
 import { describeCorridorLocation, headingToCompass } from '../core/liveTracking';
 import { OPERATOR_SPEED_CAP_KPH, haversineMeters } from '../core/transitMath';
@@ -10,6 +11,12 @@ import {
   type DriverToast,
   type StopChecklistRow,
 } from './driverTypes';
+import {
+  dropTelemetryItems,
+  enqueueTelemetryItem,
+  getTelemetryQueueSize,
+  peekTelemetryItems,
+} from './telemetryQueue';
 
 const TELEMETRY_INTERVAL_MS = 3_000;
 const MIN_PUBLISH_GAP_MS = 2_000;
@@ -18,6 +25,17 @@ const STATIONARY_HEARTBEAT_GAP_MS = 8_000;
 const MAX_HEARTBEAT_FIX_AGE_MS = 5 * 60 * 1000;
 const OVERSPEED_COOLDOWN_MS = 30_000;
 const OVERSPEED_BEEP_INTERVAL_MS = 4_000;
+const FLUSH_BATCH_SIZE = 5;
+
+function formatElapsed(createdAtIso: string, nowMs: number): string {
+  const startMs = Date.parse(createdAtIso);
+  if (!Number.isFinite(startMs)) return '00:00:00';
+  const totalSec = Math.max(0, Math.floor((nowMs - startMs) / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  return [hrs, mins, secs].map((n) => String(n).padStart(2, '0')).join(':');
+}
 
 export function readSavedVisitedStops(vehicleId: string): string[] {
   try {
@@ -53,6 +71,7 @@ interface UseShiftTelemetryParams {
   gpsFix: GpsFix | null;
   visitedStopIds: string[];
   setVisitedStopIds: (ids: string[]) => void;
+  audioMuted?: boolean;
   onOverspeedLogged: () => void;
   onRequestGpsRefresh?: () => void;
   showToast: (tone: DriverToast['tone'], message: string) => void;
@@ -66,6 +85,7 @@ export function useShiftTelemetry({
   gpsFix,
   visitedStopIds,
   setVisitedStopIds,
+  audioMuted = false,
   onOverspeedLogged,
   onRequestGpsRefresh,
   showToast,
@@ -74,32 +94,96 @@ export function useShiftTelemetry({
   const [lastPublishMs, setLastPublishMs] = useState<number | null>(null);
   const [telemetryError, setTelemetryError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [queuedFixCount, setQueuedFixCount] = useState<number>(() => getTelemetryQueueSize());
+  const [shiftDistanceKm, setShiftDistanceKm] = useState(0);
+  const [shiftPeakSpeedKph, setShiftPeakSpeedKph] = useState(0);
 
   const latestFixRef = useRef<GpsFix | null>(null);
   latestFixRef.current = gpsFix;
-
+  const lastTrackedFixRef = useRef<GpsFix | null>(null);
   const publishingRef = useRef(false);
+  const flushingRef = useRef(false);
   const lastPublishAttemptRef = useRef(0);
   const lastGpsRefreshRef = useRef(0);
   const lastOverspeedLogAtRef = useRef(0);
   const lastBeepAtRef = useRef(0);
+  const audioMutedRef = useRef(audioMuted);
+  audioMutedRef.current = audioMuted;
   const refreshCbRef = useRef(onRequestGpsRefresh);
   refreshCbRef.current = onRequestGpsRefresh;
 
-  // Reset per-shift timers when shift changes
+  // Reset per-shift timers and counters when shift changes
   useEffect(() => {
     setLastPublishMs(null);
     setTelemetryError(null);
+    setShiftDistanceKm(0);
+    setShiftPeakSpeedKph(0);
+    lastTrackedFixRef.current = null;
     lastPublishAttemptRef.current = 0;
     lastOverspeedLogAtRef.current = 0;
+    setQueuedFixCount(getTelemetryQueueSize());
   }, [activeShift?.id]);
 
-  // 1-second clock ticker for live telemetry publish age ("2s ago")
+  // Accumulate odometer distance (5m..400m filter rejects GPS jitter & teleports) and peak speed
+  useEffect(() => {
+    if (!activeShift || !gpsFix) return;
+    if (Number.isFinite(gpsFix.speedKph) && gpsFix.speedKph >= 0.5) {
+      setShiftPeakSpeedKph((prev) => Math.max(prev, gpsFix.speedKph));
+    }
+    const prev = lastTrackedFixRef.current;
+    if (!prev) {
+      lastTrackedFixRef.current = gpsFix;
+      return;
+    }
+    const moved = haversineMeters(prev, gpsFix);
+    if (moved >= 5 && moved <= 400) {
+      setShiftDistanceKm((sum) => Number((sum + moved / 1000).toFixed(3)));
+      lastTrackedFixRef.current = gpsFix;
+    } else if (moved > 400) {
+      lastTrackedFixRef.current = gpsFix;
+    }
+  }, [activeShift, gpsFix]);
+
+  // 1-second clock ticker for live telemetry publish age & shift elapsed timer
   useEffect(() => {
     if (!activeShift) return;
     const id = window.setInterval(() => setNowMs(Date.now()), 1_000);
     return () => window.clearInterval(id);
   }, [activeShift]);
+
+  const flushQueuedFixes = useCallback(async () => {
+    if (flushingRef.current) return;
+    const batch = peekTelemetryItems(FLUSH_BATCH_SIZE);
+    if (batch.length === 0) return;
+
+    flushingRef.current = true;
+    let flushedCount = 0;
+    try {
+      for (const item of batch) {
+        try {
+          await publishVehicleTelemetry(item.vehicleId, item.fix, item.capturedAtIso);
+          flushedCount += 1;
+        } catch {
+          break;
+        }
+      }
+      if (flushedCount > 0) {
+        const remaining = dropTelemetryItems(flushedCount);
+        setQueuedFixCount(remaining);
+      }
+    } finally {
+      flushingRef.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!activeShift) return;
+    const onOnline = () => {
+      void flushQueuedFixes();
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [activeShift, flushQueuedFixes]);
 
   const sendFix = useCallback(
     async (opts?: { forceHeartbeat?: boolean }) => {
@@ -125,20 +209,34 @@ export function useShiftTelemetry({
       const payloadFix: GpsFix = isHeartbeat
         ? { ...fix, speedKph: 0, timestamp: now }
         : fix;
+      const capturedAtIso = new Date(payloadFix.timestamp || now).toISOString();
 
       publishingRef.current = true;
       lastPublishAttemptRef.current = now;
       try {
-        await publishVehicleTelemetry(activeShift.id, payloadFix);
+        await publishVehicleTelemetry(activeShift.id, payloadFix, capturedAtIso);
         setLastPublishMs(Date.now());
         setTelemetryError(null);
+        if (getTelemetryQueueSize() > 0) {
+          void flushQueuedFixes();
+        }
       } catch (err) {
-        setTelemetryError(err instanceof Error ? err.message : 'Telemetry sync paused.');
+        const qSize = enqueueTelemetryItem({
+          vehicleId: activeShift.id,
+          fix: payloadFix,
+          capturedAtIso,
+        });
+        setQueuedFixCount(qSize);
+        setTelemetryError(
+          err instanceof Error
+            ? `${err.message} (${qSize} buffered)`
+            : `Offline — ${qSize} GPS point(s) buffered.`,
+        );
       } finally {
         publishingRef.current = false;
       }
     },
-    [activeShift],
+    [activeShift, flushQueuedFixes],
   );
 
   // Immediate debounced publish on every fresh GPS fix
@@ -163,7 +261,7 @@ export function useShiftTelemetry({
   const currentSpeedKph =
     gpsFix && Number.isFinite(gpsFix.speedKph) && gpsFix.speedKph >= 0.5 ? gpsFix.speedKph : 0;
 
-  // Objective 4: Overspeeding (> 20 km/h) audio beep + 30s debounced `speed_events` log
+  // Objective 4: Overspeeding (> 20 km/h) audio beep + haptic + 30s debounced `speed_events` log
   useEffect(() => {
     if (!activeShift || !userId || !gpsFix) return;
     if (currentSpeedKph <= OPERATOR_SPEED_CAP_KPH) return;
@@ -171,7 +269,10 @@ export function useShiftTelemetry({
     const now = Date.now();
     if (now - lastBeepAtRef.current >= OVERSPEED_BEEP_INTERVAL_MS) {
       lastBeepAtRef.current = now;
-      playOverspeedWarningBeep();
+      if (!audioMutedRef.current) {
+        playOverspeedWarningBeep();
+      }
+      triggerHaptic([220, 100, 220]);
     }
 
     if (now - lastOverspeedLogAtRef.current < OVERSPEED_COOLDOWN_MS) return;
@@ -211,6 +312,10 @@ export function useShiftTelemetry({
       const updated = [...visitedStopIds, nextStop.id];
       setVisitedStopIds(updated);
       saveVisitedStops(activeShift.id, updated);
+      if (!audioMutedRef.current) {
+        playStopCheckinChime();
+      }
+      triggerHaptic([80, 40, 80]);
       showToast('success', t(`✓ Stop visited: ${nextStop.name}`, `✓ Nadaanan: ${nextStop.name}`));
     }
   }, [activeShift, gpsFix, activeRouteStops, visitedStopIds, setVisitedStopIds, showToast, t]);
@@ -250,10 +355,16 @@ export function useShiftTelemetry({
   const publishAgeSeconds =
     lastPublishMs != null ? Math.max(0, Math.floor((nowMs - lastPublishMs) / 1000)) : null;
 
+  const shiftElapsedLabel = activeShift ? formatElapsed(activeShift.created_at, nowMs) : '00:00:00';
+
   return {
     currentSpeedKph,
     publishAgeSeconds,
     telemetryError,
+    queuedFixCount,
+    shiftDistanceKm,
+    shiftPeakSpeedKph,
+    shiftElapsedLabel,
     stopChecklistRows,
     broadcastLocationLabel,
     headingLabel,

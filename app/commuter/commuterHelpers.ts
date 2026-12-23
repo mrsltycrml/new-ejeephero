@@ -6,13 +6,18 @@ import type {
   LiveVehicle,
   RouteRecord,
   StopRecord,
-} from '../core/types';
+} from '../core/types.ts';
+import type { MakatiWeatherSnapshot } from '../core/weatherAdvisory.ts';
+import { describeCorridorLocation } from '../core/liveTracking.ts';
 import {
+  MAKATI_HOTLINES,
   SEPT_2026_FALLBACK_BRACKETS,
   calculateLtfrbFare,
   computeVehicleEtaMinutes,
+  findWalkAndSaveTip,
   haversineMeters,
-} from '../core/transitMath';
+  routeDistanceBetweenPointsKm,
+} from '../core/transitMath.ts';
 
 export const ROUTE1_ID = '550e8400-e29b-41d4-a716-446655440000';
 export const ROUTE1_OPERATING_HOURS = '4:00 AM – 12:00 MN';
@@ -153,6 +158,40 @@ export function pickDefaultEndpoints(stops: StopRecord[], gps: GpsFix | null): {
   return { origin: buendia, dest: defaultDest };
 }
 
+function matchMentionedStops(question: string, stops: readonly StopRecord[]): StopRecord[] {
+  const q = question.toLowerCase();
+  const matches: Array<{ stop: StopRecord; index: number }> = [];
+  for (const stop of stops) {
+    const tokens = stop.name
+      .toLowerCase()
+      .split(/[/,()–-]+/)
+      .map((t) => t.trim())
+      .filter((t) => t.length >= 4 && !/^(street|circle|avenue|station|terminal|stop|hall|city|mandaluyong|makati)$/.test(t));
+    // Also match compound recognizable keywords
+    const extra: string[] = [];
+    if (/buendia|zodiac/i.test(stop.name)) extra.push('buendia', 'zodiac');
+    if (/maysilo|city\s*hall/i.test(stop.name)) extra.push('maysilo', 'city hall');
+    if (/makati\s*ave/i.test(stop.name)) extra.push('makati ave');
+    if (/kalayaan/i.test(stop.name)) extra.push('kalayaan');
+    if (/jp\s*rizal|j\.?p\.?\s*rizal/i.test(stop.name)) extra.push('jp rizal', 'rizal');
+    if (/jupiter/i.test(stop.name)) extra.push('jupiter');
+    if (/ayala/i.test(stop.name)) extra.push('ayala');
+    if (/circuit|hippodrome/i.test(stop.name)) extra.push('circuit', 'hippodrome');
+
+    let bestIndex = -1;
+    for (const term of [...tokens, ...extra]) {
+      const idx = q.indexOf(term);
+      if (idx !== -1 && (bestIndex === -1 || idx < bestIndex)) {
+        bestIndex = idx;
+      }
+    }
+    if (bestIndex !== -1) {
+      matches.push({ stop, index: bestIndex });
+    }
+  }
+  return matches.sort((a, b) => a.index - b.index).map((m) => m.stop);
+}
+
 export function buildLocalHeroBotReply(params: {
   question: string;
   lang: LangCode;
@@ -161,30 +200,99 @@ export function buildLocalHeroBotReply(params: {
   fareMatrix: FareMatrixRecord | null;
   routeCoords: GeoPoint[];
   gps: GpsFix | null;
+  weather?: MakatiWeatherSnapshot | null;
 }): string {
-  const { question, lang, stops, vehicles, fareMatrix, routeCoords, gps } = params;
+  const { question, lang, stops, vehicles, fareMatrix, routeCoords, gps, weather } = params;
   const q = question.toLowerCase();
   const isFil = lang === 'fil';
+  const stopPool = stops.length ? stops : ROUTE1_FALLBACK_STOPS;
 
-  if (/eta|next|kailan|darating|live|jeep|bus|unit/.test(q)) {
+  // 1. SOS / Emergency hotlines
+  if (/sos|emergency|accident|aksidente|hotline|tulong|police|pulis|ambulance|ambulansya|rescue|fire/.test(q)) {
+    const lines = MAKATI_HOTLINES.slice(0, 4).map((h) => `${h.label}: ${h.number}`).join(' · ');
+    return isFil
+      ? `Para sa emergency, pindutin ang pulang SOS button sa itaas (5-segundong alerto sa Supervisor + SMS sa trusted contacts). Mga Hotline: ${lines}.`
+      : `For emergencies, tap the red SOS button at the top (5-second alert to Supervisor Ops + SMS to your trusted contacts). Hotlines: ${lines}.`;
+  }
+
+  // 2. Live Makati weather & commute tips
+  if (/weather|rain|ulan|panahon|init|heat|storm|bagyo|temp|humid/.test(q)) {
+    if (!weather) {
+      return isFil
+        ? 'Hindi pa ma-load ang live weather ng Makati ngayon. Magdala ng payong kapag maulap at maghintay sa may silong na opisyal na sakayan.'
+        : 'Live Makati weather is temporarily unavailable. Check the sky before walking and wait at covered designated e-Sakay stops if raining.';
+    }
+    const tip = isFil ? weather.commuterTipFil : weather.commuterTipEn;
+    return isFil
+      ? `Panahon sa Makati ngayon: ${Math.round(weather.tempC)}°C (${weather.conditionLabel}, parang ${Math.round(weather.feelsLikeC)}°C, ${weather.humidityPct}% humidity). ${tip}`
+      : `Current Makati weather: ${Math.round(weather.tempC)}°C (${weather.conditionLabel}, feels like ${Math.round(weather.feelsLikeC)}°C, ${weather.humidityPct}% humidity). ${tip}`;
+  }
+
+  // 3. Live driver location, speed, open seats & ETA
+  if (/where|nasaan|speed|bilis|fast|seat|bakante|puno|full|occup|eta|next|kailan|darating|live|jeep|bus|unit/.test(q)) {
     if (!vehicles.length) {
       return isFil
         ? `Walang aktibong e-jeep na nagbo-broadcast sa Route 1 ngayon. Oras ng operasyon: ${ROUTE1_OPERATING_HOURS}.`
         : `No active e-jeeps are broadcasting on Route 1 right now. Operating hours are ${ROUTE1_OPERATING_HOURS}.`;
     }
-    const targetStop = stops[0] ?? ROUTE1_FALLBACK_STOPS[0];
-    const etas = vehicles
-      .map((v) => ({ v, mins: computeVehicleEtaMinutes(v, targetStop, routeCoords) }))
+    const targetStop = gps
+      ? [...stopPool].sort((a, b) => haversineMeters(gps, a) - haversineMeters(gps, b))[0]
+      : stopPool[0];
+    const details = vehicles
+      .map((v) => ({
+        v,
+        mins: computeVehicleEtaMinutes(v, targetStop, routeCoords),
+        loc: describeCorridorLocation(v, stopPool),
+        seats: Math.max(0, (v.max_capacity || 22) - (v.passenger_count || 0)),
+      }))
       .sort((a, b) => (a.mins ?? 999) - (b.mins ?? 999));
-    const soonest = etas[0];
-    const etaLabel = soonest.mins != null ? `~${soonest.mins} min` : (isFil ? 'aktibo sa ruta' : 'active on route');
+
+    const summary = details.slice(0, 3).map(({ v, mins, loc, seats }) => {
+      const spd = Math.round(v.speed ?? 0);
+      const etaTxt = mins != null ? `ETA ~${mins} min` : (isFil ? 'aktibo' : 'live');
+      const seatTxt = seats === 0 ? (isFil ? 'puno' : 'full') : `${seats} ${isFil ? 'bakante' : 'open'}`;
+      return `${v.body_number} (${spd} km/h, ${seatTxt}, ${loc.placeLabel}, ${etaTxt})`;
+    }).join(' · ');
+
     return isFil
-      ? `May ${vehicles.length} aktibong e-jeep sa Route 1. Pinakamalapit: ${soonest.v.body_number} (${soonest.v.plate_number}) — tinatayang ${etaLabel} patungong ${targetStop.name}.`
-      : `${vehicles.length} active e-jeep(s) on Route 1. Nearest unit: ${soonest.v.body_number} (${soonest.v.plate_number}) — estimated ${etaLabel} to ${targetStop.name}.`;
+      ? `${vehicles.length} live e-jeep patungong ${targetStop.name}: ${summary}.`
+      : `${vehicles.length} live e-jeep(s) near/heading to ${targetStop.name}: ${summary}.`;
   }
 
-  if (/fare|pamasahe|magkano|student|senior|pwd|discount|buendia|maysilo/.test(q)) {
+  // 4. Stop-pair or general LTFRB fare quote (+ Walk & Save tip)
+  if (/fare|pamasahe|magkano|student|senior|pwd|discount|buendia|maysilo|ayala|jupiter|kalayaan|rizal|makati/.test(q)) {
     const isDiscounted = /student|senior|pwd|estudyante|discount/.test(q);
+    const mentioned = matchMentionedStops(question, stopPool);
+    if (mentioned.length >= 2) {
+      const origin = mentioned[0];
+      const dest = mentioned[1];
+      const rawKm = routeDistanceBetweenPointsKm(origin, dest, routeCoords);
+      const distKm =
+        (/buendia|zodiac/i.test(origin.name) && /maysilo|city\s*hall/i.test(dest.name)) ||
+        (/maysilo|city\s*hall/i.test(origin.name) && /buendia|zodiac/i.test(dest.name))
+          ? ROUTE1_DEFAULT_DISTANCE_KM
+          : Math.max(0.5, Number(rawKm.toFixed(2)));
+      const reg = calculateLtfrbFare(distKm, 'regular', fareMatrix ?? undefined);
+      const disc = calculateLtfrbFare(distKm, 'student', fareMatrix ?? undefined);
+      const walkTip = findWalkAndSaveTip(
+        origin,
+        dest,
+        stopPool,
+        routeCoords,
+        isDiscounted ? 'student' : 'regular',
+        fareMatrix ?? undefined,
+        600,
+      );
+      const tipText = walkTip
+        ? isFil
+          ? ` Walk & Save: maglakad ng ~${Math.round(walkTip.walkMeters)} m papuntang ${walkTip.alternateStop.name} para makatipid ng ${formatPhp(walkTip.pesoSaved)}!`
+          : ` Walk & Save tip: walk ~${Math.round(walkTip.walkMeters)} m via ${walkTip.alternateStop.name} to save ${formatPhp(walkTip.pesoSaved)}!`
+        : '';
+      return isFil
+        ? `${origin.name} → ${dest.name} (${distKm.toFixed(2)} km, bracket ≤${reg.bracketKm} km): ${formatPhp(reg.payable)} Regular / ${formatPhp(disc.payable)} Student-Senior-PWD.${tipText}`
+        : `${origin.name} → ${dest.name} (${distKm.toFixed(2)} km, ≤${reg.bracketKm} km bracket): ${formatPhp(reg.payable)} Regular / ${formatPhp(disc.payable)} Student-Senior-PWD.${tipText}`;
+    }
+
     const quote = calculateLtfrbFare(
       ROUTE1_DEFAULT_DISTANCE_KM,
       isDiscounted ? 'student' : 'regular',
@@ -198,23 +306,24 @@ export function buildLocalHeroBotReply(params: {
       : `Official LTFRB fare (effective ${quote.effectiveFrom}): MRT Buendia ↔ Maysilo Circle (5.00 km) is ${formatPhp(reg.payable)} Regular and ${formatPhp(disc.payable)} for Student, Senior, or PWD (20% statutory discount). Base 1–4 km fare: ${formatPhp(base.regular)} Regular / ${formatPhp(base.discounted)} Discounted.`;
   }
 
+  // 5. Walk & Save explanation
   if (/walk|save|tipid|lakad|saver/.test(q)) {
     return isFil
       ? 'Sinusuri ng Walk & Save ang mga opisyal na hintuan sa loob ng 600 m. Kapag bumaba ang distansya ng biyahe sa mas mababang 1-km LTFRB bracket sa pamamagitan ng maikling lakad, ipinapakita agad sa tab na Fare & Saver ang eksaktong matitipid.'
       : 'Walk & Save checks nearby designated stops within 600 m. Whenever a short walk drops your ride into a lower 1-km LTFRB bracket, the Fare & Saver tab displays the exact walking distance and peso savings with 1-tap apply.';
   }
 
+  // 6. Official stops & geofence
   if (/stop|loading|sakayan|nearest|pinakamalapit|geofence|bawal/.test(q)) {
-    const list = stops.length ? stops : ROUTE1_FALLBACK_STOPS;
     if (gps) {
-      const sorted = [...list].sort((a, b) => haversineMeters(gps, a) - haversineMeters(gps, b));
+      const sorted = [...stopPool].sort((a, b) => haversineMeters(gps, a) - haversineMeters(gps, b));
       const nearest = sorted[0];
       const dist = formatMeters(haversineMeters(gps, nearest));
       return isFil
         ? `Pinakamalapit na opisyal na sakayan: ${nearest.name} (${dist} mula sa iyo). Sumakay lamang sa mga itinalagang Makati e-Sakay stops.`
         : `Nearest designated e-Sakay stop: ${nearest.name} (${dist} away). Always board and alight only at designated Makati City stops.`;
     }
-    const names = list.slice(0, 5).map((s) => s.name).join(', ');
+    const names = stopPool.slice(0, 6).map((s) => s.name).join(', ');
     return isFil
       ? `Mga opisyal na hintuan sa Route 1: ${names}. I-on ang GPS para makita ang pinakamalapit na sakayan sa Live Map.`
       : `Official Route 1 designated stops include: ${names}. Enable GPS on the Live Map tab to measure distance to your nearest legal boarding stop.`;

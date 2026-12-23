@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import * as maplibregl from 'maplibre-gl';
-import { LocateFixed, Maximize2, Route } from 'lucide-react';
+import { maplibregl } from '../core/maplibreSetup';
+import { Bell, BellOff, LocateFixed, Maximize2, Route, X } from 'lucide-react';
 import type {
   ActiveRideLink,
   GeoPoint,
@@ -10,6 +10,18 @@ import type {
 } from '../core/types';
 import { useTheme } from '../core/theme';
 import { useI18n } from '../core/i18n';
+import {
+  playArrivalChime,
+  requestBrowserNotificationPermission,
+  sendBrowserNotification,
+  triggerHaptic,
+} from '../core/alertSound';
+import {
+  evaluateArrivalWatch,
+  parseUnitQueryParam,
+  type ArrivalWatch,
+  type ArrivalWatchEvaluation,
+} from '../core/arrivalAlerts';
 import { normalizeDisplayStopNumber } from '../core/liveTracking';
 import { computeVehicleEtaMinutes, haversineMeters } from '../core/transitMath';
 import {
@@ -76,6 +88,10 @@ export function LiveMapTab({
   const markerEngineRef = useRef<ReturnType<typeof createVehicleMarkerEngine> | null>(null);
   const currentStyleRef = useRef<string>(isDark ? DARK_STYLE_URL : LIGHT_STYLE_URL);
   const hasFittedInitialRef = useRef(false);
+  const pendingDeepLinkUnitRef = useRef<string | null>(
+    typeof window !== 'undefined' ? parseUnitQueryParam(window.location.search) : null,
+  );
+  const alertFiredKeyRef = useRef<string | null>(null);
 
   const [styleSeq, setStyleSeq] = useState(0);
   const [fallbackMode, setFallbackMode] = useState(() => !hasWebGlSupport());
@@ -84,6 +100,8 @@ export function LiveMapTab({
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const [followVehicleId, setFollowVehicleId] = useState<string | null>(null);
   const [showTrails, setShowTrails] = useState(true);
+  const [arrivalWatch, setArrivalWatch] = useState<ArrivalWatch | null>(null);
+  const [triggeredAlert, setTriggeredAlert] = useState<ArrivalWatchEvaluation | null>(null);
 
   const displayStops = stops.length ? stops : ROUTE1_FALLBACK_STOPS;
   const orderedStops = useMemo(
@@ -123,6 +141,37 @@ export function LiveMapTab({
     }
   }, [vehicles, selectedVehicleId]);
 
+  // Honor ?unit=BODY deep links once when matching live vehicle arrives
+  useEffect(() => {
+    const targetUnit = pendingDeepLinkUnitRef.current;
+    if (!targetUnit || vehicles.length === 0) return;
+    const match = vehicles.find((v) => v.body_number.trim().toUpperCase() === targetUnit);
+    if (!match) return;
+    pendingDeepLinkUnitRef.current = null;
+    setSelectedVehicleId(match.id);
+    setFollowVehicleId(match.id);
+    setSheetExpanded(true);
+    mapRef.current?.flyTo({
+      center: [match.longitude, match.latitude],
+      zoom: 16,
+      duration: 700,
+    });
+  }, [vehicles]);
+
+  // Evaluate armed boarding/drop-off alarm
+  useEffect(() => {
+    if (!arrivalWatch) return;
+    const result = evaluateArrivalWatch(arrivalWatch, vehicles, orderedStops, routeCoords, gps);
+    const key = `${arrivalWatch.kind}:${arrivalWatch.stopId}:${arrivalWatch.createdAt}`;
+    if (result.triggered && alertFiredKeyRef.current !== key) {
+      alertFiredKeyRef.current = key;
+      setTriggeredAlert(result);
+      playArrivalChime();
+      triggerHaptic([160, 80, 160]);
+      sendBrowserNotification(result.titleEn, result.detailEn, `ejeephero-alert-${arrivalWatch.stopId}`);
+    }
+  }, [arrivalWatch, vehicles, orderedStops, routeCoords, gps]);
+
   const nextUnitEta = useMemo(() => {
     if (!vehicles.length || !activeStop) return null;
     const ranked = vehicles
@@ -145,6 +194,48 @@ export function LiveMapTab({
       duration: 600,
     });
   }, []);
+
+  const handleSelectStop = useCallback((stop: StopRecord) => {
+    setSelectedStopId(stop.id);
+    setSelectedVehicleId(null);
+    setFollowVehicleId(null);
+    setSheetExpanded(true);
+    mapRef.current?.flyTo({
+      center: [stop.longitude, stop.latitude],
+      zoom: Math.max(mapRef.current.getZoom(), 15.5),
+      duration: 600,
+    });
+  }, []);
+
+  const handleToggleArrivalAlert = useCallback(() => {
+    if (!activeStop) return;
+    if (arrivalWatch && arrivalWatch.stopId === activeStop.id) {
+      setArrivalWatch(null);
+      setTriggeredAlert(null);
+      alertFiredKeyRef.current = null;
+      return;
+    }
+    void requestBrowserNotificationPermission();
+    alertFiredKeyRef.current = null;
+    setTriggeredAlert(null);
+    setArrivalWatch(
+      activeRide
+        ? {
+            kind: 'alight_stop',
+            stopId: activeStop.id,
+            stopName: activeStop.name,
+            radiusMeters: 250,
+            createdAt: Date.now(),
+          }
+        : {
+            kind: 'board_stop',
+            stopId: activeStop.id,
+            stopName: activeStop.name,
+            thresholdMinutes: 2,
+            createdAt: Date.now(),
+          },
+    );
+  }, [activeStop, arrivalWatch, activeRide]);
 
   const selectVehicleRef = useRef(handleSelectVehicle);
   selectVehicleRef.current = handleSelectVehicle;
@@ -323,7 +414,7 @@ export function LiveMapTab({
       orderedStops.forEach((s) => bounds.extend([s.longitude, s.latitude]));
       routeCoords.forEach((p) => bounds.extend([p.longitude, p.latitude]));
       map.fitBounds(bounds, {
-        padding: { top: 88, bottom: 305, left: 48, right: 56 },
+        padding: { top: 82, bottom: 350, left: 48, right: 56 },
         maxZoom: 14.4,
         duration: 0,
       });
@@ -438,14 +529,67 @@ export function LiveMapTab({
         )}
       </div>
 
+      {/* Arrival / Drop-off Alarm Triggered Banner */}
+      {triggeredAlert && (
+        <div
+          role="alert"
+          className="absolute top-14 left-3 right-3 z-20 mx-auto flex max-w-md items-start justify-between gap-2.5 rounded-2xl border border-emerald-400 bg-emerald-600 px-3.5 py-2.5 text-white shadow-xl"
+        >
+          <div className="flex items-start gap-2 min-w-0">
+            <Bell className="mt-0.5 h-4 w-4 shrink-0 animate-bounce" aria-hidden="true" />
+            <div className="min-w-0 text-xs leading-snug">
+              <p className="font-extrabold">{t(triggeredAlert.titleEn, triggeredAlert.titleFil)}</p>
+              <p className="text-emerald-50">{t(triggeredAlert.detailEn, triggeredAlert.detailFil)}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label={t('Dismiss arrival alert', 'Isara ang alerto')}
+            onClick={() => {
+              setTriggeredAlert(null);
+              setArrivalWatch(null);
+            }}
+            className="rounded-full p-1 text-emerald-100 hover:bg-emerald-500"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {/* Armed silent badge when alarm is waiting */}
+      {arrivalWatch && !triggeredAlert && (
+        <button
+          type="button"
+          onClick={handleToggleArrivalAlert}
+          className="absolute top-14 left-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-blue-300 bg-blue-600/95 px-3 py-1 text-[11px] font-bold text-white shadow-md backdrop-blur"
+        >
+          <Bell className="h-3 w-3 animate-pulse" aria-hidden="true" />
+          <span>
+            {arrivalWatch.kind === 'alight_stop'
+              ? t(`Drop-off alarm: ${arrivalWatch.stopName.split('/')[0].trim()}`, `Alarma: ${arrivalWatch.stopName.split('/')[0].trim()}`)
+              : t(`Alert ≤${arrivalWatch.thresholdMinutes}m: ${arrivalWatch.stopName.split('/')[0].trim()}`, `Alerto ≤${arrivalWatch.thresholdMinutes}m: ${arrivalWatch.stopName.split('/')[0].trim()}`)}
+          </span>
+          <BellOff className="h-3 w-3 opacity-80" aria-hidden="true" />
+        </button>
+      )}
+
       <LiveMapSheet
         expanded={sheetExpanded}
         onToggle={() => setSheetExpanded((p) => !p)}
         hasGps={Boolean(gps)}
+        gps={gps}
         stops={orderedStops}
         activeStop={activeStop}
         activeStopNumber={activeStopNumber}
         walkDistanceLabel={walkDistanceLabel}
+        onSelectStop={handleSelectStop}
+        arrivalAlertActive={Boolean(activeStop && arrivalWatch?.stopId === activeStop.id)}
+        arrivalAlertLabel={
+          activeStop && arrivalWatch?.stopId === activeStop.id
+            ? t('Alarm Active', 'Naka-on')
+            : null
+        }
+        onToggleArrivalAlert={handleToggleArrivalAlert}
         vehicles={vehicles}
         selectedVehicle={selectedVehicle}
         selectedVehicleEta={selectedVehicleEta}

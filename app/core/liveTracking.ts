@@ -305,3 +305,60 @@ export function speedStateColor(state: SpeedState): string {
       return '#475569';
   }
 }
+
+export interface SpeedSparklineGeometry {
+  polylinePoints: string;
+  areaPath: string;
+  capLineY: number;
+  maxSpeedKph: number;
+  lastX: number;
+  lastY: number;
+  strokeColor: string;
+  sampleCount: number;
+}
+
+/**
+ * Computes normalized SVG sparkline coordinates for a vehicle's recent speed trail
+ * with a reference horizontal line at the 20 km/h operator speed cap.
+ */
+export function buildSpeedSparklinePoints(
+  trail: readonly TrailPoint[],
+  width = 240,
+  height = 42,
+): SpeedSparklineGeometry | null {
+  if (!Array.isArray(trail) || trail.length < 2) return null;
+  const safeW = Math.max(40, width);
+  const safeH = Math.max(20, height);
+  const padY = 4;
+  const usableH = safeH - padY * 2;
+
+  const speeds = trail.map((pt) => (Number.isFinite(pt.speedKph) ? Math.max(0, pt.speedKph) : 0));
+  const peak = Math.max(...speeds, 0);
+  const scaleMax = Math.max(OPERATOR_SPEED_CAP_KPH + 8, Math.ceil(peak / 5) * 5 + 2);
+
+  const toY = (kph: number) => safeH - padY - Math.min(1, kph / scaleMax) * usableH;
+  const stepX = safeW / (speeds.length - 1);
+
+  const coords = speeds.map((s, idx) => ({
+    x: Number((idx * stepX).toFixed(1)),
+    y: Number(toY(s).toFixed(1)),
+  }));
+
+  const polylinePoints = coords.map((c) => `${c.x},${c.y}`).join(' ');
+  const last = coords[coords.length - 1];
+  const areaPath = `M 0,${safeH - padY} L ${coords.map((c) => `${c.x},${c.y}`).join(' L ')} L ${last.x},${safeH - padY} Z`;
+  const capLineY = Number(toY(OPERATOR_SPEED_CAP_KPH).toFixed(1));
+  const latestSpeed = speeds[speeds.length - 1];
+
+  return {
+    polylinePoints,
+    areaPath,
+    capLineY,
+    maxSpeedKph: Number(peak.toFixed(1)),
+    lastX: last.x,
+    lastY: last.y,
+    strokeColor: speedStateColor(classifySpeedState(latestSpeed)),
+    sampleCount: speeds.length,
+  };
+}
+

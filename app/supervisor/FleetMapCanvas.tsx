@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import * as maplibregl from 'maplibre-gl';
+import { maplibregl } from '../core/maplibreSetup';
 import { normalizeDisplayStopNumber } from '../core/liveTracking';
 import { OPERATOR_SPEED_CAP_KPH, SPEED_WARN_KPH } from '../core/transitMath';
 import { useTheme } from '../core/theme';
@@ -28,6 +28,7 @@ interface FleetMapCanvasProps {
   onStopFollow: () => void;
   showTrails: boolean;
   fitFleetSignal: number;
+  focusTarget?: { latitude: number; longitude: number; seq: number } | null;
   onSelectVehicle: (vehicle: TrackedVehicleTelemetry) => void;
 }
 
@@ -61,6 +62,7 @@ export function FleetMapCanvas({
   onStopFollow,
   showTrails,
   fitFleetSignal,
+  focusTarget,
   onSelectVehicle,
 }: FleetMapCanvasProps) {
   const { isDark } = useTheme();
@@ -361,6 +363,18 @@ export function FleetMapCanvas({
     vehicles.forEach((v) => bounds.extend([v.longitude, v.latitude]));
     map.fitBounds(bounds, { padding: 80, maxZoom: 16, duration: 700 });
   }, [fitFleetSignal]);
+
+  // Jump-to-incident camera focus
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !focusTarget) return;
+    if (!Number.isFinite(focusTarget.latitude) || !Number.isFinite(focusTarget.longitude)) return;
+    map.flyTo({
+      center: [focusTarget.longitude, focusTarget.latitude],
+      zoom: 16,
+      duration: 750,
+    });
+  }, [focusTarget?.seq]);
 
   if (fallbackMode) {
     return (

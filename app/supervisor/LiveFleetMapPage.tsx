@@ -1,16 +1,20 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Gauge,
   Maximize2,
   Radio,
   Route,
   Search,
+  Users,
 } from 'lucide-react';
+import { parseUnitQueryParam } from '../core/arrivalAlerts';
 import { Life360DriverCard } from '../core/Life360DriverCard';
 import { formatLiveAge } from '../core/liveTracking';
 import { supabase } from '../core/supabase';
 import { OPERATOR_SPEED_CAP_KPH, SPEED_WARN_KPH } from '../core/transitMath';
 import { useI18n } from '../core/i18n';
+import type { MakatiWeatherSnapshot } from '../core/weatherAdvisory';
 import type {
   IncidentRecord,
   RouteRecord,
@@ -30,6 +34,8 @@ interface LiveFleetMapPageProps {
   stops: StopRecord[];
   vehicles: TrackedVehicleTelemetry[];
   incidents: IncidentRecord[];
+  weather?: MakatiWeatherSnapshot | null;
+  focusIncident?: { incident: IncidentRecord; seq: number } | null;
   onRefresh: () => void;
 }
 
@@ -46,6 +52,8 @@ export function LiveFleetMapPage({
   stops,
   vehicles,
   incidents,
+  weather,
+  focusIncident,
   onRefresh,
 }: LiveFleetMapPageProps) {
   const { lang, t } = useI18n();
@@ -53,10 +61,68 @@ export function LiveFleetMapPage({
   const [followId, setFollowId] = useState<string | null>(null);
   const [showTrails, setShowTrails] = useState(true);
   const [fitFleetSignal, setFitFleetSignal] = useState(0);
+  const [focusTarget, setFocusTarget] = useState<{ latitude: number; longitude: number; seq: number } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState<RosterFilter>('all');
   const [endingShift, setEndingShift] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+
+  const pendingDeepLinkRef = useRef<string | null>(
+    typeof window !== 'undefined' ? parseUnitQueryParam(window.location.search) : null,
+  );
+
+  // Honor ?unit=BODY deep links once when matching live vehicle arrives
+  useEffect(() => {
+    const unit = pendingDeepLinkRef.current;
+    if (!unit || vehicles.length === 0) return;
+    const match = vehicles.find((v) => v.body_number.trim().toUpperCase() === unit);
+    if (!match) return;
+    pendingDeepLinkRef.current = null;
+    setSelectedId(match.id);
+    setFollowId(match.id);
+  }, [vehicles]);
+
+  // Jump-to-incident map focus triggered from SOS Inbox or Dispatch Alert toast
+  useEffect(() => {
+    if (!focusIncident) return;
+    const inc = focusIncident.incident;
+    setFollowId(null);
+    if (Number.isFinite(inc.latitude) && Number.isFinite(inc.longitude)) {
+      setFocusTarget({ latitude: inc.latitude, longitude: inc.longitude, seq: focusIncident.seq });
+    }
+    if (inc.vehicle_id || inc.vehicle_body_number) {
+      const match = vehicles.find(
+        (v) =>
+          (inc.vehicle_id && v.id === inc.vehicle_id) ||
+          (inc.vehicle_body_number &&
+            v.body_number.trim().toUpperCase() === inc.vehicle_body_number.trim().toUpperCase()),
+      );
+      if (match) setSelectedId(match.id);
+    }
+  }, [focusIncident]);
+
+  // Keyboard shortcuts while Live Fleet Map is active (f: fit, t: trails, Esc: clear)
+  useEffect(() => {
+    if (!isActive) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        setFollowId(null);
+        setFitFleetSignal((n) => n + 1);
+      } else if (e.key === 't' || e.key === 'T') {
+        e.preventDefault();
+        setShowTrails((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        setSelectedId(null);
+        setFollowId(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isActive]);
 
   const selectedVehicle = useMemo(
     () => vehicles.find((v) => v.id === selectedId) ?? null,
@@ -67,6 +133,19 @@ export function LiveFleetMapPage({
     () => incidents.filter((i) => i.status !== 'resolved').length,
     [incidents],
   );
+
+  const fleetSummary = useMemo(() => {
+    const moving = vehicles.filter((v) => v.speedState !== 'stopped').length;
+    const stopped = vehicles.filter((v) => v.speedState === 'stopped').length;
+    const overspeed = vehicles.filter((v) => v.speedState === 'overspeed').length;
+    const avgSpeed = vehicles.length
+      ? vehicles.reduce((acc, v) => acc + Math.max(0, v.speed || 0), 0) / vehicles.length
+      : 0;
+    const onboard = vehicles.reduce((acc, v) => acc + Math.max(0, v.passenger_count || 0), 0);
+    const totalCap = vehicles.reduce((acc, v) => acc + Math.max(1, v.max_capacity || 22), 0);
+    const loadPct = totalCap > 0 ? Math.round((onboard / totalCap) * 100) : 0;
+    return { moving, stopped, overspeed, avgSpeed, onboard, totalCap, loadPct };
+  }, [vehicles]);
 
   const filteredRoster = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -113,13 +192,50 @@ export function LiveFleetMapPage({
   ];
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3.5">
       <ServiceNoticeBar routes={routes} />
       {actionMsg && <Notice tone="neutral">{actionMsg}</Notice>}
 
+      {/* Compact Live Fleet Telemetry Summary Strip */}
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          <span className="tabular-nums">{fleetSummary.moving}</span> {t('moving', 'andar')}
+        </span>
+        <span className="text-slate-300 dark:text-slate-700">·</span>
+        <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
+          <span className="h-2 w-2 rounded-full bg-slate-400" />
+          <span className="tabular-nums">{fleetSummary.stopped}</span> {t('stopped', 'tigil')}
+        </span>
+        {fleetSummary.overspeed > 0 && (
+          <>
+            <span className="text-slate-300 dark:text-slate-700">·</span>
+            <span className="inline-flex items-center gap-1.5 font-bold text-red-700 dark:text-red-400">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-red-600" />
+              <span className="tabular-nums">{fleetSummary.overspeed}</span> {t('overspeed', 'mabilis')}
+            </span>
+          </>
+        )}
+        <span className="hidden text-slate-300 sm:inline dark:text-slate-700">|</span>
+        <span className="inline-flex items-center gap-1 font-medium text-slate-600 dark:text-slate-300">
+          <Gauge className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+          {t('Avg', 'Avg')} <strong className="tabular-nums text-slate-900 dark:text-slate-100">{fleetSummary.avgSpeed.toFixed(1)}</strong> km/h
+        </span>
+        <span className="inline-flex items-center gap-1 font-medium text-slate-600 dark:text-slate-300">
+          <Users className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+          <strong className="tabular-nums text-slate-900 dark:text-slate-100">{fleetSummary.onboard}/{fleetSummary.totalCap}</strong>
+          <span className="tabular-nums text-slate-400">({fleetSummary.loadPct}%)</span>
+        </span>
+        {weather && (
+          <span className="ml-auto hidden rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-700 md:inline-flex dark:bg-slate-800 dark:text-slate-200">
+            Makati: {Math.round(weather.tempC)}°C · {weather.conditionLabel}
+          </span>
+        )}
+      </div>
+
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_360px]">
         <div className="relative flex flex-col gap-3 md:block">
-          <div className="relative h-[52dvh] min-h-[340px] rounded-2xl border border-slate-200 bg-white shadow-sm sm:h-[520px] xl:h-[calc(100vh-260px)] xl:min-h-[540px] dark:border-slate-800 dark:bg-slate-900">
+          <div className="relative h-[52dvh] min-h-[340px] rounded-2xl border border-slate-200 bg-white shadow-sm sm:h-[520px] xl:h-[calc(100vh-296px)] xl:min-h-[520px] dark:border-slate-800 dark:bg-slate-900">
             <FleetMapCanvas
               isActive={isActive}
               routes={routes}
@@ -131,6 +247,7 @@ export function LiveFleetMapPage({
               onStopFollow={() => setFollowId(null)}
               showTrails={showTrails}
               fitFleetSignal={fitFleetSignal}
+              focusTarget={focusTarget}
               onSelectVehicle={(v) => setSelectedId(v.id)}
             />
 

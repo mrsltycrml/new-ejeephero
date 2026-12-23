@@ -48,6 +48,25 @@ export function useDriverShiftEngine(params: {
   const [shiftDeductions, setShiftDeductions] = useState(0);
   const [overspeedCount, setOverspeedCount] = useState(0);
   const [toast, setToast] = useState<DriverToast | null>(null);
+  const [audioMuted, setAudioMuted] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('ejeephero_driver_audio_muted_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleAudioMuted = useCallback(() => {
+    setAudioMuted((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('ejeephero_driver_audio_muted_v1', next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   const gps = useBrowserGps(authorized && gpsEnabled);
   const latestFixRef = useRef<GpsFix | null>(null);
@@ -72,6 +91,7 @@ export function useDriverShiftEngine(params: {
     gpsFix: gps.fix,
     visitedStopIds,
     setVisitedStopIds,
+    audioMuted,
     onOverspeedLogged: handleOverspeedLogged,
     onRequestGpsRefresh: gps.requestOnce,
     showToast,
@@ -236,6 +256,12 @@ export function useDriverShiftEngine(params: {
     starting, startError, endingShift, updatingOccupancy, dispatchingIncident, gpsEnabled,
     gpsFix: gps.fix, gpsError: gps.error, publishAgeSeconds: telemetry.publishAgeSeconds,
     telemetryError: telemetry.telemetryError, currentSpeedKph: telemetry.currentSpeedKph,
+    queuedFixCount: telemetry.queuedFixCount,
+    shiftDistanceKm: telemetry.shiftDistanceKm,
+    shiftPeakSpeedKph: telemetry.shiftPeakSpeedKph,
+    shiftElapsedLabel: telemetry.shiftElapsedLabel,
+    audioMuted,
+    toggleAudioMuted,
     safetyScore: Math.max(0, 100 - shiftDeductions), overspeedCount,
     stopChecklistRows: telemetry.stopChecklistRows,
     broadcastLocationLabel: telemetry.broadcastLocationLabel,

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import * as maplibregl from 'maplibre-gl';
+import { maplibregl } from '../core/maplibreSetup';
 import type { GeoPoint, StopRecord } from '../core/types';
 import { useTheme } from '../core/theme';
 import { useI18n } from '../core/i18n';

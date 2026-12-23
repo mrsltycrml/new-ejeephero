@@ -1,5 +1,6 @@
-import { Menu, RefreshCw, Radio, Gauge, Scissors, ShieldAlert } from 'lucide-react';
+import { Bell, Cloud, CloudLightning, CloudRain, Flame, Keyboard, Menu, RefreshCw, Radio, Gauge, Scissors, ShieldAlert, Sun, Volume2, VolumeX } from 'lucide-react';
 import { useI18n } from '../core/i18n';
+import type { MakatiWeatherSnapshot } from '../core/weatherAdvisory';
 import type { SupervisorPageId } from './supervisorConstants';
 import { cx, formatTime } from './ui';
 
@@ -18,6 +19,12 @@ interface SupervisorKpiHeaderProps {
   onRefresh: () => void;
   refreshing: boolean;
   lastSyncedAt: string | null;
+  weather?: MakatiWeatherSnapshot | null;
+  soundEnabled?: boolean;
+  onToggleSound?: () => void;
+  notifEnabled?: boolean;
+  onRequestNotifications?: () => void;
+  onOpenShortcuts?: () => void;
 }
 
 export function SupervisorKpiHeader({
@@ -28,8 +35,24 @@ export function SupervisorKpiHeader({
   onRefresh,
   refreshing,
   lastSyncedAt,
+  weather,
+  soundEnabled = true,
+  onToggleSound,
+  notifEnabled = false,
+  onRequestNotifications,
+  onOpenShortcuts,
 }: SupervisorKpiHeaderProps) {
   const { t } = useI18n();
+
+  const weatherMeta = weather
+    ? {
+        storm: { Icon: CloudLightning, cls: 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300' },
+        rain: { Icon: CloudRain, cls: 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300' },
+        heat: { Icon: Flame, cls: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300' },
+        cloudy: { Icon: Cloud, cls: 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300' },
+        clear: { Icon: Sun, cls: 'border-amber-200/80 bg-amber-50/70 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300' },
+      }[weather.severity]
+    : null;
 
   const cards: Array<{
     key: string;
@@ -78,7 +101,7 @@ export function SupervisorKpiHeader({
   ];
 
   return (
-    <header className="safe-pt sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur sm:px-4 sm:py-3 dark:border-slate-800 dark:bg-slate-900/95 lg:px-6">
+    <header className="no-print safe-pt sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur sm:px-4 sm:py-3 dark:border-slate-800 dark:bg-slate-900/95 lg:px-6">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 sm:mb-3">
         <div className="flex items-center gap-2.5">
           <button
@@ -99,15 +122,69 @@ export function SupervisorKpiHeader({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onRefresh}
-          disabled={refreshing}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-        >
-          <RefreshCw className={cx('h-3.5 w-3.5', refreshing && 'animate-spin')} />
-          <span>{refreshing ? t('Syncing…', 'Nag-a-update…') : t('Refresh', 'I-refresh')}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          {weather && weatherMeta && (
+            <span
+              title={`${weather.conditionLabel} · Feels like ${Math.round(weather.feelsLikeC)}°C · Wind ${weather.windKph} km/h`}
+              className={cx('inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold tabular-nums', weatherMeta.cls)}
+            >
+              <weatherMeta.Icon className="h-3.5 w-3.5 shrink-0" />
+              <span>{Math.round(weather.tempC)}°C</span>
+              <span className="hidden md:inline font-medium opacity-85">{weather.conditionLabel}</span>
+            </span>
+          )}
+
+          {onToggleSound && (
+            <button
+              type="button"
+              aria-pressed={soundEnabled}
+              title={soundEnabled ? t('Dispatch audio alerts ON', 'May tunog ang alerto') : t('Dispatch audio alerts muted', 'Naka-mute ang alerto')}
+              onClick={onToggleSound}
+              className={cx(
+                'inline-flex items-center justify-center rounded-lg border p-1.5 text-xs font-semibold transition-colors',
+                soundEnabled
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400',
+              )}
+            >
+              {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+            </button>
+          )}
+
+          {onRequestNotifications && !notifEnabled && (
+            <button
+              type="button"
+              title={t('Enable desktop SOS notifications', 'Paganahin ang desktop notification')}
+              onClick={onRequestNotifications}
+              className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
+            >
+              <Bell className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{t('Alerts', 'Alerto')}</span>
+            </button>
+          )}
+
+          {onOpenShortcuts && (
+            <button
+              type="button"
+              title={t('Keyboard shortcuts (?)', 'Mga shortcut (?)')}
+              onClick={onOpenShortcuts}
+              className="hidden lg:inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+            >
+              <Keyboard className="h-3.5 w-3.5" />
+              <span>?</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={refreshing}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            <RefreshCw className={cx('h-3.5 w-3.5', refreshing && 'animate-spin')} />
+            <span>{refreshing ? t('Syncing…', 'Nag-a-update…') : t('Refresh', 'I-refresh')}</span>
+          </button>
+        </div>
       </div>
 
       {/* Slim single-row KPI pills on narrow phones (< sm) */}

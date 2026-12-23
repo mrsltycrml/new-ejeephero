@@ -1,12 +1,22 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { AuthScreens } from './auth/AuthScreens';
-import { CommuterApp } from './commuter/CommuterApp';
+import { Component, Suspense, lazy, type ErrorInfo, type ReactNode } from 'react';
 import { AuthProvider } from './core/auth';
 import { I18nProvider } from './core/i18n';
+import { NetworkAndUpdateBanner } from './core/NetworkAndUpdateBanner';
 import { ThemeProvider } from './core/theme';
 import { navigateTo, usePathname } from './core/transitStore';
-import { DriverApp } from './driver/DriverApp';
-import { SupervisorApp } from './supervisor/SupervisorApp';
+
+const AuthScreens = lazy(() =>
+  import('./auth/AuthScreens').then((m) => ({ default: m.AuthScreens })),
+);
+const CommuterApp = lazy(() =>
+  import('./commuter/CommuterApp').then((m) => ({ default: m.CommuterApp })),
+);
+const DriverApp = lazy(() =>
+  import('./driver/DriverApp').then((m) => ({ default: m.DriverApp })),
+);
+const SupervisorApp = lazy(() =>
+  import('./supervisor/SupervisorApp').then((m) => ({ default: m.SupervisorApp })),
+);
 
 interface BoundaryState {
   hasError: boolean;
@@ -30,7 +40,7 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
         <div className="flex min-h-dvh items-center justify-center bg-slate-50 p-6 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <h1 className="text-lg font-semibold">Something went wrong</h1>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{this.state.message}</p>
+            <p className="mt-2 break-words text-sm text-slate-600 dark:text-slate-400">{this.state.message}</p>
             <div className="mt-4 flex gap-2">
               <button
                 type="button"
@@ -58,6 +68,15 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
   }
 }
 
+function RouteFallback() {
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-slate-50 text-slate-700 dark:bg-slate-950 dark:text-slate-200">
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#0066CC] border-t-transparent" />
+      <p className="text-sm font-semibold tracking-tight">e-Sakay · Loading…</p>
+    </div>
+  );
+}
+
 function RouterView() {
   const pathname = usePathname();
   const normalized = pathname.replace(/\/+$/, '') || '/';
@@ -83,7 +102,10 @@ export function App() {
       <ThemeProvider>
         <I18nProvider>
           <AuthProvider>
-            <RouterView />
+            <Suspense fallback={<RouteFallback />}>
+              <RouterView />
+            </Suspense>
+            <NetworkAndUpdateBanner />
           </AuthProvider>
         </I18nProvider>
       </ThemeProvider>

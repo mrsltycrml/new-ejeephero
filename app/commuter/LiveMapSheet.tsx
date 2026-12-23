@@ -1,22 +1,29 @@
-import { Bus, ChevronDown, ChevronLeft, ChevronUp, Clock, Info, Navigation } from 'lucide-react';
+import { Bell, BellOff, Bus, ChevronDown, ChevronLeft, ChevronUp, Clock, Info, Lightbulb, Navigation, ShieldCheck, Video } from 'lucide-react';
 import { Life360DriverCard } from '../core/Life360DriverCard';
-import { formatLiveAge } from '../core/liveTracking';
+import { formatLiveAge, normalizeDisplayStopNumber } from '../core/liveTracking';
+import { haversineMeters } from '../core/transitMath';
 import type {
   ActiveRideLink,
+  GpsFix,
   StopRecord,
   TrackedVehicleTelemetry,
 } from '../core/types';
 import { useI18n } from '../core/i18n';
-import { ROUTE1_OPERATING_HOURS } from './commuterHelpers';
+import { ROUTE1_OPERATING_HOURS, formatMeters } from './commuterHelpers';
 
 interface LiveMapSheetProps {
   expanded: boolean;
   onToggle: () => void;
   hasGps: boolean;
+  gps?: GpsFix | null;
   stops: StopRecord[];
   activeStop: StopRecord | undefined;
   activeStopNumber: number;
   walkDistanceLabel: string | null;
+  onSelectStop?: (stop: StopRecord) => void;
+  arrivalAlertActive?: boolean;
+  arrivalAlertLabel?: string | null;
+  onToggleArrivalAlert?: () => void;
   vehicles: TrackedVehicleTelemetry[];
   selectedVehicle: TrackedVehicleTelemetry | null;
   selectedVehicleEta: number | null;
@@ -48,14 +55,24 @@ const SPEED_BADGE_CLASS = {
   overspeed: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
 } as const;
 
+function shortStopName(name: string): string {
+  const clean = name.split('/')[0].trim();
+  return clean.length > 14 ? `${clean.slice(0, 13)}…` : clean;
+}
+
 export function LiveMapSheet({
   expanded,
   onToggle,
   hasGps,
+  gps,
   stops,
   activeStop,
   activeStopNumber,
   walkDistanceLabel,
+  onSelectStop,
+  arrivalAlertActive,
+  arrivalAlertLabel,
+  onToggleArrivalAlert,
   vehicles,
   selectedVehicle,
   selectedVehicleEta,
@@ -99,6 +116,8 @@ export function LiveMapSheet({
             onClose={onClearSelectedVehicle}
             etaMinutes={selectedVehicleEta}
             isLinkedRide={isLinkedRide}
+            arrivalAlertActive={arrivalAlertActive}
+            onToggleArrivalAlert={onToggleArrivalAlert}
             onRecordRide={() =>
               onSelectRide({
                 vehicleId: selectedVehicle.id,
@@ -155,7 +174,73 @@ export function LiveMapSheet({
         </button>
 
         {expanded && (
-          <div className="max-h-[42dvh] space-y-2.5 overflow-y-auto overscroll-contain border-t border-slate-200/80 px-4 py-3 dark:border-slate-800">
+          <div className="max-h-[44dvh] space-y-2.5 overflow-y-auto overscroll-contain border-t border-slate-200/80 px-4 py-3 dark:border-slate-800">
+            {/* Quick Stop 1-6 horizontal strip */}
+            {stops.length > 0 && onSelectStop && (
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {stops.map((stop, idx) => {
+                  const num = normalizeDisplayStopNumber(stop, idx, stops);
+                  const selected = activeStop?.id === stop.id;
+                  const distLabel = gps ? formatMeters(haversineMeters(gps, stop)) : null;
+                  return (
+                    <button
+                      key={stop.id}
+                      type="button"
+                      onClick={() => onSelectStop(stop)}
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap ${
+                        selected
+                          ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
+                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/70 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200'
+                      }`}
+                    >
+                      <span
+                        className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold ${
+                          selected ? 'bg-white/25 text-white' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                        }`}
+                      >
+                        {num}
+                      </span>
+                      <span>{shortStopName(stop.name)}</span>
+                      {distLabel && (
+                        <span className={`text-[10px] tabular-nums ${selected ? 'text-emerald-100' : 'text-slate-400'}`}>
+                          {distLabel}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Active stop safety metadata & landmark */}
+            {activeStop && (activeStop.is_well_lit || activeStop.cctv_monitored || activeStop.boarding_side || activeStop.landmark_desc) && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                {activeStop.is_well_lit && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                    <Lightbulb className="h-3 w-3" />
+                    {t('Well-lit', 'Maliwanag')}
+                  </span>
+                )}
+                {activeStop.cctv_monitored && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 font-semibold text-blue-800 dark:bg-blue-950 dark:text-blue-300">
+                    <Video className="h-3 w-3" />
+                    CCTV
+                  </span>
+                )}
+                {activeStop.boarding_side && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    <ShieldCheck className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                    {activeStop.boarding_side}
+                  </span>
+                )}
+                {activeStop.landmark_desc && (
+                  <span className="truncate text-slate-500 dark:text-slate-400">
+                    {activeStop.landmark_desc}
+                  </span>
+                )}
+              </div>
+            )}
+
             {vehicles.length > 0 ? (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between px-0.5">
@@ -212,23 +297,48 @@ export function LiveMapSheet({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              {onToggleArrivalAlert && (
+                <button
+                  type="button"
+                  aria-pressed={arrivalAlertActive}
+                  onClick={onToggleArrivalAlert}
+                  className={`inline-flex shrink-0 items-center justify-center gap-1 rounded-xl border px-2.5 py-2 text-[11px] font-semibold whitespace-nowrap transition ${
+                    arrivalAlertActive
+                      ? 'border-blue-600 bg-blue-600 text-white shadow-xs hover:bg-blue-700'
+                      : 'border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-200'
+                  }`}
+                >
+                  {arrivalAlertActive ? (
+                    <BellOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Bell className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>
+                    {arrivalAlertLabel ??
+                      (activeRide
+                        ? t('Drop-off Alarm', 'Alarma')
+                        : t('Alert ≤2m', 'Alerto ≤2m'))}
+                  </span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={onOpenGuidelines}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="inline-flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] font-semibold whitespace-nowrap text-slate-700 transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
               >
-                <Info className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                {t('Boarding Rules & Geofence Guide', 'Alituntunin at Geofence Guide')}
+                <Info className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <span className="truncate">{t('Rules', 'Alituntunin')}</span>
               </button>
               {!activeRide && (
                 <button
                   type="button"
                   onClick={onOpenRidePicker}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-700"
+                  className="inline-flex shrink-0 items-center justify-center gap-1 rounded-xl bg-blue-600 px-2.5 py-2 text-[11px] font-semibold whitespace-nowrap text-white transition hover:bg-blue-700"
                 >
-                  <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t('Record Ride', 'I-rekord ang Sakay')}
+                  <Navigation className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{t('Record Ride', 'I-rekord')}</span>
                 </button>
               )}
               {nextUnitEta && !vehicles.length && (

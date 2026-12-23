@@ -21,6 +21,7 @@ import {
   appendVehicleTrail,
   buildAccuracyCircleGeoJson,
   buildSpeedColoredTrailGeoJson,
+  buildSpeedSparklinePoints,
   classifySignalFreshness,
   classifySpeedState,
   computeBearingDegrees,
@@ -31,6 +32,26 @@ import {
   speedGaugePercent,
   speedStateColor,
 } from '../app/core/liveTracking.ts';
+import {
+  buildShareableTripMessage,
+  evaluateArrivalWatch,
+  getUnitDeepLink,
+  parseUnitQueryParam,
+} from '../app/core/arrivalAlerts.ts';
+import {
+  buildMakatiWeatherSnapshot,
+  classifyWeatherAdvisory,
+} from '../app/core/weatherAdvisory.ts';
+import {
+  clearTelemetryQueue,
+  dropTelemetryItems,
+  enqueueTelemetryItem,
+  getTelemetryQueueSize,
+  MAX_TELEMETRY_QUEUE_ITEMS,
+  peekTelemetryItems,
+  type StorageLike,
+} from '../app/driver/telemetryQueue.ts';
+import { buildLocalHeroBotReply } from '../app/commuter/commuterHelpers.ts';
 import { detectInstallPlatform } from '../app/core/pwaPlatform.ts';
 import type {
   GeoPoint,
@@ -598,3 +619,192 @@ test('detectInstallPlatform classifies Android, iOS Safari/other, Windows, deskt
   assert.equal(detectInstallPlatform(androidChromeUa, true), 'installed');
   assert.equal(detectInstallPlatform(windowsEdgeUa, true), 'installed');
 });
+
+test('classifyWeatherAdvisory and buildMakatiWeatherSnapshot classify storm, rain, heat, cloudy, and clear', () => {
+  assert.equal(classifyWeatherAdvisory(211, 27, 29).severity, 'storm');
+  assert.equal(classifyWeatherAdvisory(501, 26, 28).severity, 'rain');
+  assert.equal(classifyWeatherAdvisory(300, 26, 27).severity, 'rain');
+  assert.equal(classifyWeatherAdvisory(800, 34, 38).severity, 'heat');
+  assert.equal(classifyWeatherAdvisory(800, 35, 35).severity, 'heat');
+  assert.equal(classifyWeatherAdvisory(803, 29, 31).severity, 'cloudy');
+  assert.equal(classifyWeatherAdvisory(800, 28, 29).severity, 'clear');
+
+  const snap = buildMakatiWeatherSnapshot({
+    main: { temp: 27.4, feels_like: 30.2, humidity: 82 },
+    weather: [{ id: 500, main: 'Rain', description: 'light rain' }],
+    wind: { speed: 4 },
+  }, 1700000000000);
+  assert.ok(snap);
+  assert.equal(snap.severity, 'rain');
+  assert.equal(snap.windKph, 14.4);
+  assert.equal(snap.humidityPct, 82);
+  assert.equal(snap.conditionLabel, 'Rain');
+});
+
+test('evaluateArrivalWatch triggers for board_stop <=2m and alight_stop <=250m', () => {
+  const stops: StopRecord[] = [
+    { id: 's1', route_id: 'r1', name: 'MRT Buendia / Zodiac Street', latitude: 14.5557, longitude: 121.0353, sequence_order: 0, geofence_radius_meters: 45 },
+    { id: 's2', route_id: 'r1', name: 'Maysilo Circle / Mandaluyong City Hall', latitude: 14.5768, longitude: 121.0331, sequence_order: 1, geofence_radius_meters: 50 },
+  ];
+  const line: GeoPoint[] = [
+    { latitude: 14.5557, longitude: 121.0353 },
+    { latitude: 14.5768, longitude: 121.0331 },
+  ];
+  const closeVehicle: LiveVehicle = {
+    id: 'v1', route_id: 'r1', body_number: 'EJEEP-04', plate_number: 'NBO-4821',
+    passenger_count: 10, max_capacity: 22, latitude: 14.5562, longitude: 121.0353,
+    speed: 18, heading: 180, accuracy: 8, recorded_at: new Date().toISOString(),
+  };
+  const farVehicle: LiveVehicle = {
+    ...closeVehicle, id: 'v2', body_number: 'EJEEP-09', latitude: 14.5765, longitude: 121.0331,
+  };
+
+  const boardHit = evaluateArrivalWatch(
+    { kind: 'board_stop', stopId: 's1', stopName: stops[0].name, thresholdMinutes: 2, createdAt: 1 },
+    [closeVehicle], stops, line, null,
+  );
+  assert.equal(boardHit.triggered, true);
+  assert.equal(boardHit.matchingVehicleId, 'v1');
+
+  const boardMiss = evaluateArrivalWatch(
+    { kind: 'board_stop', stopId: 's1', stopName: stops[0].name, thresholdMinutes: 2, createdAt: 1 },
+    [farVehicle], stops, line, null,
+  );
+  assert.equal(boardMiss.triggered, false);
+
+  const alightNear = evaluateArrivalWatch(
+    { kind: 'alight_stop', stopId: 's2', stopName: stops[1].name, radiusMeters: 250, createdAt: 1 },
+    [], stops, line, { latitude: 14.5762, longitude: 121.0331, accuracy: 10, speedKph: 15, heading: 0, timestamp: Date.now() },
+  );
+  assert.equal(alightNear.triggered, true);
+
+  const alightFar = evaluateArrivalWatch(
+    { kind: 'alight_stop', stopId: 's2', stopName: stops[1].name, radiusMeters: 250, createdAt: 1 },
+    [], stops, line, { latitude: 14.5557, longitude: 121.0353, accuracy: 10, speedKph: 15, heading: 0, timestamp: Date.now() },
+  );
+  assert.equal(alightFar.triggered, false);
+});
+
+test('getUnitDeepLink, parseUnitQueryParam, and buildShareableTripMessage format clean links', () => {
+  const link = getUnitDeepLink('ejeep 04', 'supervisor', 'https://ejeephero.carlosbusuego15.workers.dev/');
+  assert.equal(link, 'https://ejeephero.carlosbusuego15.workers.dev/supervisor?unit=EJEEP%2004');
+  assert.equal(parseUnitQueryParam('?foo=1&unit=test-01'), 'TEST-01');
+  assert.equal(parseUnitQueryParam('?foo=1'), null);
+
+  const msg = buildShareableTripMessage({
+    bodyNumber: 'EJEEP-04',
+    plateNumber: 'NBO-4821',
+    speedKph: 17.6,
+    exactLocation: 'Makati Ave',
+    latitude: 14.5644,
+    longitude: 121.0293,
+    etaMinutes: 3,
+    lang: 'en',
+  });
+  assert.ok(msg.text.includes('EJEEP-04'));
+  assert.ok(msg.text.includes('17.6 km/h'));
+  assert.ok(msg.text.includes('ETA ~3 min'));
+  assert.ok(msg.url.endsWith('?unit=EJEEP-04'));
+});
+
+test('buildSpeedSparklinePoints generates valid SVG geometry and cap reference line', () => {
+  const t0 = 1700000000000;
+  assert.equal(buildSpeedSparklinePoints([]), null);
+  const single: TrailPoint[] = [{ latitude: 14.555, longitude: 121.03, speedKph: 12, heading: 0, accuracy: 8, timestamp: t0 }];
+  assert.equal(buildSpeedSparklinePoints(single), null);
+
+  const pts: TrailPoint[] = [
+    { latitude: 14.555, longitude: 121.03, speedKph: 0, heading: 0, accuracy: 8, timestamp: t0 },
+    { latitude: 14.556, longitude: 121.03, speedKph: 14, heading: 0, accuracy: 8, timestamp: t0 + 5000 },
+    { latitude: 14.557, longitude: 121.03, speedKph: 24, heading: 0, accuracy: 8, timestamp: t0 + 10000 },
+  ];
+  const geo = buildSpeedSparklinePoints(pts, 240, 42);
+  assert.ok(geo);
+  assert.equal(geo.sampleCount, 3);
+  assert.equal(geo.maxSpeedKph, 24);
+  assert.equal(geo.strokeColor, '#DC2626');
+  assert.ok(geo.capLineY > 4 && geo.capLineY < 38);
+  assert.ok(geo.areaPath.startsWith('M 0,'));
+});
+
+test('telemetryQueue enforces FIFO ordering, 60-item cap, peek, drop, and clear', () => {
+  const mem = new Map<string, string>();
+  const mockStore: StorageLike = {
+    getItem: (k) => mem.get(k) ?? null,
+    setItem: (k, v) => { mem.set(k, v); },
+    removeItem: (k) => { mem.delete(k); },
+  };
+  clearTelemetryQueue(mockStore);
+  assert.equal(getTelemetryQueueSize(mockStore), 0);
+
+  for (let i = 0; i < MAX_TELEMETRY_QUEUE_ITEMS + 5; i++) {
+    enqueueTelemetryItem({
+      vehicleId: 'v-test',
+      fix: { latitude: 14.55 + i * 0.0001, longitude: 121.03, accuracy: 8, speedKph: i, heading: 0, timestamp: 1000 + i },
+      capturedAtIso: new Date(1000 + i).toISOString(),
+    }, mockStore);
+  }
+  assert.equal(getTelemetryQueueSize(mockStore), MAX_TELEMETRY_QUEUE_ITEMS);
+  const peeked = peekTelemetryItems(2, mockStore);
+  assert.equal(peeked.length, 2);
+  // First 5 items were evicted
+  assert.equal(peeked[0].fix.speedKph, 5);
+  assert.equal(peeked[1].fix.speedKph, 6);
+  assert.equal(dropTelemetryItems(2, mockStore), MAX_TELEMETRY_QUEUE_ITEMS - 2);
+  assert.equal(peekTelemetryItems(1, mockStore)[0].fix.speedKph, 7);
+  clearTelemetryQueue(mockStore);
+  assert.equal(getTelemetryQueueSize(mockStore), 0);
+});
+
+test('upgraded buildLocalHeroBotReply answers stop-pair fares, live speeds/seats, weather, and SOS hotlines', () => {
+  const stops: StopRecord[] = [
+    { id: 's1', route_id: 'r1', name: 'MRT Buendia / Zodiac Street', latitude: 14.5557, longitude: 121.0353, sequence_order: 0, geofence_radius_meters: 45 },
+    { id: 's2', route_id: 'r1', name: 'Maysilo Circle / Mandaluyong City Hall', latitude: 14.5768, longitude: 121.0331, sequence_order: 1, geofence_radius_meters: 50 },
+  ];
+  const line: GeoPoint[] = [
+    { latitude: 14.5557, longitude: 121.0353 },
+    { latitude: 14.5768, longitude: 121.0331 },
+  ];
+  const vehicles: LiveVehicle[] = [
+    {
+      id: 'v1', route_id: 'r1', body_number: 'EJEEP-04', plate_number: 'NBO-4821',
+      passenger_count: 14, max_capacity: 22, latitude: 14.5644, longitude: 121.0293,
+      speed: 18, heading: 90, accuracy: 8, recorded_at: new Date().toISOString(),
+    },
+  ];
+  const weather = buildMakatiWeatherSnapshot({
+    main: { temp: 26, feels_like: 28, humidity: 88 },
+    weather: [{ id: 501, main: 'Rain' }],
+    wind: { speed: 3 },
+  });
+
+  const fareReply = buildLocalHeroBotReply({
+    question: 'Student fare Buendia to Maysilo?',
+    lang: 'en', stops, vehicles, fareMatrix: null, routeCoords: line, gps: null, weather,
+  });
+  assert.ok(fareReply.includes('₱19.50'));
+  assert.ok(fareReply.includes('₱15.50'));
+
+  const liveReply = buildLocalHeroBotReply({
+    question: 'Where are live e-jeeps and how many seats?',
+    lang: 'en', stops, vehicles, fareMatrix: null, routeCoords: line, gps: null, weather,
+  });
+  assert.ok(liveReply.includes('EJEEP-04'));
+  assert.ok(liveReply.includes('18 km/h'));
+  assert.ok(liveReply.includes('8 open'));
+
+  const weatherReply = buildLocalHeroBotReply({
+    question: 'Makati weather right now?',
+    lang: 'en', stops, vehicles, fareMatrix: null, routeCoords: line, gps: null, weather,
+  });
+  assert.ok(weatherReply.includes('26°C'));
+  assert.ok(weatherReply.includes('Rain'));
+
+  const sosReply = buildLocalHeroBotReply({
+    question: 'emergency hotline please',
+    lang: 'en', stops, vehicles, fareMatrix: null, routeCoords: line, gps: null, weather,
+  });
+  assert.ok(sosReply.includes('SOS'));
+  assert.ok(sosReply.includes('911') || sosReply.includes('Makati') || sosReply.includes('Hotline'));
+});
+

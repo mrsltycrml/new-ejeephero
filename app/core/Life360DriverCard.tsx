@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
+  Bell,
+  BellOff,
   Check,
   Clock,
   Compass,
@@ -11,12 +13,14 @@ import {
   MapPin,
   PowerOff,
   Route,
+  Share2,
   ShieldCheck,
   Users,
   X,
 } from 'lucide-react';
+import { buildShareableTripMessage } from './arrivalAlerts';
 import { useI18n } from './i18n';
-import { SPEED_GAUGE_MAX_KPH, formatLiveAge } from './liveTracking';
+import { SPEED_GAUGE_MAX_KPH, buildSpeedSparklinePoints, formatLiveAge } from './liveTracking';
 import { useExactLocationLabel } from './reverseGeocode';
 import { OPERATOR_SPEED_CAP_KPH } from './transitMath';
 import type { StopRecord, TrackedVehicleTelemetry } from './types';
@@ -34,6 +38,8 @@ interface Life360DriverCardProps {
   isLinkedRide?: boolean;
   onRecordRide?: () => void;
   onEndRide?: () => void;
+  arrivalAlertActive?: boolean;
+  onToggleArrivalAlert?: () => void;
   onForceEndShift?: () => void;
   endingShift?: boolean;
 }
@@ -51,16 +57,24 @@ export function Life360DriverCard({
   isLinkedRide,
   onRecordRide,
   onEndRide,
+  arrivalAlertActive,
+  onToggleArrivalAlert,
   onForceEndShift,
   endingShift,
 }: Life360DriverCardProps) {
   const { lang, t } = useI18n();
   const [copied, setCopied] = useState(false);
+  const [shareState, setShareState] = useState<'idle' | 'shared' | 'copied'>('idle');
   const [confirmEndShift, setConfirmEndShift] = useState(false);
 
   const locationLabel = useExactLocationLabel(
     { latitude: vehicle.latitude, longitude: vehicle.longitude },
     stops,
+  );
+
+  const sparkline = useMemo(
+    () => buildSpeedSparklinePoints(vehicle.trail, 240, 42),
+    [vehicle.trail],
   );
 
   const isQa = /^TEST-/i.test(vehicle.body_number);
@@ -120,6 +134,37 @@ export function Life360DriverCard({
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       // Clipboard API may be blocked in restricted contexts
+    }
+  };
+
+  const handleShareTrip = async () => {
+    const msg = buildShareableTripMessage({
+      bodyNumber: vehicle.body_number,
+      plateNumber: vehicle.plate_number || 'N/A',
+      speedKph: vehicle.speed,
+      exactLocation: locationLabel.primaryAddress,
+      latitude: vehicle.latitude,
+      longitude: vehicle.longitude,
+      etaMinutes,
+      origin: typeof window !== 'undefined' ? window.location.origin : undefined,
+      lang,
+    });
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({ title: msg.title, text: msg.text, url: msg.url });
+        setShareState('shared');
+        window.setTimeout(() => setShareState('idle'), 2000);
+        return;
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+    }
+    try {
+      await navigator.clipboard.writeText(msg.text);
+      setShareState('copied');
+      window.setTimeout(() => setShareState('idle'), 2000);
+    } catch {
+      // Clipboard unavailable
     }
   };
 
@@ -220,6 +265,42 @@ export function Life360DriverCard({
           <span>{t(`Cap ${OPERATOR_SPEED_CAP_KPH} km/h`, `Limit ${OPERATOR_SPEED_CAP_KPH} km/h`)}</span>
           <span>{SPEED_GAUGE_MAX_KPH}+ km/h</span>
         </div>
+
+        {sparkline && (
+          <div className="mt-2.5 border-t border-slate-200/70 pt-2 dark:border-slate-800">
+            <div className="mb-1 flex items-center justify-between text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+              <span>{t('Recent Speed History', 'Kasaysayan ng Bilis')}</span>
+              <span className="tabular-nums">{sparkline.sampleCount} pts · {t('peak', 'max')} {sparkline.maxSpeedKph}</span>
+            </div>
+            <svg
+              viewBox="0 0 240 42"
+              className="h-10 w-full overflow-visible"
+              role="img"
+              aria-label={t('Vehicle speed sparkline', 'Graph ng bilis ng sasakyan')}
+            >
+              <line
+                x1="0"
+                y1={sparkline.capLineY}
+                x2="240"
+                y2={sparkline.capLineY}
+                stroke="#DC2626"
+                strokeWidth="1"
+                strokeDasharray="3 3"
+                opacity="0.55"
+              />
+              <path d={sparkline.areaPath} fill={sparkline.strokeColor} opacity="0.14" />
+              <polyline
+                fill="none"
+                stroke={sparkline.strokeColor}
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={sparkline.polylinePoints}
+              />
+              <circle cx={sparkline.lastX} cy={sparkline.lastY} r="3" fill={sparkline.strokeColor} />
+            </svg>
+          </div>
+        )}
       </div>
 
       {/* Exact Location Panel */}
@@ -357,6 +438,41 @@ export function Life360DriverCard({
           <Route className="h-3.5 w-3.5" />
           <span>{t('Trail', 'Bakas')}</span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => void handleShareTrip()}
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+        >
+          {shareState !== 'idle' ? (
+            <Check className="h-3.5 w-3.5 text-emerald-500" />
+          ) : (
+            <Share2 className="h-3.5 w-3.5" />
+          )}
+          <span>
+            {shareState === 'shared'
+              ? t('Shared!', 'Na-share!')
+              : shareState === 'copied'
+                ? t('Copied Trip!', 'Nakopya!')
+                : t('Share Trip', 'I-share')}
+          </span>
+        </button>
+
+        {variant === 'commuter' && onToggleArrivalAlert && (
+          <button
+            type="button"
+            aria-pressed={arrivalAlertActive}
+            onClick={onToggleArrivalAlert}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+              arrivalAlertActive
+                ? 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700'
+                : 'border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-200'
+            }`}
+          >
+            {arrivalAlertActive ? <BellOff className="h-3.5 w-3.5" /> : <Bell className="h-3.5 w-3.5" />}
+            <span>{arrivalAlertActive ? t('Alert On', 'Naka-on') : t('Alert ≤2m', 'Alerto ≤2m')}</span>
+          </button>
+        )}
 
         {variant === 'commuter' && isLinkedRide && onEndRide && (
           <button

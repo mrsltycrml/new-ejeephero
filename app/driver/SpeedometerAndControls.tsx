@@ -1,5 +1,7 @@
 import {
   AlertOctagon,
+  CloudLightning,
+  CloudRain,
   Compass,
   Gauge,
   MapPin,
@@ -18,6 +20,7 @@ import {
   SPEED_WARN_KPH,
 } from '../core/transitMath';
 import type { GpsFix } from '../core/types';
+import type { MakatiWeatherSnapshot } from '../core/weatherAdvisory';
 
 interface SpeedometerAndControlsProps {
   speedKph: number;
@@ -28,6 +31,12 @@ interface SpeedometerAndControlsProps {
   gpsFix: GpsFix | null;
   broadcastLocationLabel: string | null;
   headingLabel: string | null;
+  shiftElapsedLabel?: string;
+  shiftDistanceKm?: number;
+  shiftPeakSpeedKph?: number;
+  stopsVisitedCount?: number;
+  totalStopsCount?: number;
+  weather?: MakatiWeatherSnapshot | null;
   updatingOccupancy: boolean;
   onChangeOccupancy: (nextCount: number) => void;
   dispatchingIncident: 'accident' | 'breakdown' | null;
@@ -43,6 +52,12 @@ export function SpeedometerAndControls({
   gpsFix,
   broadcastLocationLabel,
   headingLabel,
+  shiftElapsedLabel,
+  shiftDistanceKm,
+  shiftPeakSpeedKph,
+  stopsVisitedCount,
+  totalStopsCount,
+  weather,
   updatingOccupancy,
   onChangeOccupancy,
   dispatchingIncident,
@@ -82,9 +97,29 @@ export function SpeedometerAndControls({
         : 'border-red-500/50 bg-red-500/20 text-red-200';
 
   const occupancyPct = Math.min(100, Math.round((passengerCount / Math.max(1, maxCapacity)) * 100));
+  const showWeatherCaution = weather && (weather.severity === 'rain' || weather.severity === 'storm');
 
   return (
     <div className="space-y-3.5">
+      {showWeatherCaution && weather && (
+        <div
+          className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${
+            weather.severity === 'storm'
+              ? 'border-red-500/50 bg-red-950/60 text-red-100'
+              : 'border-sky-500/50 bg-sky-950/55 text-sky-100'
+          }`}
+        >
+          {weather.severity === 'storm' ? (
+            <CloudLightning className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+          ) : (
+            <CloudRain className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
+          )}
+          <span className="leading-snug">
+            {Math.round(weather.tempC)}°C {weather.conditionLabel} — {t(weather.driverTipEn, weather.driverTipFil)}
+          </span>
+        </div>
+      )}
+
       {/* Objective 4: Giant Speedometer & Overspeeding Guard */}
       <section className={`rounded-2xl border-2 p-4 transition-colors ${speedCardClass}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -192,9 +227,45 @@ export function SpeedometerAndControls({
             </div>
           )}
         </div>
+
+        {/* 4-cell live shift telemetry strip */}
+        <div className="mt-2.5 grid grid-cols-4 gap-1.5 rounded-xl border border-slate-800/80 bg-slate-950/60 p-2 text-center">
+          <div>
+            <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+              {t('Elapsed', 'Oras')}
+            </p>
+            <p className="mt-0.5 text-xs font-extrabold tabular-nums text-slate-100">
+              {shiftElapsedLabel ?? '00:00:00'}
+            </p>
+          </div>
+          <div>
+            <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+              {t('Distance', 'Layo')}
+            </p>
+            <p className="mt-0.5 text-xs font-extrabold tabular-nums text-sky-300">
+              {(shiftDistanceKm ?? 0).toFixed(2)} km
+            </p>
+          </div>
+          <div>
+            <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+              {t('Peak', 'Max')}
+            </p>
+            <p className="mt-0.5 text-xs font-extrabold tabular-nums text-amber-300">
+              {(shiftPeakSpeedKph ?? 0).toFixed(1)}
+            </p>
+          </div>
+          <div>
+            <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+              {t('Stops', 'Hinto')}
+            </p>
+            <p className="mt-0.5 text-xs font-extrabold tabular-nums text-emerald-300">
+              {stopsVisitedCount ?? 0}/{totalStopsCount ?? 0}
+            </p>
+          </div>
+        </div>
       </section>
 
-      {/* Occupancy Stepper */}
+      {/* Occupancy Stepper + Quick Presets */}
       <section className="rounded-2xl border border-slate-800 bg-slate-900/95 p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-300">
@@ -252,6 +323,33 @@ export function SpeedometerAndControls({
             aria-label={t('Add one passenger', 'Magdagdag ng isang pasahero')}
           >
             <Plus className="h-6 w-6" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            disabled={updatingOccupancy || passengerCount === 0}
+            onClick={() => onChangeOccupancy(0)}
+            className="rounded-lg border border-slate-700 bg-slate-950 py-1.5 text-xs font-bold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+          >
+            {t('Empty (0)', 'Walang Tao (0)')}
+          </button>
+          <button
+            type="button"
+            disabled={updatingOccupancy || passengerCount >= maxCapacity}
+            onClick={() => onChangeOccupancy(Math.min(maxCapacity, passengerCount + 3))}
+            className="rounded-lg border border-sky-500/40 bg-sky-500/15 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-500/25 disabled:opacity-40"
+          >
+            +3 {t('Board', 'Sakay')}
+          </button>
+          <button
+            type="button"
+            disabled={updatingOccupancy || passengerCount >= maxCapacity}
+            onClick={() => onChangeOccupancy(maxCapacity)}
+            className="rounded-lg border border-rose-500/40 bg-rose-500/15 py-1.5 text-xs font-bold text-rose-200 hover:bg-rose-500/25 disabled:opacity-40"
+          >
+            {t(`Full (${maxCapacity})`, `Puno (${maxCapacity})`)}
           </button>
         </div>
       </section>
