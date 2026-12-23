@@ -129,7 +129,7 @@ export function QaGeoAccuracyBench({ stops }: { stops: StopRecord[] }) {
     <Card
       title={
         <span className="inline-flex items-center gap-2">
-          <Crosshair className="h-4 w-4 text-[#0066CC]" />
+          <Crosshair className="h-4 w-4 text-[#0A2540] dark:text-[#FACC15]" />
           <span>{t('B. Objective 6 Geolocation Accuracy Benchmark', 'B. Geolocation Accuracy Benchmark')}</span>
         </span>
       }
@@ -149,22 +149,22 @@ export function QaGeoAccuracyBench({ stops }: { stops: StopRecord[] }) {
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{t('Official Route 1 Stop', 'Opisyal na Hintuan')}</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-blue-200/80">{t('Official Route 1 Stop', 'Opisyal na Hintuan')}</label>
             <select value={selectedPresetId} onChange={e => handleSelectPreset(e.target.value)} className={inputClass}>
               {presets.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               <option value="custom">{t('Custom Surveyed Point', 'Custom na Koordinado')}</option>
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{t('Reference Latitude', 'Reference Lat')}</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-blue-200/80">{t('Reference Latitude', 'Reference Lat')}</label>
             <input value={refLat} onChange={e => { setSelectedPresetId('custom'); setRefLat(e.target.value); }} className={`${inputClass} font-mono`} />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{t('Reference Longitude', 'Reference Lng')}</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-blue-200/80">{t('Reference Longitude', 'Reference Lng')}</label>
             <input value={refLng} onChange={e => { setSelectedPresetId('custom'); setRefLng(e.target.value); }} className={`${inputClass} font-mono`} />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{t('Sample Count (N)', 'Bilang ng Sample (N)')}</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-blue-200/80">{t('Sample Count (N)', 'Bilang ng Sample (N)')}</label>
             <div className="flex gap-2">
               <select value={sampleTarget} onChange={e => setSampleTarget(Number(e.target.value))} className={`${inputClass} w-24`}>
                 {[5, 10, 20, 30].map(n => <option key={n} value={n}>{n}</option>)}
@@ -188,17 +188,17 @@ export function QaGeoAccuracyBench({ stops }: { stops: StopRecord[] }) {
 
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
           {summaryCards.map(metric => (
-            <div key={metric.label} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950/60">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{metric.label}</p>
-              <p className="mt-0.5 text-base font-bold tabular-nums text-slate-900 dark:text-slate-50">{metric.value}</p>
+            <div key={metric.label} className="rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC] px-3 py-2.5 dark:border-[#1E3A5F] dark:bg-[#081529]">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-blue-200/75">{metric.label}</p>
+              <p className="mt-0.5 text-base font-bold tabular-nums text-[#0A2540] dark:text-slate-50">{metric.value}</p>
             </div>
           ))}
         </div>
 
         {samples.length > 0 && (
-          <div className="max-h-52 overflow-auto rounded-xl border border-slate-200 dark:border-slate-800">
+          <div className="max-h-52 overflow-auto rounded-xl border border-[#0A2540]/12 dark:border-[#1E3A5F]">
             <table className="w-full border-collapse">
-              <thead className="sticky top-0 border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900">
+              <thead className="sticky top-0 border-b border-[#0A2540]/12 bg-[#F4F7FC] dark:border-[#1E3A5F] dark:bg-[#081529]">
                 <tr>
                   <th className={thClass}>#</th>
                   <th className={thClass}>{t('Measured Coords', 'Nakuhang Coords')}</th>
@@ -206,7 +206,7 @@ export function QaGeoAccuracyBench({ stops }: { stops: StopRecord[] }) {
                   <th className={thClass}>{t('Radial Error', 'Radial Error')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-[#0A2540]/10 dark:divide-[#1E3A5F]/70">
                 {samples.map(s => (
                   <tr key={s.index}>
                     <td className={`${tdClass} tabular-nums`}>{s.index}</td>

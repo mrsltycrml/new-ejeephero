@@ -61,6 +61,12 @@ import {
 import { buildLocalHeroBotReply, getOldLtfrbRate } from '../app/commuter/commuterHelpers.ts';
 import { detectInstallPlatform } from '../app/core/pwaPlatform.ts';
 import { buildDemoFleetVehicles, isDemoVehicleId } from '../app/core/demoFleet.ts';
+import {
+  computeCommuterMapPadding,
+  computeSupervisorMapPadding,
+  LIFE360_FOLLOW_DURATION_MS,
+  life360CubicEaseOut,
+} from '../app/core/mapViewport.ts';
 import type {
   GeoPoint,
   GpsFix,
@@ -1019,5 +1025,99 @@ test('isDemoVehicleId and buildDemoFleetVehicles produce 2 safe live-gliding dem
     assert.equal(v.signalFreshness, 'live');
   }
 });
+
+test('computeCommuterMapPadding keeps follow pins symmetrically centered and unobstructed', () => {
+  // Collapsed floating sheet on 390x844 mobile
+  const collapsed = computeCommuterMapPadding({
+    viewportHeight: 844,
+    topOverlayHeight: 68,
+    bottomSheetOcclusion: 210,
+  });
+  assert.equal(collapsed.left, 24);
+  assert.equal(collapsed.right, 24);
+  assert.equal(collapsed.top, 92);
+  assert.equal(collapsed.bottom, 236);
+
+  // Open Life360 driver card on 390x844 mobile
+  const driverCard = computeCommuterMapPadding({
+    viewportHeight: 844,
+    topOverlayHeight: 108,
+    bottomSheetOcclusion: 330,
+  });
+  assert.equal(driverCard.left, driverCard.right);
+  assert.equal(driverCard.top, 132);
+  assert.equal(driverCard.bottom, 356);
+  assert.ok(844 - driverCard.top - driverCard.bottom >= 140);
+
+  // Expanded details card clamps bottom so at least minVisibleHeight stays open
+  const expanded = computeCommuterMapPadding({
+    viewportHeight: 844,
+    topOverlayHeight: 120,
+    bottomSheetOcclusion: 700,
+    minVisibleHeight: 160,
+  });
+  assert.equal(expanded.top, 144);
+  assert.equal(expanded.bottom, 540);
+  assert.equal(844 - expanded.top - expanded.bottom, 160);
+
+  // Tiny viewport clamp guarantees finite, non-negative safe padding
+  const tiny = computeCommuterMapPadding({
+    viewportHeight: 280,
+    topOverlayHeight: 120,
+    bottomSheetOcclusion: 220,
+    horizontalPadding: -5,
+  });
+  assert.equal(tiny.left, 0);
+  assert.equal(tiny.right, 0);
+  assert.equal(tiny.top, 95);
+  assert.equal(tiny.bottom, 80);
+
+  // Follow animation easing matches marker glide duration
+  assert.equal(LIFE360_FOLLOW_DURATION_MS, 900);
+  assert.equal(life360CubicEaseOut(-1), 0);
+  assert.equal(life360CubicEaseOut(0), 0);
+  assert.equal(life360CubicEaseOut(0.5), 0.875);
+  assert.equal(life360CubicEaseOut(1), 1);
+  assert.equal(life360CubicEaseOut(2), 1);
+});
+
+test('computeSupervisorMapPadding accounts for floating bottom-left card on desktop only', () => {
+  const desktopSelected = computeSupervisorMapPadding({
+    viewportWidth: 1280,
+    viewportHeight: 720,
+    hasSelectedCard: true,
+  });
+  assert.deepEqual(desktopSelected, {
+    top: 72,
+    bottom: 220,
+    left: 240,
+    right: 48,
+  });
+
+  const desktopUnselected = computeSupervisorMapPadding({
+    viewportWidth: 1280,
+    viewportHeight: 720,
+    hasSelectedCard: false,
+  });
+  assert.deepEqual(desktopUnselected, {
+    top: 64,
+    bottom: 32,
+    left: 24,
+    right: 24,
+  });
+
+  const mobileSelected = computeSupervisorMapPadding({
+    viewportWidth: 390,
+    viewportHeight: 844,
+    hasSelectedCard: true,
+  });
+  assert.deepEqual(mobileSelected, {
+    top: 64,
+    bottom: 32,
+    left: 24,
+    right: 24,
+  });
+});
+
 
 

@@ -83,7 +83,7 @@ export function DriverApp() {
   // 2. Pre-Shift Setup Card (no open `vehicles` shift for `user.id`)
   if (!engine.activeShift) {
     return (
-      <div className="flex min-h-dvh flex-col bg-slate-50 text-slate-950 dark:bg-slate-950 dark:text-slate-50">
+      <div className="flex min-h-dvh flex-col bg-[#F4F7FC] text-[#0A2540] dark:bg-[#061121] dark:text-slate-50">
         <DriverTopChrome isAdmin={isAdmin} signedIn onSignOut={() => void signOut()} />
         {noticeBanner && <div className="mx-auto w-full max-w-lg px-3 pt-3">{noticeBanner}</div>}
 
@@ -129,7 +129,7 @@ export function DriverApp() {
   const stopsVisitedCount = engine.stopChecklistRows.filter((r) => r.visited).length;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-slate-50 text-slate-950 dark:bg-slate-950 dark:text-slate-50">
+    <div className="flex min-h-dvh flex-col bg-[#F4F7FC] text-[#0A2540] dark:bg-[#061121] dark:text-slate-50">
       <ActiveShiftHeader
         shift={shift}
         routeName={engine.activeRouteName}

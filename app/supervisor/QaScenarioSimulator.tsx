@@ -149,9 +149,9 @@ export function QaScenarioSimulator({ routes, stops, onDataMutated }: QaScenario
     <Card
       title={
         <span className="inline-flex items-center gap-2">
-          <FlaskConical className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+          <FlaskConical className="h-4 w-4 text-[#0A2540] dark:text-[#FACC15]" />
           <span>{t('Scenario Simulator', 'Scenario Simulator')}</span>
-          <Badge tone="violet">TEST-01</Badge>
+          <Badge tone="navy">TEST-01</Badge>
         </span>
       }
       actions={
@@ -164,11 +164,11 @@ export function QaScenarioSimulator({ routes, stops, onDataMutated }: QaScenario
       }
     >
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <span className="rounded-full bg-slate-100 px-2.5 py-1 font-mono font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-blue-200/75">
+          <span className="rounded-full bg-[#EBF2FF] px-2.5 py-1 font-mono font-semibold text-[#0A2540] dark:bg-[#081529] dark:text-blue-100">
             /?qa=1
           </span>
-          <span className="rounded-full bg-amber-50 px-2.5 py-1 font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+          <span className="rounded-full bg-[#FEF9C3] px-2.5 py-1 font-semibold text-[#854D0E] dark:bg-[#FACC15]/20 dark:text-[#FACC15]">
             {t('Dismiss TEST-01 rows', 'I-Dismiss ang TEST-01')}
           </span>
         </div>
@@ -176,33 +176,33 @@ export function QaScenarioSimulator({ routes, stops, onDataMutated }: QaScenario
         {error && <Notice tone="red">{error}</Notice>}
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          <div className="flex flex-col justify-between rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+          <div className="flex flex-col justify-between rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC]/60 p-3.5 dark:border-[#1E3A5F] dark:bg-[#081529]/70">
             <div>
               <Badge tone="green">1 · Replay</Badge>
-              <h3 className="mt-2 text-sm font-bold text-slate-900 dark:text-slate-50">{t('Route 1 Approach', 'Normal na Biyahe')}</h3>
-              <p className="mt-0.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">0–19 km/h · {t('live trail', 'live bakas')}</p>
+              <h3 className="mt-2 text-sm font-bold text-[#0A2540] dark:text-slate-50">{t('Route 1 Approach', 'Normal na Biyahe')}</h3>
+              <p className="mt-0.5 text-xs tabular-nums text-slate-500 dark:text-blue-200/75">0–19 km/h · {t('live trail', 'live bakas')}</p>
             </div>
             <Button variant="primary" size="sm" className="mt-3 min-h-11 w-full touch-manipulation active:scale-[0.97]" disabled={running !== null} onClick={() => void runNormalApproach()}>
               <Play className="h-3.5 w-3.5" />
               <span>{running === 'normal' ? t('Running…', 'Tumatakbo…') : t('Run QA', 'Patakbuhin')}</span>
             </Button>
           </div>
-          <div className="flex flex-col justify-between rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+          <div className="flex flex-col justify-between rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC]/60 p-3.5 dark:border-[#1E3A5F] dark:bg-[#081529]/70">
             <div>
               <Badge tone="red">2 · Spike</Badge>
-              <h3 className="mt-2 text-sm font-bold text-slate-900 dark:text-slate-50">{t('Overspeed 27 km/h', 'Bilis 27 km/h')}</h3>
-              <p className="mt-0.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">27 km/h · -5 pts</p>
+              <h3 className="mt-2 text-sm font-bold text-[#0A2540] dark:text-slate-50">{t('Overspeed 27 km/h', 'Bilis 27 km/h')}</h3>
+              <p className="mt-0.5 text-xs tabular-nums text-slate-500 dark:text-blue-200/75">27 km/h · -5 pts</p>
             </div>
             <Button variant="danger" size="sm" className="mt-3 min-h-11 w-full touch-manipulation active:scale-[0.97]" disabled={running !== null} onClick={() => void runOverspeedSpike()}>
               <Zap className="h-3.5 w-3.5" />
               <span>{running === 'overspeed' ? t('Running…', 'Tumatakbo…') : t('Run Spike', 'I-trigger')}</span>
             </Button>
           </div>
-          <div className="flex flex-col justify-between rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+          <div className="flex flex-col justify-between rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC]/60 p-3.5 dark:border-[#1E3A5F] dark:bg-[#081529]/70">
             <div>
-              <Badge tone="amber">3 · Cut</Badge>
-              <h3 className="mt-2 text-sm font-bold text-slate-900 dark:text-slate-50">{t('Mid-Route End', 'Putol na Biyahe')}</h3>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{t('Stops 1–2 · logs cut', 'Stop 1–2 · logs cut')}</p>
+              <Badge tone="yellow">3 · Cut</Badge>
+              <h3 className="mt-2 text-sm font-bold text-[#0A2540] dark:text-slate-50">{t('Mid-Route End', 'Putol na Biyahe')}</h3>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-blue-200/75">{t('Stops 1–2 · logs cut', 'Stop 1–2 · logs cut')}</p>
             </div>
             <Button variant="secondary" size="sm" className="mt-3 min-h-11 w-full touch-manipulation active:scale-[0.97]" disabled={running !== null} onClick={() => void runTripCutDemo()}>
               <Scissors className="h-3.5 w-3.5" />
@@ -212,7 +212,7 @@ export function QaScenarioSimulator({ routes, stops, onDataMutated }: QaScenario
         </div>
 
         {logs.length > 0 && (
-          <div className="rounded-xl bg-slate-950 p-3 font-mono text-xs tabular-nums text-emerald-300">
+          <div className="rounded-xl bg-[#061121] p-3 font-mono text-xs tabular-nums text-emerald-300 border border-[#1E3A5F]">
             {logs.map((line, i) => <div key={i} className="leading-relaxed">{line}</div>)}
           </div>
         )}

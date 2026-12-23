@@ -133,7 +133,7 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
               <Printer className="h-3.5 w-3.5" />
               <span>{t('Print', 'I-print')}</span>
             </Button>
-            <Button variant="primary" size="sm" onClick={handleExportCsv} className="min-h-11 touch-manipulation !bg-violet-600 hover:!bg-violet-700 focus-visible:!outline-violet-600 active:scale-[0.97] sm:min-h-10">
+            <Button variant="primary" size="sm" onClick={handleExportCsv} className="min-h-11 touch-manipulation active:scale-[0.97] sm:min-h-10">
               <Download className="h-3.5 w-3.5" />
               <span>{t('Export CSV', 'Export CSV')}</span>
             </Button>
@@ -174,19 +174,19 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
             value={query}
             onChange={e => setQuery(e.target.value)}
             placeholder={t('Search unit, driver…', 'Hanapin yunit, drayber…')}
-            className={`${inputClass} min-h-10 !py-1.5 !pl-9 !text-xs focus:!border-violet-600 focus:!ring-violet-600/20`}
+            className={`${inputClass} min-h-10 !py-1.5 !pl-9 !text-xs`}
           />
         </div>
       </div>
 
       {tab === 'trips' ? (
-        <Card className="overflow-hidden border-violet-200/60 dark:border-violet-500/15 dark:bg-[#110E1E] [&>div]:p-0">
+        <Card className="overflow-hidden [&>div]:p-0">
           {filteredTrips.length === 0 ? (
             <EmptyState>{t('No trip cuts', 'Walang putol na biyahe')}</EmptyState>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse">
-                <thead className="border-b border-violet-200/60 bg-[#F7F5FC]/80 dark:border-violet-500/15 dark:bg-[#0B0914]/60">
+                <thead className="border-b border-[#0A2540]/12 bg-[#F4F7FC] dark:border-[#1E3A5F] dark:bg-[#081529]">
                   <tr>
                     <th className={thClass}>{t('Unit', 'Yunit')}</th>
                     <th className={thClass}>{t('Driver', 'Drayber')}</th>
@@ -195,12 +195,12 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
                     <th className={thClass}>{t('Action', 'Aksyon')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-violet-100/70 dark:divide-violet-500/10">
+                <tbody className="divide-y divide-[#0A2540]/10 dark:divide-[#1E3A5F]/70">
                   {filteredTrips.map(v => (
-                    <tr key={v.id} className="hover:bg-violet-50/40 dark:hover:bg-violet-500/5">
+                    <tr key={v.id} className="hover:bg-[#EBF2FF]/50 dark:hover:bg-[#102647]/45">
                       <td className={tdClass}>
-                        <p className="font-bold text-slate-900 dark:text-slate-50">{v.body_number || '—'}</p>
-                        <p className="font-mono text-xs text-slate-500">{v.plate_number || '—'}</p>
+                        <p className="font-bold text-[#0A2540] dark:text-slate-50">{v.body_number || '—'}</p>
+                        <p className="font-mono text-xs text-slate-500 dark:text-blue-200/70">{v.plate_number || '—'}</p>
                         <p className="mt-0.5 text-xs text-slate-400 tabular-nums">{formatTime(v.created_at)}</p>
                       </td>
                       <td className={tdClass}>

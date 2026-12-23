@@ -92,9 +92,9 @@ export function ServiceNoticeBar({ routes }: ServiceNoticeBarProps) {
   const typeTone = { delay: 'amber', detour: 'blue', closure: 'red' } as const;
 
   return (
-    <div className="rounded-2xl border border-slate-200/90 bg-white/95 p-3 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+    <div className="rounded-2xl border border-[#0A2540]/12 bg-white/95 p-3 shadow-sm backdrop-blur dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95">
       <form onSubmit={handleBroadcast} className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#0066CC] dark:text-blue-400">
+        <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#0A2540] dark:text-[#FACC15]">
           <Megaphone className="h-4 w-4" />
           <span>{t('Notice', 'Abiso')}</span>
         </span>
@@ -102,7 +102,7 @@ export function ServiceNoticeBar({ routes }: ServiceNoticeBarProps) {
           aria-label={t('Notice type', 'Uri ng abiso')}
           value={noticeType}
           onChange={e => setNoticeType(e.target.value as 'delay' | 'detour' | 'closure')}
-          className="min-h-10 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+          className="min-h-10 rounded-xl border border-[#0A2540]/15 bg-white px-2.5 text-xs font-semibold text-[#0A2540] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100"
         >
           <option value="delay">{t('Delay', 'Antala')}</option>
           <option value="detour">{t('Detour', 'Detour')}</option>
@@ -126,7 +126,7 @@ export function ServiceNoticeBar({ routes }: ServiceNoticeBarProps) {
           aria-label={t('Notice duration', 'Tagal ng abiso')}
           value={durationMinutes}
           onChange={e => setDurationMinutes(Number(e.target.value))}
-          className="min-h-10 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold tabular-nums text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+          className="min-h-10 rounded-xl border border-[#0A2540]/15 bg-white px-2.5 text-xs font-semibold tabular-nums text-[#0A2540] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100"
         >
           <option value={30}>30m</option>
           <option value={60}>1h</option>
@@ -146,11 +146,11 @@ export function ServiceNoticeBar({ routes }: ServiceNoticeBarProps) {
       )}
 
       {notices.length > 0 && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[#0A2540]/10 pt-2.5 dark:border-[#1E3A5F]">
           {notices.map(n => (
             <span
               key={n.id}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 py-1 pr-1 pl-2.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC] py-1 pr-1 pl-2.5 text-xs text-[#0A2540] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100"
             >
               <Badge tone={typeTone[n.notice_type]}>{n.notice_type}</Badge>
               <span className="max-w-[200px] truncate font-semibold">{n.title}</span>
@@ -158,7 +158,7 @@ export function ServiceNoticeBar({ routes }: ServiceNoticeBarProps) {
                 type="button"
                 aria-label={t('Cancel notice', 'Kanselahin ang abiso')}
                 onClick={() => void handleCancel(n.id)}
-                className="inline-flex h-10 w-10 touch-manipulation items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-200 hover:text-red-600 active:scale-[0.95] dark:hover:bg-slate-700"
+                className="inline-flex h-10 w-10 touch-manipulation items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-[#EBF2FF] hover:text-red-600 active:scale-[0.95] dark:hover:bg-[#102647]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

@@ -60,11 +60,11 @@ export function QaDefenseLabPage({ routes, stops, fareMatrix, onRefresh }: QaDef
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-violet-200 bg-violet-50/70 px-3.5 py-2.5 dark:border-violet-500/30 dark:bg-violet-500/10">
-        <div className="flex items-center gap-2 text-xs font-semibold text-violet-900 dark:text-violet-200">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#0A2540]/15 bg-[#EBF2FF] px-3.5 py-2.5 dark:border-[#FACC15]/30 dark:bg-[#0C1D36]">
+        <div className="flex items-center gap-2 text-xs font-semibold text-[#0A2540] dark:text-[#FACC15]">
           <FlaskConical className="h-4 w-4 shrink-0" />
-          <Badge tone="violet">TEST-01</Badge>
-          <span>{t('Isolated sandbox', 'Hiwalay na test data')}</span>
+          <Badge tone="navy">TEST-01</Badge>
+          <span className="dark:text-blue-100">{t('Isolated sandbox', 'Hiwalay na test data')}</span>
         </div>
         <Segmented<LabView>
           label={t('QA lab section', 'Seksyon ng QA Lab')}

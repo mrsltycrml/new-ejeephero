@@ -7,15 +7,23 @@ export function createStopMarkerEl(
   isSelected: boolean,
   onClick: () => void,
 ): HTMLButtonElement {
+  // Keep outer button completely free of scale/transform/transition classes because
+  // MapLibre positions it via inline transform; scaling an inner span prevents drift.
   const el = document.createElement('button');
   el.type = 'button';
   el.setAttribute('aria-label', `Stop ${num}: ${stop.name}`);
-  el.className = `life360-pin-shadow flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-[3px] border-white text-xs font-extrabold tabular-nums text-white transition-transform duration-150 ${
-    isSelected
-      ? 'scale-125 bg-violet-600 ring-4 ring-violet-500/35'
-      : 'bg-emerald-600 hover:scale-110'
-  }`;
-  el.textContent = String(num);
+  el.className =
+    'group relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15]';
+  el.style.touchAction = 'manipulation';
+  el.style.zIndex = isSelected ? '12' : '4';
+
+  const circle = document.createElement('span');
+  circle.className = isSelected
+    ? 'life360-pin-shadow flex h-8 w-8 scale-115 items-center justify-center rounded-full border-[3px] border-white bg-[#0A2540] text-xs font-black tabular-nums text-[#FACC15] ring-4 ring-[#FACC15]/55 transition-transform duration-150'
+    : 'life360-pin-shadow flex h-7 w-7 items-center justify-center rounded-full border-[2.5px] border-white bg-[#1E3A8A] text-[11px] font-extrabold tabular-nums text-white transition-transform duration-150 group-hover:scale-110';
+  circle.textContent = String(num);
+  el.appendChild(circle);
+
   el.addEventListener('click', (e) => {
     e.stopPropagation();
     onClick();
@@ -35,7 +43,7 @@ export function createVehicleMarkerEl(
   el.type = 'button';
   el.setAttribute('aria-label', `${v.body_number} ${speed} km/h, ${occ} passengers`);
   el.className = `flex items-center gap-1.5 rounded-full border-2 border-white px-2.5 py-1 text-[11px] font-bold text-white shadow-lg ${
-    overspeed ? 'animate-pulse bg-red-600' : 'bg-violet-600'
+    overspeed ? 'animate-pulse bg-red-600' : 'bg-[#0A2540]'
   }`;
 
   const bodySpan = document.createElement('span');

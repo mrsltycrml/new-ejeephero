@@ -77,7 +77,7 @@ export function UnitsDriversPage({ drivers, onDriversChanged }: UnitsDriversPage
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">
-              <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/50">
+              <thead className="border-b border-[#0A2540]/12 bg-[#F4F7FC] dark:border-[#1E3A5F] dark:bg-[#081529]">
                 <tr>
                   <th className={thClass}>{t('Driver', 'Drayber')}</th>
                   <th className={thClass}>{t('Email', 'Email')}</th>
@@ -85,10 +85,10 @@ export function UnitsDriversPage({ drivers, onDriversChanged }: UnitsDriversPage
                   <th className={thClass}>{t('Action', 'Aksyon')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-[#0A2540]/10 dark:divide-[#1E3A5F]/70">
                 {filteredDrivers.map(d => (
-                  <tr key={d.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
-                    <td className={`${tdClass} font-semibold text-slate-900 dark:text-slate-50`}>
+                  <tr key={d.id} className="hover:bg-[#EBF2FF]/50 dark:hover:bg-[#102647]/45">
+                    <td className={`${tdClass} font-semibold text-[#0A2540] dark:text-slate-50`}>
                       {d.full_name || t('Unnamed', 'Walang Pangalan')}
                     </td>
                     <td className={tdClass}>{d.email || '—'}</td>

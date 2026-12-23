@@ -116,7 +116,7 @@ export function CommuterApp() {
   ];
 
   return (
-    <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[#F7F5FC] text-slate-900 dark:bg-[#0B0914] dark:text-slate-100">
+    <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[#F4F7FC] text-[#0A2540] dark:bg-[#061121] dark:text-slate-100">
       <CommuterHeader
         floating={isMapTab}
         liveCount={transit.vehicles.length}
@@ -190,7 +190,7 @@ export function CommuterApp() {
       >
         <nav
           aria-label={t('Commuter navigation', 'Nabigasyon ng pasahero')}
-          className="pointer-events-auto grid w-full max-w-[300px] grid-cols-3 gap-1 rounded-full border border-white/75 bg-white/94 p-1.5 shadow-2xl backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/94"
+          className="pointer-events-auto grid w-full max-w-[300px] grid-cols-3 gap-1 rounded-full border border-[#0A2540]/10 bg-white/95 p-1.5 shadow-2xl backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95"
         >
           {tabs.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;
@@ -202,12 +202,15 @@ export function CommuterApp() {
                 onClick={() => setActiveTab(id)}
                 className={`flex min-h-11 items-center justify-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-bold tracking-tight transition active:scale-[0.96] ${
                   active
-                    ? 'bg-violet-600 text-white shadow-md shadow-violet-600/30'
-                    : 'text-slate-600 hover:bg-violet-50/80 hover:text-violet-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-violet-300'
+                    ? 'bg-[#0A2540] text-white shadow-md shadow-[#0A2540]/30 dark:bg-[#FACC15] dark:text-[#0A2540] dark:shadow-[#FACC15]/20'
+                    : 'text-slate-600 hover:bg-[#EBF2FF] hover:text-[#0A2540] dark:text-blue-100/80 dark:hover:bg-[#102647] dark:hover:text-[#FACC15]'
                 }`}
                 style={{ touchAction: 'manipulation', userSelect: 'none' }}
               >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <Icon
+                  className={`h-4 w-4 shrink-0 ${active ? 'text-[#FACC15] dark:text-[#0A2540]' : ''}`}
+                  aria-hidden="true"
+                />
                 <span>{label}</span>
               </button>
             );

@@ -37,10 +37,10 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-dvh items-center justify-center bg-slate-50 p-6 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex min-h-dvh items-center justify-center bg-[#F4F7FC] p-6 text-[#0A2540] dark:bg-[#061121] dark:text-slate-100">
+          <div className="w-full max-w-md rounded-2xl border border-[#0A2540]/12 bg-white p-6 shadow-sm dark:border-[#1E3A5F] dark:bg-[#0C1D36]">
             <h1 className="text-lg font-semibold">Something went wrong</h1>
-            <p className="mt-2 break-words text-sm text-slate-600 dark:text-slate-400">{this.state.message}</p>
+            <p className="mt-2 break-words text-sm text-slate-600 dark:text-blue-100/75">{this.state.message}</p>
             <div className="mt-4 flex gap-2">
               <button
                 type="button"
@@ -48,14 +48,14 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
                   this.setState({ hasError: false, message: '' });
                   navigateTo('/');
                 }}
-                className="rounded-xl bg-[#0066CC] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0055ad]"
+                className="rounded-xl bg-[#0A2540] px-4 py-2 text-sm font-semibold text-white hover:bg-[#103466] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
               >
                 Return to Home
               </button>
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="rounded-xl border border-[#0A2540]/15 px-4 py-2 text-sm font-semibold text-[#0A2540] hover:bg-[#EBF2FF] dark:border-[#1E3A5F] dark:text-slate-200 dark:hover:bg-[#102647]"
               >
                 Reload
               </button>
@@ -70,8 +70,8 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
 
 function RouteFallback() {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-slate-50 text-slate-700 dark:bg-slate-950 dark:text-slate-200">
-      <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#0066CC] border-t-transparent" />
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-[#F4F7FC] text-[#0A2540] dark:bg-[#061121] dark:text-slate-100">
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#0A2540] border-t-[#FACC15] dark:border-[#FACC15] dark:border-t-transparent" />
       <p className="text-sm font-semibold tracking-tight">e-Sakay · Loading…</p>
     </div>
   );

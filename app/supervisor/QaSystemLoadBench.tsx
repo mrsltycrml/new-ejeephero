@@ -178,9 +178,9 @@ export function QaSystemLoadBench({ routes, stops, fareMatrix }: QaSystemLoadBen
             {t('Select 10, 25, or 50 concurrent requests and click Run Load Test.', 'Pumili ng 10, 25, o 50 requests at i-click ang Patakbuhin.')}
           </EmptyState>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+          <div className="overflow-x-auto rounded-xl border border-[#0A2540]/12 dark:border-[#1E3A5F]">
             <table className="w-full border-collapse">
-              <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/50">
+              <thead className="border-b border-[#0A2540]/12 bg-[#F4F7FC] dark:border-[#1E3A5F] dark:bg-[#081529]">
                 <tr>
                   <th className={thClass}>{t('Workload', 'Serbisyo')}</th>
                   <th className={thClass}>N</th>
@@ -192,10 +192,10 @@ export function QaSystemLoadBench({ routes, stops, fareMatrix }: QaSystemLoadBen
                   <th className={thClass}>{t('Notes', 'Tala')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-[#0A2540]/10 dark:divide-[#1E3A5F]/70">
                 {results.map(r => (
                   <tr key={`${r.workload}-${r.concurrency}`}>
-                    <td className={`${tdClass} font-semibold text-slate-900 dark:text-slate-50`}>{r.workload}</td>
+                    <td className={`${tdClass} font-semibold text-[#0A2540] dark:text-slate-50`}>{r.workload}</td>
                     <td className={`${tdClass} tabular-nums`}>{r.concurrency}</td>
                     <td className={`${tdClass} font-mono tabular-nums`}>{r.p50Ms.toFixed(1)}</td>
                     <td className={`${tdClass} font-mono tabular-nums`}>{r.p95Ms.toFixed(1)}</td>

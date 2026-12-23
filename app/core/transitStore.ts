@@ -72,7 +72,7 @@ function normalizeRoute(row: Record<string, unknown>): RouteRecord {
     id: String(row.id),
     name: typeof row.name === 'string' ? row.name : 'Makati Route 1',
     description: typeof row.description === 'string' ? row.description : null,
-    color_code: typeof row.color_code === 'string' ? row.color_code : '#0066CC',
+    color_code: typeof row.color_code === 'string' ? row.color_code : '#0A2540',
     operating_hours: typeof row.operating_hours === 'string' ? row.operating_hours : '4:00 AM – 12:00 MN',
     coordinates: normalizeCoordinates(row.coordinates),
     route1_variant: typeof row.route1_variant === 'string' ? row.route1_variant : null,

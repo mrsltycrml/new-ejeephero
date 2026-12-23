@@ -20,10 +20,10 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 
 export function Card({ children, className, title, actions }: { children: ReactNode; className?: string; title?: ReactNode; actions?: ReactNode }) {
   return (
-    <section className={cx('rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900', className)}>
+    <section className={cx('rounded-2xl border border-[#0A2540]/12 bg-white shadow-sm dark:border-[#1E3A5F] dark:bg-[#0C1D36]', className)}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3 dark:border-slate-800">
-          <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">{title}</h2>
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0A2540]/10 px-5 py-3 dark:border-[#1E3A5F]">
+          <h2 className="text-sm font-semibold text-[#0A2540] dark:text-slate-100">{title}</h2>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </header>
       )}
@@ -32,14 +32,15 @@ export function Card({ children, className, title, actions }: { children: ReactN
   );
 }
 
-type Tone = 'neutral' | 'blue' | 'green' | 'amber' | 'red' | 'violet';
+type Tone = 'neutral' | 'blue' | 'navy' | 'yellow' | 'green' | 'amber' | 'red';
 const toneClass: Record<Tone, string> = {
-  neutral: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-  blue: 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
+  neutral: 'bg-slate-100 text-slate-700 dark:bg-[#081529] dark:text-slate-200',
+  blue: 'bg-[#EBF2FF] text-[#0A2540] dark:bg-[#102647] dark:text-blue-200',
+  navy: 'bg-[#0A2540] text-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540]',
+  yellow: 'bg-[#FEF9C3] text-[#854D0E] dark:bg-[#FACC15]/20 dark:text-[#FACC15]',
   green: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
   amber: 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
   red: 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300',
-  violet: 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300',
 };
 
 export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
@@ -52,11 +53,11 @@ export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; 
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'success';
 const variantClass: Record<Variant, string> = {
-  primary: 'bg-[#0066CC] text-white hover:bg-[#0058b0] disabled:bg-blue-300 dark:disabled:bg-blue-900',
-  secondary: 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700',
+  primary: 'bg-[#0A2540] text-white hover:bg-[#103466] disabled:bg-slate-300 dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047] dark:disabled:bg-slate-700 dark:disabled:text-slate-400',
+  secondary: 'border border-[#0A2540]/15 bg-white text-[#0A2540] hover:bg-[#EBF2FF] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]',
   danger: 'bg-red-600 text-white hover:bg-red-700 disabled:bg-red-300 dark:disabled:bg-red-900',
   success: 'bg-emerald-600 text-white hover:bg-emerald-700 disabled:bg-emerald-300 dark:disabled:bg-emerald-900',
-  ghost: 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
+  ghost: 'text-slate-600 hover:bg-[#EBF2FF] hover:text-[#0A2540] dark:text-slate-300 dark:hover:bg-[#102647]',
 };
 
 export function Button({ variant = 'secondary', size = 'md', className, children, ...rest }:
@@ -66,7 +67,7 @@ export function Button({ variant = 'secondary', size = 'md', className, children
       type="button"
       {...rest}
       className={cx(
-        'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-semibold transition-colors disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0066CC]',
+        'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-semibold transition-colors disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A2540] dark:focus-visible:outline-[#FACC15]',
         size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-2 text-sm',
         variantClass[variant],
         className,
@@ -79,7 +80,7 @@ export function Button({ variant = 'secondary', size = 'md', className, children
 
 export function Notice({ tone = 'neutral', children }: { tone?: 'neutral' | 'red' | 'green' | 'amber'; children: ReactNode }) {
   const cls = {
-    neutral: 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300',
+    neutral: 'border-[#0A2540]/12 bg-[#F4F7FC] text-[#0A2540] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-200',
     red: 'border-red-200 bg-red-50 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300',
     green: 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300',
     amber: 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200',
@@ -88,19 +89,19 @@ export function Notice({ tone = 'neutral', children }: { tone?: 'neutral' | 'red
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {
-  return <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">{children}</p>;
+  return <p className="py-10 text-center text-sm text-slate-500 dark:text-blue-200/70">{children}</p>;
 }
 
 export const inputClass =
-  'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0066CC] focus:outline-none focus:ring-2 focus:ring-[#0066CC]/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100';
+  'w-full rounded-lg border border-[#0A2540]/15 bg-white px-3 py-2 text-sm text-[#0A2540] placeholder:text-slate-400 focus:border-[#0A2540] focus:outline-none focus:ring-2 focus:ring-[#0A2540]/20 dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:focus:border-[#FACC15]';
 
-export const thClass = 'whitespace-nowrap px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400';
-export const tdClass = 'px-3 py-2.5 align-top text-sm text-slate-700 dark:text-slate-200';
+export const thClass = 'whitespace-nowrap px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-blue-200/70';
+export const tdClass = 'px-3 py-2.5 align-top text-sm text-[#0A2540] dark:text-slate-200';
 
 export function Segmented<T extends string>({ value, options, onChange, label }:
   { value: T; options: Array<{ value: T; label: string }>; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg bg-[#EBF2FF] p-0.5 dark:bg-[#081529]">
       {options.map(o => (
         <button
           key={o.value}
@@ -111,8 +112,8 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
           className={cx(
             'whitespace-nowrap rounded-md px-3 py-1 text-xs font-semibold transition-colors',
             value === o.value
-              ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-slate-50'
-              : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200',
+              ? 'bg-[#0A2540] text-white shadow-sm dark:bg-[#FACC15] dark:text-[#0A2540]'
+              : 'text-[#0A2540]/70 hover:text-[#0A2540] dark:text-blue-200/75 dark:hover:text-white',
           )}
         >
           {o.label}

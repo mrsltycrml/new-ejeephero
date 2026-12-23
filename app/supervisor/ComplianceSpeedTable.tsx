@@ -19,7 +19,7 @@ export function ComplianceSpeedTable({ events, driverNames }: ComplianceSpeedTab
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
-            <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/50">
+            <thead className="border-b border-[#0A2540]/12 bg-[#F4F7FC] dark:border-[#1E3A5F] dark:bg-[#081529]">
               <tr>
                 <th className={thClass}>{t('Unit', 'Yunit')}</th>
                 <th className={thClass}>{t('Driver', 'Drayber')}</th>
@@ -29,16 +29,16 @@ export function ComplianceSpeedTable({ events, driverNames }: ComplianceSpeedTab
                 <th className={thClass}>{t('Map', 'Mapa')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-[#0A2540]/10 dark:divide-[#1E3A5F]/70">
               {events.map(e => {
                 const cap = Number(e.limit_kph ?? OPERATOR_SPEED_CAP_KPH);
                 const speed = Number(e.speed_kph ?? 0);
                 const over = Math.max(0, speed - cap);
                 return (
-                  <tr key={e.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                  <tr key={e.id} className="hover:bg-[#EBF2FF]/50 dark:hover:bg-[#102647]/45">
                     <td className={tdClass}>
-                      <p className="font-bold text-slate-900 dark:text-slate-50">{e.body_number || '—'}</p>
-                      <p className="font-mono text-xs text-slate-500">{e.plate_number || '—'}</p>
+                      <p className="font-bold text-[#0A2540] dark:text-slate-50">{e.body_number || '—'}</p>
+                      <p className="font-mono text-xs text-slate-500 dark:text-blue-200/70">{e.plate_number || '—'}</p>
                       <p className="mt-0.5 text-xs text-slate-400 tabular-nums">{formatTime(e.created_at)}</p>
                     </td>
                     <td className={tdClass}>
@@ -66,7 +66,7 @@ export function ComplianceSpeedTable({ events, driverNames }: ComplianceSpeedTab
                           href={`https://www.google.com/maps?q=${e.latitude},${e.longitude}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex min-h-9 touch-manipulation items-center gap-1 rounded-lg px-2 font-mono text-xs tabular-nums text-[#0066CC] hover:bg-blue-50 hover:underline dark:text-blue-400 dark:hover:bg-blue-950/40"
+                          className="inline-flex min-h-9 touch-manipulation items-center gap-1 rounded-lg px-2 font-mono text-xs tabular-nums text-[#1E3A8A] hover:bg-[#EBF2FF] hover:underline dark:text-[#FACC15] dark:hover:bg-[#102647]"
                         >
                           <span>{e.latitude.toFixed(4)}, {e.longitude.toFixed(4)}</span>
                           <ExternalLink className="h-3 w-3" />

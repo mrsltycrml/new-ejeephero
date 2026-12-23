@@ -48,12 +48,12 @@ export function InstallAppCard({
 
   return (
     <div
-      className={`flex items-center justify-between gap-2 rounded-2xl border border-violet-200/80 bg-violet-50/80 text-slate-900 backdrop-blur-xl dark:border-violet-900/70 dark:bg-violet-950/45 dark:text-slate-100 ${
+      className={`flex items-center justify-between gap-2 rounded-2xl border border-[#0A2540]/12 bg-[#EBF2FF] text-[#0A2540] backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:text-slate-100 ${
         compact ? 'px-2.5 py-2' : 'px-3 py-2'
       }`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white shadow-xs">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0A2540] text-[#FACC15] shadow-xs dark:bg-[#FACC15] dark:text-[#0A2540]">
           {platform === 'windows' || platform === 'desktop' ? (
             <Laptop className="h-4 w-4" aria-hidden="true" />
           ) : (
@@ -64,7 +64,7 @@ export function InstallAppCard({
           <p className={`truncate font-extrabold leading-tight ${compact ? 'text-[11px]' : 'text-xs'}`}>
             {appName}
           </p>
-          <p className="truncate text-[10px] font-medium text-slate-600 dark:text-slate-300">
+          <p className="truncate text-[10px] font-medium text-slate-600 dark:text-blue-100/75">
             {hint}
           </p>
         </div>
@@ -75,18 +75,18 @@ export function InstallAppCard({
           type="button"
           disabled={installing}
           onClick={() => void promptInstall()}
-          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-violet-600 px-3 text-xs font-extrabold text-white shadow-xs transition active:scale-[0.97] hover:bg-violet-700 disabled:opacity-60"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0A2540] px-3 text-xs font-extrabold text-white shadow-xs transition active:scale-[0.97] hover:bg-[#103466] disabled:opacity-60 dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
         >
           <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{installing ? t('Wait…', 'Wait…') : t('Install', 'I-install')}</span>
         </button>
       ) : platform === 'ios-safari' ? (
-        <span className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-xl border border-violet-200 bg-white/90 px-2.5 text-[11px] font-bold text-violet-800 dark:border-violet-800 dark:bg-slate-900/90 dark:text-violet-300">
+        <span className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-xl border border-[#0A2540]/15 bg-white/95 px-2.5 text-[11px] font-bold text-[#0A2540] dark:border-[#FACC15]/40 dark:bg-[#102647] dark:text-[#FACC15]">
           <Share className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span>{t('Add', 'Add')}</span>
         </span>
       ) : platform === 'ios-other' ? (
-        <span className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+        <span className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-xl border border-[#FACC15]/70 bg-[#FEF9C3] px-2.5 text-[11px] font-bold text-[#0A2540] dark:border-[#FACC15]/50 dark:bg-[#1C2A3F] dark:text-[#FACC15]">
           <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span>Safari</span>
         </span>

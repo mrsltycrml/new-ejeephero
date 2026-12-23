@@ -48,49 +48,49 @@ export function CommuterHeader({
         cloudy: {
           Icon: Cloud,
           cls: floating
-            ? 'border-white/80 bg-white/92 text-slate-700 shadow-lg shadow-slate-900/12 dark:border-slate-700/80 dark:bg-slate-900/92 dark:text-slate-200'
-            : 'border-slate-200 bg-white/80 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300',
+            ? 'border-white/85 bg-white/95 text-[#0A2540] shadow-lg shadow-[#0A2540]/14 dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95 dark:text-slate-100'
+            : 'border-[#0A2540]/12 bg-white/90 text-[#0A2540] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:text-slate-200',
         },
         clear: {
           Icon: Sun,
           cls: floating
-            ? 'border-white/80 bg-white/92 text-amber-700 shadow-lg shadow-slate-900/12 dark:border-slate-700/80 dark:bg-slate-900/92 dark:text-amber-300'
-            : 'border-amber-200/80 bg-amber-50/75 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300',
+            ? 'border-white/85 bg-white/95 text-[#854D0E] shadow-lg shadow-[#0A2540]/14 dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95 dark:text-[#FACC15]'
+            : 'border-[#FACC15]/50 bg-[#FEF9C3]/80 text-[#854D0E] dark:border-[#FACC15]/40 dark:bg-[#1C2A3F] dark:text-[#FACC15]',
         },
       }[weather.severity]
     : null;
 
   const pillSurface = floating
-    ? 'border-white/80 bg-white/92 shadow-lg shadow-slate-900/12 backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/92'
-    : 'border-slate-200/80 bg-white/85 shadow-xs backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-900/85';
+    ? 'border-white/85 bg-white/95 shadow-lg shadow-[#0A2540]/14 backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95'
+    : 'border-[#0A2540]/12 bg-white/90 shadow-xs backdrop-blur-md dark:border-[#1E3A5F] dark:bg-[#0C1D36]/90';
 
   return (
     <header
       className={
         floating
           ? 'no-print pointer-events-none absolute inset-x-0 top-0 z-30'
-          : 'no-print sticky top-0 z-30 border-b border-violet-200/50 bg-[#F7F5FC]/90 backdrop-blur-xl dark:border-slate-800/80 dark:bg-[#0B0914]/90'
+          : 'no-print sticky top-0 z-30 border-b border-[#0A2540]/10 bg-[#F4F7FC]/92 backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#061121]/92'
       }
       style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-2.5 sm:px-5">
-        {/* Left: Brand pill with Life360 violet icon, live count dot pill, compact weather pill */}
+        {/* Left: Brand pill with Dark Blue & Yellow icon, live count dot pill, compact weather pill */}
         <div className="pointer-events-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
           <div className={`flex min-w-0 items-center gap-1.5 rounded-full border py-1 pl-1 pr-2 sm:gap-2 sm:pr-2.5 ${pillSurface}`}>
             <span
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-600 text-white shadow-sm shadow-violet-600/35"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0A2540] text-[#FACC15] shadow-sm shadow-[#0A2540]/30 dark:bg-[#FACC15] dark:text-[#0A2540]"
               aria-hidden="true"
             >
               <Route className="h-4 w-4" />
             </span>
-            <span className="whitespace-nowrap text-[13px] font-extrabold tracking-tight text-slate-900 sm:text-[14px] dark:text-slate-50">
+            <span className="whitespace-nowrap text-[13px] font-extrabold tracking-tight text-[#0A2540] sm:text-[14px] dark:text-white">
               e-Sakay
             </span>
             <span
               className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums sm:gap-1.5 sm:px-2 ${
                 hasLive
                   ? 'bg-emerald-100/95 text-emerald-800 dark:bg-emerald-950/90 dark:text-emerald-300'
-                  : 'bg-slate-200/85 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                  : 'bg-[#EBF2FF] text-[#0A2540]/75 dark:bg-[#102647] dark:text-blue-200/80'
               }`}
               aria-live="polite"
             >
@@ -101,7 +101,7 @@ export function CommuterHeader({
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
                   </>
                 ) : (
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-slate-400 dark:bg-slate-500" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[#0A2540]/35 dark:bg-blue-300/45" />
                 )}
               </span>
               <span>
@@ -130,7 +130,7 @@ export function CommuterHeader({
               type="button"
               onClick={() => navigateTo('/supervisor')}
               aria-label={t('Open Supervisor Portal', 'Buksan ang Supervisor Portal')}
-              className="hidden h-11 min-h-11 items-center justify-center gap-1.5 rounded-full border border-violet-200/90 bg-violet-50/92 px-3.5 text-xs font-bold text-violet-700 shadow-md shadow-slate-900/10 backdrop-blur-xl transition active:scale-[0.97] hover:bg-violet-100 sm:inline-flex dark:border-violet-800 dark:bg-violet-950/85 dark:text-violet-300"
+              className="hidden h-11 min-h-11 items-center justify-center gap-1.5 rounded-full border border-[#0A2540]/20 bg-[#EBF2FF] px-3.5 text-xs font-bold text-[#0A2540] shadow-md shadow-[#0A2540]/10 backdrop-blur-xl transition active:scale-[0.97] hover:bg-[#DCE8FF] sm:inline-flex dark:border-[#FACC15]/40 dark:bg-[#102647] dark:text-[#FACC15] dark:hover:bg-[#17335D]"
               style={{ touchAction: 'manipulation', userSelect: 'none' }}
             >
               <Monitor className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -142,7 +142,7 @@ export function CommuterHeader({
               type="button"
               onClick={() => navigateTo('/driver')}
               aria-label={t('Open Driver Cockpit', 'Buksan ang Driver Cockpit')}
-              className="hidden h-11 min-h-11 items-center justify-center gap-1.5 rounded-full border border-emerald-200/90 bg-emerald-50/92 px-3.5 text-xs font-bold text-emerald-700 shadow-md shadow-slate-900/10 backdrop-blur-xl transition active:scale-[0.97] hover:bg-emerald-100 sm:inline-flex dark:border-emerald-800 dark:bg-emerald-950/85 dark:text-emerald-300"
+              className="hidden h-11 min-h-11 items-center justify-center gap-1.5 rounded-full border border-emerald-200/90 bg-emerald-50/92 px-3.5 text-xs font-bold text-emerald-700 shadow-md shadow-[#0A2540]/10 backdrop-blur-xl transition active:scale-[0.97] hover:bg-emerald-100 sm:inline-flex dark:border-emerald-800 dark:bg-emerald-950/85 dark:text-emerald-300"
               style={{ touchAction: 'manipulation', userSelect: 'none' }}
             >
               <BusFront className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -154,7 +154,7 @@ export function CommuterHeader({
             type="button"
             onClick={onOpenSettings}
             aria-label={t('Settings', 'Settings')}
-            className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-slate-700 transition active:scale-[0.97] hover:bg-white dark:text-slate-200 dark:hover:bg-slate-800 ${pillSurface}`}
+            className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-[#0A2540] transition active:scale-[0.97] hover:bg-white dark:text-slate-100 dark:hover:bg-[#102647] ${pillSurface}`}
             style={{ touchAction: 'manipulation', userSelect: 'none' }}
           >
             <Settings className="h-5 w-5 shrink-0" aria-hidden="true" />

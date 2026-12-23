@@ -51,7 +51,7 @@ export function ActiveShiftHeader({
   ].join(' · ');
 
   return (
-    <header className="safe-pt sticky top-0 z-30 flex items-center justify-between gap-1.5 border-b border-slate-200/80 bg-white/90 px-2.5 py-2 backdrop-blur-xl sm:gap-2 sm:px-3 dark:border-slate-800/90 dark:bg-[#0B0914]/92">
+    <header className="safe-pt sticky top-0 z-30 flex items-center justify-between gap-1.5 border-b border-[#0A2540]/10 bg-white/95 px-2.5 py-2 backdrop-blur-xl sm:gap-2 sm:px-3 dark:border-[#1E3A5F] dark:bg-[#061121]/95">
       <div className="flex min-w-0 items-center gap-1.5">
         <button
           type="button"
@@ -70,17 +70,17 @@ export function ActiveShiftHeader({
             }`}
             aria-hidden="true"
           />
-          <span className="truncate text-sm font-black tracking-tight text-slate-900 dark:text-slate-50">
+          <span className="truncate text-sm font-black tracking-tight text-[#0A2540] dark:text-slate-50">
             {shift.body_number}
           </span>
-          <span className="hidden truncate font-mono text-xs font-semibold text-slate-500 sm:inline dark:text-slate-400">
+          <span className="hidden truncate font-mono text-xs font-semibold text-slate-500 sm:inline dark:text-blue-200/75">
             {shift.plate_number}
           </span>
           <span className="shrink-0 text-[11px] font-bold tabular-nums opacity-85">
             {ageText}
           </span>
           {accuracyText && (
-            <span className="hidden shrink-0 text-[11px] font-semibold tabular-nums text-slate-500 sm:inline dark:text-slate-400">
+            <span className="hidden shrink-0 text-[11px] font-semibold tabular-nums text-slate-500 sm:inline dark:text-blue-200/75">
               {accuracyText}
             </span>
           )}
@@ -112,7 +112,7 @@ export function ActiveShiftHeader({
             className={`inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border transition active:scale-[0.97] ${
               audioMuted
                 ? 'border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-200'
-                : 'border-slate-200 bg-slate-100/90 text-emerald-600 hover:bg-slate-200 dark:border-slate-700 dark:bg-[#131020] dark:text-emerald-400 dark:hover:bg-slate-800'
+                : 'border-[#0A2540]/12 bg-[#F4F7FC] text-emerald-600 hover:bg-[#EBF2FF] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:text-emerald-400 dark:hover:bg-[#102647]'
             }`}
           >
             {audioMuted ? (
@@ -128,12 +128,12 @@ export function ActiveShiftHeader({
           onClick={() => setMode(isDark ? 'light' : 'dark')}
           aria-label={isDark ? t('Light theme', 'Maliwanag') : t('Dark theme', 'Madilim')}
           title={isDark ? t('Light theme', 'Maliwanag') : t('Dark theme', 'Madilim')}
-          className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-slate-200 bg-slate-100/90 text-slate-700 transition hover:bg-slate-200 active:scale-[0.97] dark:border-slate-700 dark:bg-[#131020] dark:text-slate-200 dark:hover:bg-slate-800"
+          className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC] text-[#0A2540] transition hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:text-[#FACC15] dark:hover:bg-[#102647]"
         >
           {isDark ? (
-            <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
+            <Sun className="h-4 w-4 text-[#FACC15]" aria-hidden="true" />
           ) : (
-            <Moon className="h-4 w-4 text-slate-700" aria-hidden="true" />
+            <Moon className="h-4 w-4 text-[#0A2540]" aria-hidden="true" />
           )}
         </button>
 
@@ -141,9 +141,9 @@ export function ActiveShiftHeader({
           type="button"
           onClick={() => setLang(lang === 'en' ? 'fil' : 'en')}
           aria-label={t('Switch language', 'Palitan ang wika')}
-          className="inline-flex min-h-11 touch-manipulation items-center gap-1 rounded-xl border border-slate-200 bg-slate-100/90 px-2 text-xs font-bold text-slate-800 transition hover:bg-violet-50 hover:text-violet-700 active:scale-[0.97] dark:border-slate-700 dark:bg-[#131020] dark:text-slate-100 dark:hover:bg-slate-800"
+          className="inline-flex min-h-11 touch-manipulation items-center gap-1 rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC] px-2 text-xs font-bold text-[#0A2540] transition hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:text-slate-100 dark:hover:bg-[#102647]"
         >
-          <Globe className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" aria-hidden="true" />
+          <Globe className="h-3.5 w-3.5 text-[#0A2540] dark:text-[#FACC15]" aria-hidden="true" />
           <span>{lang === 'en' ? 'EN' : 'FIL'}</span>
         </button>
 
@@ -152,7 +152,7 @@ export function ActiveShiftHeader({
             type="button"
             onClick={() => navigateTo('/supervisor')}
             aria-label={t('Supervisor', 'Ops')}
-            className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-violet-400/45 bg-violet-500/15 text-violet-700 transition hover:bg-violet-500/25 active:scale-[0.97] dark:text-violet-300"
+            className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-[#0A2540]/20 bg-[#EBF2FF] text-[#0A2540] transition hover:bg-[#DCE8FF] active:scale-[0.97] dark:border-[#FACC15]/40 dark:bg-[#102647] dark:text-[#FACC15]"
           >
             <Shield className="h-4 w-4" aria-hidden="true" />
           </button>

@@ -61,7 +61,7 @@ export function ContextualBanners({
       className={
         floating
           ? 'no-print pointer-events-none absolute inset-x-0 z-20'
-          : 'no-print z-20 border-b border-violet-200/50 bg-[#F7F5FC]/90 backdrop-blur-xl dark:border-slate-800/80 dark:bg-[#0B0914]/90'
+          : 'no-print z-20 border-b border-[#0A2540]/10 bg-[#F4F7FC]/92 backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#061121]/92'
       }
       style={floating ? { top: 'calc(env(safe-area-inset-top, 0px) + 4.25rem)' } : undefined}
     >
@@ -76,16 +76,16 @@ export function ContextualBanners({
           <div
             role="alert"
             title={geofenceAlert.nearestLegalStop.name}
-            className="pointer-events-auto flex min-h-11 items-center justify-between gap-2 rounded-full border border-amber-300/90 bg-amber-50/94 pl-3.5 pr-1 text-amber-950 shadow-lg backdrop-blur-xl dark:border-amber-700/80 dark:bg-amber-950/90 dark:text-amber-100"
+            className="pointer-events-auto flex min-h-11 items-center justify-between gap-2 rounded-full border border-[#FACC15]/80 bg-[#FEF9C3]/95 pl-3.5 pr-1 text-[#0A2540] shadow-lg backdrop-blur-xl dark:border-[#FACC15]/60 dark:bg-[#1C2A3F]/95 dark:text-[#FEF08A]"
           >
             <div className="flex min-w-0 items-center gap-2 text-xs font-semibold sm:text-sm">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              <AlertTriangle className="h-4 w-4 shrink-0 text-[#854D0E] dark:text-[#FACC15]" aria-hidden="true" />
               <span className="truncate tabular-nums">
                 {t('Walk', 'Lakad')} {formatWalkMeters(geofenceAlert.walkToLegalStopMeters)} →{' '}
                 {shortStopLabel(geofenceAlert.nearestLegalStop.name)}
               </span>
               {isGeofencePreview && (
-                <span className="hidden shrink-0 rounded-full bg-amber-200/90 px-2 py-0.5 text-[10px] font-bold text-amber-900 sm:inline dark:bg-amber-900 dark:text-amber-200">
+                <span className="hidden shrink-0 rounded-full bg-[#FACC15] px-2 py-0.5 text-[10px] font-bold text-[#0A2540] sm:inline">
                   {t('Preview', 'Gabay')}
                 </span>
               )}
@@ -95,7 +95,7 @@ export function ContextualBanners({
               <button
                 type="button"
                 onClick={() => onFocusStop(geofenceAlert.nearestLegalStop!)}
-                className="inline-flex min-h-9 items-center gap-1 rounded-full bg-amber-600 px-3 text-xs font-bold text-white shadow-xs transition active:scale-[0.97] hover:bg-amber-700 sm:min-h-10 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
+                className="inline-flex min-h-9 items-center gap-1 rounded-full bg-[#0A2540] px-3 text-xs font-bold text-[#FACC15] shadow-xs transition active:scale-[0.97] hover:bg-[#103466] sm:min-h-10 dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
                 style={{ touchAction: 'manipulation', userSelect: 'none' }}
               >
                 <Navigation className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -106,7 +106,7 @@ export function ContextualBanners({
                   type="button"
                   onClick={onDismissGeofencePreview}
                   aria-label={t('Dismiss preview', 'Isara ang gabay')}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-full text-amber-800 transition active:scale-[0.97] hover:bg-amber-200/60 dark:text-amber-200 dark:hover:bg-amber-900/60"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#0A2540] transition active:scale-[0.97] hover:bg-[#FDE047]/70 dark:text-[#FACC15] dark:hover:bg-[#0A2540]"
                   style={{ touchAction: 'manipulation', userSelect: 'none' }}
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
@@ -117,16 +117,16 @@ export function ContextualBanners({
         )}
 
         {activeRide && (
-          <div className="pointer-events-auto flex min-h-11 items-center justify-between gap-1.5 rounded-full border border-violet-300/85 bg-white/94 pl-3.5 pr-1 text-violet-950 shadow-lg backdrop-blur-xl dark:border-violet-700/80 dark:bg-slate-900/94 dark:text-violet-100">
+          <div className="pointer-events-auto flex min-h-11 items-center justify-between gap-1.5 rounded-full border border-[#0A2540]/20 bg-white/95 pl-3.5 pr-1 text-[#0A2540] shadow-lg backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95 dark:text-slate-100">
             <div className="flex min-w-0 flex-1 items-center gap-2 text-xs font-bold sm:text-sm">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-600 text-white">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0A2540] text-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540]">
                 <Bus className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               <span className="truncate tabular-nums">
                 {t('On', 'Sakay')} {activeRide.bodyNumber}
               </span>
               {activeRide.plateNumber && activeRide.plateNumber !== 'UNSPECIFIED' && (
-                <span className="hidden shrink-0 font-mono text-[11px] font-medium text-violet-700/80 sm:inline dark:text-violet-300/80">
+                <span className="hidden shrink-0 font-mono text-[11px] font-medium text-slate-500 sm:inline dark:text-blue-200/75">
                   {activeRide.plateNumber}
                 </span>
               )}
@@ -137,7 +137,7 @@ export function ContextualBanners({
                   type="button"
                   onClick={onShareActiveRide}
                   aria-label={rideSharedFeedback ? t('Copied', 'Nakopya') : t('Share ride', 'I-share ang sakay')}
-                  className="inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-full border border-violet-200/90 bg-violet-50/90 px-2.5 text-xs font-bold text-violet-800 transition active:scale-[0.97] hover:bg-violet-100 dark:border-violet-700 dark:bg-violet-950/70 dark:text-violet-200"
+                  className="inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-full border border-[#0A2540]/15 bg-[#EBF2FF] px-2.5 text-xs font-bold text-[#0A2540] transition active:scale-[0.97] hover:bg-[#DCE8FF] dark:border-[#1E3A5F] dark:bg-[#102647] dark:text-[#FACC15]"
                   style={{ touchAction: 'manipulation', userSelect: 'none' }}
                 >
                   {rideSharedFeedback ? (
@@ -154,7 +154,7 @@ export function ContextualBanners({
                 type="button"
                 onClick={onOpenRidePicker}
                 aria-label={t('Change ride', 'Palitan ang sakay')}
-                className="inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-full border border-violet-200/90 bg-violet-50/90 px-2.5 text-xs font-bold text-violet-800 transition active:scale-[0.97] hover:bg-violet-100 dark:border-violet-700 dark:bg-violet-950/70 dark:text-violet-200"
+                className="inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-full border border-[#0A2540]/15 bg-[#EBF2FF] px-2.5 text-xs font-bold text-[#0A2540] transition active:scale-[0.97] hover:bg-[#DCE8FF] dark:border-[#1E3A5F] dark:bg-[#102647] dark:text-[#FACC15]"
                 style={{ touchAction: 'manipulation', userSelect: 'none' }}
               >
                 <ArrowLeftRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -163,7 +163,7 @@ export function ContextualBanners({
               <button
                 type="button"
                 onClick={onEndRide}
-                className="inline-flex min-h-11 items-center justify-center rounded-full bg-violet-600 px-3.5 text-xs font-bold text-white shadow-sm shadow-violet-600/30 transition active:scale-[0.97] hover:bg-violet-700 dark:bg-violet-500 dark:hover:bg-violet-400"
+                className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#0A2540] px-3.5 text-xs font-bold text-white shadow-sm shadow-[#0A2540]/30 transition active:scale-[0.97] hover:bg-[#103466] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
                 style={{ touchAction: 'manipulation', userSelect: 'none' }}
               >
                 {t('End', 'Tapos')}
@@ -215,10 +215,10 @@ export function ContextualBanners({
         {serviceNotice && (
           <div
             title={`${serviceNotice.title} — ${serviceNotice.body}`}
-            className="pointer-events-auto flex min-h-11 items-center justify-between gap-2 rounded-full border border-violet-200/90 bg-white/94 pl-3.5 pr-1 text-xs font-medium text-violet-950 shadow-lg backdrop-blur-xl dark:border-violet-800/80 dark:bg-slate-900/94 dark:text-violet-100"
+            className="pointer-events-auto flex min-h-11 items-center justify-between gap-2 rounded-full border border-[#0A2540]/15 bg-white/95 pl-3.5 pr-1 text-xs font-medium text-[#0A2540] shadow-lg backdrop-blur-xl dark:border-[#FACC15]/40 dark:bg-[#0C1D36]/95 dark:text-slate-100"
           >
             <div className="flex min-w-0 items-center gap-2">
-              <Megaphone className="h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" aria-hidden="true" />
+              <Megaphone className="h-4 w-4 shrink-0 text-[#0A2540] dark:text-[#FACC15]" aria-hidden="true" />
               <span className="truncate">
                 <strong className="font-bold uppercase">{serviceNotice.notice_type}</strong> · {serviceNotice.title}
               </span>
@@ -227,7 +227,7 @@ export function ContextualBanners({
               type="button"
               onClick={onDismissNotice}
               aria-label={t('Dismiss notice', 'Isara')}
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-violet-700 transition active:scale-[0.97] hover:bg-violet-100 dark:text-violet-300 dark:hover:bg-violet-900/60"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#0A2540] transition active:scale-[0.97] hover:bg-[#EBF2FF] dark:text-[#FACC15] dark:hover:bg-[#102647]"
               style={{ touchAction: 'manipulation', userSelect: 'none' }}
             >
               <X className="h-4 w-4" aria-hidden="true" />

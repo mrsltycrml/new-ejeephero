@@ -129,7 +129,7 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
               <Printer className="h-3.5 w-3.5" />
               <span>{t('Print', 'I-print')}</span>
             </Button>
-            <Button variant="primary" size="sm" onClick={handleExportCsv} className="min-h-11 touch-manipulation !bg-violet-600 hover:!bg-violet-700 focus-visible:!outline-violet-600 active:scale-[0.97] sm:min-h-10">
+            <Button variant="primary" size="sm" onClick={handleExportCsv} className="min-h-11 touch-manipulation active:scale-[0.97] sm:min-h-10">
               <Download className="h-3.5 w-3.5" />
               <span>{t('Export CSV', 'Export CSV')}</span>
             </Button>
@@ -151,53 +151,53 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
             ]}
           />
         </div>
-        <span className="text-xs font-semibold text-slate-500 tabular-nums dark:text-slate-400">
+        <span className="text-xs font-semibold text-slate-500 tabular-nums dark:text-blue-200/75">
           {scorecards.length} {t('drivers', 'drayber')}
         </span>
       </div>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Card className="border-violet-200/60 dark:border-violet-500/15 dark:bg-[#110E1E] [&>div]:p-3.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        <Card className="[&>div]:p-3.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-blue-200/75">
             {t('Avg Score', 'Avg Marka')}
           </p>
           <p className={`mt-0.5 text-2xl font-bold tabular-nums ${scoreColor(summary.avg).text}`}>
             {summary.avg} <span className="text-xs font-normal text-slate-400">/100</span>
           </p>
         </Card>
-        <Card className="border-violet-200/60 dark:border-violet-500/15 dark:bg-[#110E1E] [&>div]:p-3.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        <Card className="[&>div]:p-3.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-blue-200/75">
             90–100
           </p>
           <p className="mt-0.5 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
             {summary.exemplary}
           </p>
         </Card>
-        <Card className="border-violet-200/60 dark:border-violet-500/15 dark:bg-[#110E1E] [&>div]:p-3.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        <Card className="[&>div]:p-3.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-blue-200/75">
             &lt; 75
           </p>
           <p className="mt-0.5 text-2xl font-bold tabular-nums text-red-600 dark:text-red-400">
             {summary.needsCoaching}
           </p>
         </Card>
-        <Card className="border-violet-200/60 dark:border-violet-500/15 dark:bg-[#110E1E] [&>div]:p-3.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        <Card className="[&>div]:p-3.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-blue-200/75">
             {t('Deductions', 'Bawas')}
           </p>
-          <p className="mt-0.5 text-2xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
+          <p className="mt-0.5 text-2xl font-bold tabular-nums text-[#854D0E] dark:text-[#FACC15]">
             -{summary.totalDeductions} <span className="text-xs font-normal text-slate-400">pts</span>
           </p>
         </Card>
       </div>
 
-      <Card className="overflow-hidden border-violet-200/60 dark:border-violet-500/15 dark:bg-[#110E1E] [&>div]:p-0">
+      <Card className="overflow-hidden [&>div]:p-0">
         {scorecards.length === 0 ? (
           <EmptyState>{t('No drivers', 'Walang drayber')}</EmptyState>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">
-              <thead className="border-b border-violet-200/60 bg-[#F7F5FC]/80 dark:border-violet-500/15 dark:bg-[#0B0914]/60">
+              <thead className="border-b border-[#0A2540]/12 bg-[#F4F7FC] dark:border-[#1E3A5F] dark:bg-[#081529]">
                 <tr>
                   <th className={thClass}>#</th>
                   <th className={thClass}>{t('Driver', 'Drayber')}</th>
@@ -206,18 +206,18 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
                   <th className={thClass}>{t('Breakdown', 'Bawas')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-violet-100/70 dark:divide-violet-500/10">
+              <tbody className="divide-y divide-[#0A2540]/10 dark:divide-[#1E3A5F]/70">
                 {scorecards.map((sc, idx) => {
                   const col = scoreColor(sc.score);
                   return (
-                    <tr key={sc.driverId} className="hover:bg-violet-50/40 dark:hover:bg-violet-500/5">
+                    <tr key={sc.driverId} className="hover:bg-[#EBF2FF]/50 dark:hover:bg-[#102647]/45">
                       <td className={`${tdClass} font-bold tabular-nums text-slate-400`}>{idx + 1}</td>
                       <td className={tdClass}>
                         <div className="flex items-center gap-2">
                           <Award className={`h-4 w-4 shrink-0 ${col.text}`} />
                           <div>
-                            <p className="font-semibold text-slate-900 dark:text-slate-50">{sc.driverName}</p>
-                            {sc.email && <p className="text-xs text-slate-500">{sc.email}</p>}
+                            <p className="font-semibold text-[#0A2540] dark:text-slate-50">{sc.driverName}</p>
+                            {sc.email && <p className="text-xs text-slate-500 dark:text-blue-200/70">{sc.email}</p>}
                           </div>
                         </div>
                       </td>
@@ -229,7 +229,7 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
                           <Badge tone={col.badge} className="min-w-[56px] justify-center tabular-nums">
                             {sc.score}/100
                           </Badge>
-                          <div className="hidden h-2 w-24 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800 sm:block">
+                          <div className="hidden h-2 w-24 overflow-hidden rounded-full bg-slate-200/80 dark:bg-[#081529] sm:block">
                             <div className={`h-full rounded-full ${col.bar}`} style={{ width: `${sc.score}%` }} />
                           </div>
                         </div>
@@ -243,7 +243,7 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
                             {t('Cuts', 'Putol')} {sc.confirmedTripCuts} (-{sc.tripCutDeductions})
                           </Badge>
                           {sc.pendingTripCuts > 0 && (
-                            <Badge tone="violet" className="tabular-nums">{sc.pendingTripCuts} {t('pending', 'review')}</Badge>
+                            <Badge tone="yellow" className="tabular-nums">{sc.pendingTripCuts} {t('pending', 'review')}</Badge>
                           )}
                         </div>
                       </td>

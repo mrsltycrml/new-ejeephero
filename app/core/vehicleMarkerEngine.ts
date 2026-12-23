@@ -67,11 +67,11 @@ function stateBadgeBg(state: SpeedState): string {
     case 'overspeed':
       return '#DC2626';
     case 'caution':
-      return '#D97706';
+      return '#FACC15';
     case 'cruising':
-      return '#7C3AED';
+      return '#0A2540';
     default:
-      return '#475569';
+      return '#334155';
   }
 }
 
@@ -84,9 +84,9 @@ function speedBubbleIconSvg(state: SpeedState): string {
     case 'overspeed':
       return miniBusSvg('#ffffff');
     case 'caution':
-      return miniBusSvg('#0f172a');
+      return miniBusSvg('#0A2540');
     case 'cruising':
-      return `<span class="inline-flex items-center gap-1"><span class="h-2 w-2 shrink-0 rounded-full bg-emerald-500"></span>${miniBusSvg('#7C3AED')}</span>`;
+      return `<span class="inline-flex items-center gap-1"><span class="h-2 w-2 shrink-0 rounded-full bg-emerald-500"></span>${miniBusSvg('#0A2540')}</span>`;
     default:
       return miniBusSvg('#cbd5e1');
   }
@@ -104,16 +104,16 @@ const BUBBLE_STATE_STYLES: Record<
 > = {
   cruising: {
     wrapper: 'life360-bubble-shadow',
-    pill: 'border-2 border-violet-600 bg-white text-slate-900',
+    pill: 'border-2 border-[#0A2540] bg-white text-[#0A2540]',
     arrow: '-bottom-[6px] border-r-2 border-b-2',
     arrowBg: '#ffffff',
-    arrowBorder: '#7c3aed',
+    arrowBorder: '#0a2540',
   },
   caution: {
     wrapper: 'life360-bubble-shadow',
-    pill: 'border-2 border-white bg-amber-400 text-slate-950',
+    pill: 'border-2 border-white bg-[#FACC15] text-[#0A2540]',
     arrow: '-bottom-[6px] border-r-2 border-b-2',
-    arrowBg: '#fbbf24',
+    arrowBg: '#facc15',
     arrowBorder: '#ffffff',
   },
   overspeed: {
@@ -125,9 +125,9 @@ const BUBBLE_STATE_STYLES: Record<
   },
   stopped: {
     wrapper: 'life360-bubble-shadow',
-    pill: 'border border-white/80 bg-slate-800 text-slate-100',
+    pill: 'border border-white/80 bg-[#0F172A] text-white',
     arrow: '-bottom-[5px] border-r border-b',
-    arrowBg: '#1e293b',
+    arrowBg: '#0f172a',
     arrowBorder: 'rgba(255, 255, 255, 0.8)',
   },
 };
@@ -144,7 +144,7 @@ function createManagedMarkerDom(
   const button = document.createElement('button');
   button.type = 'button';
   button.className =
-    'group relative flex h-12 w-12 cursor-pointer items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500';
+    'group relative flex h-12 w-12 cursor-pointer items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15]';
   button.style.zIndex = '5';
   button.style.touchAction = 'manipulation';
   button.addEventListener('click', (e) => {
@@ -212,11 +212,11 @@ function createManagedMarkerDom(
   avatar.appendChild(avatarLabel);
   pinWrap.append(pinTip, avatar);
 
-  // Compact frosted dark identity tag BELOW (label + seats only, never repeats speed)
+  // Compact frosted dark navy identity tag BELOW (label + seats only, never repeats speed)
   const tag = document.createElement('div');
   tag.setAttribute('aria-hidden', 'true');
   tag.className =
-    'pointer-events-none absolute top-full left-1/2 z-20 mt-2.5 max-w-[144px] truncate whitespace-nowrap rounded-full border border-white/25 bg-slate-900/90 px-2.5 py-0.5 text-[10px] font-bold leading-tight text-white shadow-md backdrop-blur-md tabular-nums';
+    'pointer-events-none absolute top-full left-1/2 z-20 mt-2.5 max-w-[144px] truncate whitespace-nowrap rounded-full border border-white/28 bg-[#0A2540]/92 px-2.5 py-0.5 text-[10px] font-bold leading-tight text-white shadow-md backdrop-blur-md tabular-nums';
 
   button.append(headingCone, pulseRing, speedBubble, pinWrap, tag);
 
@@ -273,9 +273,10 @@ function updateMarkerVisuals(
     ? 'relative z-10 flex h-11 w-11 scale-[1.1] items-center justify-center transition-transform duration-150'
     : 'relative z-10 flex h-11 w-11 items-center justify-center transition-transform duration-150 group-hover:scale-105';
   managed.avatar.style.backgroundColor = color;
+  managed.avatar.style.color = vehicle.speedState === 'caution' ? '#0A2540' : '#ffffff';
   managed.avatar.style.boxShadow = selected
-    ? '0 0 0 4px rgba(124, 58, 237, 0.48), 0 14px 28px rgba(15, 23, 42, 0.44)'
-    : '0 10px 24px rgba(15, 23, 42, 0.36)';
+    ? '0 0 0 4px rgba(250, 204, 21, 0.8), 0 14px 28px rgba(10, 37, 64, 0.48)'
+    : '0 10px 24px rgba(10, 37, 64, 0.36)';
   managed.avatarLabel.textContent = driverInitials(vehicle, showDriverName);
   managed.pinTip.style.backgroundColor = color;
 
@@ -290,7 +291,7 @@ function updateMarkerVisuals(
   }
 
   // Compact bottom identity tag (short label + seats only)
-  managed.tag.style.borderColor = selected ? '#8b5cf6' : 'rgba(255, 255, 255, 0.25)';
+  managed.tag.style.borderColor = selected ? '#facc15' : 'rgba(255, 255, 255, 0.28)';
   managed.tag.textContent = `${label} · ${seatsText}`;
 }
 
@@ -486,12 +487,18 @@ export function syncVehicleTrailLayers(
 export function syncAccuracyCircleLayer(
   map: maplibregl.Map,
   selectedVehicle: TrackedVehicleTelemetry | null,
+  isDark = false,
 ): void {
   try {
     if (!map.getStyle()) return;
   } catch {
     return;
   }
+
+  const fillColor = isDark ? '#facc15' : '#1e3a8a';
+  const fillOpacity = isDark ? 0.14 : 0.13;
+  const lineColor = isDark ? '#facc15' : '#0a2540';
+  const lineOpacity = isDark ? 0.6 : 0.55;
 
   const data: GeoJSON.FeatureCollection<GeoJSON.Polygon> = {
     type: 'FeatureCollection',
@@ -507,6 +514,14 @@ export function syncAccuracyCircleLayer(
     const existing = map.getSource(ACCURACY_SOURCE_ID) as maplibregl.GeoJSONSource | undefined;
     if (existing) {
       existing.setData(data);
+      if (map.getLayer(ACCURACY_FILL_LAYER_ID)) {
+        map.setPaintProperty(ACCURACY_FILL_LAYER_ID, 'fill-color', fillColor);
+        map.setPaintProperty(ACCURACY_FILL_LAYER_ID, 'fill-opacity', fillOpacity);
+      }
+      if (map.getLayer(ACCURACY_LINE_LAYER_ID)) {
+        map.setPaintProperty(ACCURACY_LINE_LAYER_ID, 'line-color', lineColor);
+        map.setPaintProperty(ACCURACY_LINE_LAYER_ID, 'line-opacity', lineOpacity);
+      }
       return;
     }
 
@@ -516,8 +531,8 @@ export function syncAccuracyCircleLayer(
       type: 'fill',
       source: ACCURACY_SOURCE_ID,
       paint: {
-        'fill-color': '#7c3aed',
-        'fill-opacity': 0.14,
+        'fill-color': fillColor,
+        'fill-opacity': fillOpacity,
       },
     });
     map.addLayer({
@@ -525,9 +540,9 @@ export function syncAccuracyCircleLayer(
       type: 'line',
       source: ACCURACY_SOURCE_ID,
       paint: {
-        'line-color': '#7c3aed',
+        'line-color': lineColor,
         'line-width': 1.5,
-        'line-opacity': 0.55,
+        'line-opacity': lineOpacity,
       },
     });
   } catch {

@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import {
   Bell,
   BellOff,
@@ -28,6 +29,7 @@ import { useI18n } from '../core/i18n';
 import { formatMeters } from './commuterHelpers';
 
 interface LiveMapSheetProps {
+  sheetRef?: RefObject<HTMLDivElement | null>;
   expanded: boolean;
   onToggle: () => void;
   hasGps: boolean;
@@ -60,23 +62,23 @@ interface LiveMapSheetProps {
 }
 
 const SPEED_AVATAR_CLASS: Record<SpeedState, string> = {
-  stopped: 'bg-slate-600',
-  cruising: 'bg-violet-600',
-  caution: 'bg-amber-500',
-  overspeed: 'bg-red-600 ring-4 ring-red-500/30 animate-pulse',
+  stopped: 'bg-slate-600 text-white',
+  cruising: 'bg-[#0A2540] text-white dark:bg-[#1E3A8A]',
+  caution: 'bg-[#FACC15] text-[#0A2540]',
+  overspeed: 'bg-red-600 text-white ring-4 ring-red-500/30 animate-pulse',
 };
 
 const SPEED_BUBBLE_CLASS: Record<SpeedState, string> = {
-  stopped: 'bg-slate-800 text-slate-100 border border-white/80',
-  cruising: 'bg-white text-violet-700 border-[1.5px] border-violet-600 dark:bg-slate-900 dark:text-violet-300 dark:border-violet-400',
-  caution: 'bg-amber-400 text-slate-950 border-[1.5px] border-white',
+  stopped: 'bg-[#0F172A] text-white border border-white/80',
+  cruising: 'bg-white text-[#0A2540] border-[1.5px] border-[#0A2540] dark:bg-[#081529] dark:text-[#FACC15] dark:border-[#FACC15]',
+  caution: 'bg-[#FACC15] text-[#0A2540] border-[1.5px] border-white',
   overspeed: 'bg-red-600 text-white border-[1.5px] border-white shadow-sm shadow-red-600/40',
 };
 
 const SPEED_BADGE_CLASS: Record<SpeedState, string> = {
   stopped: 'bg-slate-200/90 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
-  cruising: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300',
-  caution: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300',
+  cruising: 'bg-[#EBF2FF] text-[#0A2540] dark:bg-[#102647] dark:text-[#FACC15]',
+  caution: 'bg-[#FEF9C3] text-[#854D0E] dark:bg-[#FACC15] dark:text-[#0A2540]',
   overspeed: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
 };
 
@@ -104,6 +106,7 @@ function shortStopName(name: string): string {
 }
 
 export function LiveMapSheet({
+  sheetRef,
   expanded,
   onToggle,
   hasGps: _hasGps,
@@ -145,11 +148,14 @@ export function LiveMapSheet({
         className="pointer-events-none absolute inset-x-0 bottom-[84px] z-20 mx-auto max-w-md px-3 sm:max-w-lg"
         style={{ bottom: 'calc(5.25rem + env(safe-area-inset-bottom, 0px))' }}
       >
-        <div className="life360-dock-shadow pointer-events-auto max-h-[58dvh] overflow-y-auto overscroll-contain rounded-[28px] border border-white/80 bg-white/94 p-4 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-900/94">
+        <div
+          ref={sheetRef}
+          className="life360-dock-shadow pointer-events-auto max-h-[54dvh] overflow-y-auto overscroll-contain rounded-[28px] border border-[#0A2540]/10 bg-white/95 p-3.5 backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95"
+        >
           <button
             type="button"
             onClick={onClearSelectedVehicle}
-            className="mb-3 inline-flex min-h-10 items-center gap-1 rounded-full bg-violet-50 px-3.5 text-xs font-bold text-violet-700 transition active:scale-[0.97] hover:bg-violet-100 dark:bg-violet-950/60 dark:text-violet-300 dark:hover:bg-violet-950"
+            className="mb-2 inline-flex min-h-9 items-center gap-1 rounded-full bg-[#EBF2FF] px-3 text-xs font-bold text-[#0A2540] transition active:scale-[0.97] hover:bg-[#DCE8FF] dark:bg-[#102647] dark:text-[#FACC15] dark:hover:bg-[#17335D]"
             style={{ touchAction: 'manipulation', userSelect: 'none' }}
           >
             <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -194,7 +200,10 @@ export function LiveMapSheet({
       className="pointer-events-none absolute inset-x-0 bottom-[84px] z-20 mx-auto max-w-md px-3 sm:max-w-lg"
       style={{ bottom: 'calc(5.25rem + env(safe-area-inset-bottom, 0px))' }}
     >
-      <div className="life360-dock-shadow pointer-events-auto overflow-hidden rounded-[28px] border border-white/80 bg-white/94 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-900/94">
+      <div
+        ref={sheetRef}
+        className="life360-dock-shadow pointer-events-auto overflow-hidden rounded-[28px] border border-[#0A2540]/10 bg-white/95 backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95"
+      >
         {/* Classic Life360 drag handle */}
         <button
           type="button"
@@ -204,7 +213,7 @@ export function LiveMapSheet({
           className="flex w-full items-center justify-center pt-2.5 pb-1.5"
           style={{ touchAction: 'manipulation', userSelect: 'none' }}
         >
-          <span className="h-1 w-10 rounded-full bg-slate-300/90 dark:bg-slate-700" aria-hidden="true" />
+          <span className="h-1 w-10 rounded-full bg-[#0A2540]/20 dark:bg-blue-200/30" aria-hidden="true" />
         </button>
 
         {/* Life360 Horizontal Circle Avatar Strip (or compact 0 Live + Preview Demo CTA) */}
@@ -228,18 +237,18 @@ export function LiveMapSheet({
                       {speedLabel}
                     </span>
                     <span
-                      className={`flex h-12 w-12 items-center justify-center rounded-full border-[3px] border-white text-xs font-black tracking-tight text-white shadow-md dark:border-slate-800 ${SPEED_AVATAR_CLASS[v.speedState]}`}
+                      className={`flex h-12 w-12 items-center justify-center rounded-full border-[3px] border-white text-xs font-black tracking-tight shadow-md dark:border-[#0C1D36] ${SPEED_AVATAR_CLASS[v.speedState]}`}
                     >
                       {unitAvatarLabel(v.body_number)}
                     </span>
                     <span
                       aria-hidden="true"
-                      className={`absolute right-0 bottom-0 h-3 w-3 rounded-full border-2 border-white dark:border-slate-900 ${SIGNAL_DOT_CLASS[v.signalFreshness]}`}
+                      className={`absolute right-0 bottom-0 h-3 w-3 rounded-full border-2 border-white dark:border-[#0C1D36] ${SIGNAL_DOT_CLASS[v.signalFreshness]}`}
                     />
                   </div>
                   <span
                     className={`max-w-[68px] truncate text-[11px] font-bold leading-tight ${
-                      isDemo ? 'text-violet-700 dark:text-violet-300' : 'text-slate-800 dark:text-slate-100'
+                      isDemo ? 'text-[#0A2540] dark:text-[#FACC15]' : 'text-[#0A2540] dark:text-slate-100'
                     }`}
                   >
                     {v.body_number}
@@ -251,10 +260,10 @@ export function LiveMapSheet({
         ) : (
           <div className="flex items-center justify-between gap-2.5 px-4 pt-0.5 pb-2.5">
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EBF2FF] text-[#0A2540] dark:bg-[#102647] dark:text-[#FACC15]">
                 <Radar className="h-4.5 w-4.5" aria-hidden="true" />
               </span>
-              <p className="truncate text-xs font-bold text-slate-700 dark:text-slate-200">
+              <p className="truncate text-xs font-bold text-[#0A2540] dark:text-slate-100">
                 {t('No live jeeps', 'Walang live jeep')}
               </p>
             </div>
@@ -262,7 +271,7 @@ export function LiveMapSheet({
               <button
                 type="button"
                 onClick={onToggleDemo}
-                className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-violet-600 px-3.5 text-xs font-bold text-white shadow-md shadow-violet-600/30 transition active:scale-[0.97] hover:bg-violet-700"
+                className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-[#FACC15] px-3.5 text-xs font-extrabold text-[#0A2540] shadow-md shadow-[#0A2540]/15 transition active:scale-[0.97] hover:bg-[#EAB308]"
                 style={{ touchAction: 'manipulation', userSelect: 'none' }}
               >
                 <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
@@ -278,17 +287,17 @@ export function LiveMapSheet({
           onClick={onToggle}
           aria-expanded={expanded}
           title={activeStop?.name}
-          className="flex min-h-12 w-full items-center justify-between gap-2 border-t border-slate-200/70 px-4 py-2 text-left transition active:scale-[0.99] hover:bg-violet-50/40 dark:border-slate-800/80 dark:hover:bg-violet-950/25"
+          className="flex min-h-12 w-full items-center justify-between gap-2 border-t border-[#0A2540]/10 px-4 py-2 text-left transition active:scale-[0.99] hover:bg-[#EBF2FF]/50 dark:border-[#1E3A5F] dark:hover:bg-[#102647]/60"
           style={{ touchAction: 'manipulation', userSelect: 'none' }}
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-600 text-[11px] font-bold tabular-nums text-white shadow-xs">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0A2540] text-[11px] font-bold tabular-nums text-[#FACC15] shadow-xs dark:bg-[#FACC15] dark:text-[#0A2540]">
               {activeStopNumber}
             </span>
-            <p className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-slate-50">
+            <p className="truncate text-sm font-bold tracking-tight text-[#0A2540] dark:text-slate-50">
               {cleanStopName(activeStop?.name ?? 'MRT Buendia')}
               {walkDistanceLabel && (
-                <span className="font-semibold tabular-nums text-slate-500 dark:text-slate-400">
+                <span className="font-semibold tabular-nums text-slate-500 dark:text-blue-200/75">
                   {' '}· {walkDistanceLabel}
                 </span>
               )}
@@ -296,7 +305,7 @@ export function LiveMapSheet({
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {demoMode && hasLive ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-extrabold tabular-nums text-violet-700 dark:bg-violet-950/80 dark:text-violet-300">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF9C3] px-2 py-0.5 text-[10px] font-extrabold tabular-nums text-[#0A2540] dark:bg-[#FACC15] dark:text-[#0A2540]">
                 {vehicles.length} {t('Demo', 'Demo')}
               </span>
             ) : (
@@ -307,14 +316,14 @@ export function LiveMapSheet({
                 </span>
               )
             )}
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100/90 text-slate-600 dark:bg-slate-800/90 dark:text-slate-300">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#EBF2FF] text-[#0A2540] dark:bg-[#102647] dark:text-[#FACC15]">
               {expanded ? <ChevronDown className="h-4 w-4" aria-hidden="true" /> : <ChevronUp className="h-4 w-4" aria-hidden="true" />}
             </span>
           </div>
         </button>
 
         {expanded && (
-          <div className="max-h-[42dvh] space-y-2.5 overflow-y-auto overscroll-contain border-t border-slate-200/70 px-4 py-3 dark:border-slate-800/80">
+          <div className="max-h-[42dvh] space-y-2.5 overflow-y-auto overscroll-contain border-t border-[#0A2540]/10 px-4 py-3 dark:border-[#1E3A5F]">
             {/* Stop 1-6 horizontal tap strip */}
             {stops.length > 0 && onSelectStop && (
               <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
@@ -329,23 +338,23 @@ export function LiveMapSheet({
                       onClick={() => onSelectStop(stop)}
                       className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold whitespace-nowrap transition active:scale-[0.97] ${
                         selected
-                          ? 'border-violet-600 bg-violet-600 text-white shadow-sm shadow-violet-600/25'
-                          : 'border-slate-200/80 bg-white/85 text-slate-700 hover:border-violet-300 dark:border-slate-800 dark:bg-slate-900/85 dark:text-slate-200'
+                          ? 'border-[#0A2540] bg-[#0A2540] text-white shadow-sm shadow-[#0A2540]/25 dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540]'
+                          : 'border-[#0A2540]/12 bg-white/90 text-[#0A2540] hover:border-[#0A2540]/35 dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100'
                       }`}
                       style={{ touchAction: 'manipulation', userSelect: 'none' }}
                     >
                       <span
                         className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold tabular-nums ${
                           selected
-                            ? 'bg-white/25 text-white'
-                            : 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300'
+                            ? 'bg-[#FACC15] text-[#0A2540] dark:bg-[#0A2540] dark:text-[#FACC15]'
+                            : 'bg-[#EBF2FF] text-[#0A2540] dark:bg-[#102647] dark:text-[#FACC15]'
                         }`}
                       >
                         {num}
                       </span>
                       <span>{shortStopName(stop.name)}</span>
                       {distLabel && (
-                        <span className={`text-[11px] tabular-nums ${selected ? 'text-violet-100' : 'text-slate-400'}`}>
+                        <span className={`text-[11px] tabular-nums ${selected ? 'text-blue-100 dark:text-[#0A2540]/75' : 'text-slate-500 dark:text-slate-400'}`}>
                           {distLabel}
                         </span>
                       )}
@@ -359,19 +368,19 @@ export function LiveMapSheet({
             {activeStop && (activeStop.is_well_lit || activeStop.cctv_monitored || activeStop.boarding_side) && (
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                 {activeStop.is_well_lit && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100/90 px-2 py-0.5 font-semibold text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF9C3] px-2 py-0.5 font-semibold text-[#854D0E] dark:bg-[#FACC15]/20 dark:text-[#FACC15]">
                     <Lightbulb className="h-3 w-3" aria-hidden="true" />
                     {t('Lit', 'Maliwanag')}
                   </span>
                 )}
                 {activeStop.cctv_monitored && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-violet-100/90 px-2 py-0.5 font-semibold text-violet-800 dark:bg-violet-950/80 dark:text-violet-300">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#EBF2FF] px-2 py-0.5 font-semibold text-[#0A2540] dark:bg-[#102647] dark:text-blue-200">
                     <Video className="h-3 w-3" aria-hidden="true" />
                     CCTV
                   </span>
                 )}
                 {activeStop.boarding_side && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100/90 px-2 py-0.5 font-medium text-slate-700 dark:bg-slate-800/80 dark:text-slate-200">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100/90 px-2 py-0.5 font-medium text-slate-700 dark:bg-[#081529] dark:text-slate-200">
                     <ShieldCheck className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                     {activeStop.boarding_side}
                   </span>
@@ -384,7 +393,7 @@ export function LiveMapSheet({
               <div className="space-y-1.5">
                 {nextUnitEta && nextUnitEta.etaMinutes != null && (
                   <div className="flex items-center justify-end px-1">
-                    <span className="rounded-full bg-violet-50 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-violet-700 dark:bg-violet-950/70 dark:text-violet-300">
+                    <span className="rounded-full bg-[#EBF2FF] px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-[#0A2540] dark:bg-[#102647] dark:text-[#FACC15]">
                       {t('Next', 'Susunod')} ~{nextUnitEta.etaMinutes} min
                     </span>
                   </div>
@@ -398,33 +407,33 @@ export function LiveMapSheet({
                         key={v.id}
                         type="button"
                         onClick={() => onSelectVehicle(v)}
-                        className="flex min-h-[60px] w-full items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/85 px-3 py-2 text-left shadow-xs transition active:scale-[0.98] hover:border-violet-400 hover:bg-violet-50/50 dark:border-slate-800/80 dark:bg-slate-900/80 dark:hover:border-violet-600 dark:hover:bg-violet-950/35"
+                        className="flex min-h-[60px] w-full items-center justify-between gap-3 rounded-2xl border border-[#0A2540]/10 bg-white/90 px-3 py-2 text-left shadow-xs transition active:scale-[0.98] hover:border-[#0A2540]/35 hover:bg-[#EBF2FF]/50 dark:border-[#1E3A5F] dark:bg-[#081529] dark:hover:border-[#FACC15]/70 dark:hover:bg-[#102647]"
                         style={{ touchAction: 'manipulation', userSelect: 'none' }}
                       >
                         <div className="flex min-w-0 items-center gap-3">
                           <div className="relative shrink-0">
                             <span
-                              className={`flex h-10 w-10 items-center justify-center rounded-full border-2 border-white text-xs font-black tracking-tight text-white shadow-sm ${SPEED_AVATAR_CLASS[v.speedState]}`}
+                              className={`flex h-10 w-10 items-center justify-center rounded-full border-2 border-white text-xs font-black tracking-tight shadow-sm dark:border-[#0C1D36] ${SPEED_AVATAR_CLASS[v.speedState]}`}
                             >
                               {unitAvatarLabel(v.body_number)}
                             </span>
                             <span
                               aria-hidden="true"
-                              className={`absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-slate-900 ${SIGNAL_DOT_CLASS[v.signalFreshness]}`}
+                              className={`absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-[#0C1D36] ${SIGNAL_DOT_CLASS[v.signalFreshness]}`}
                             />
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <p className="truncate text-sm font-bold text-slate-900 dark:text-slate-50">
+                              <p className="truncate text-sm font-bold text-[#0A2540] dark:text-slate-50">
                                 {v.body_number}
                               </p>
                               {isDemo && (
-                                <span className="shrink-0 rounded-full bg-violet-100 px-1.5 py-0.5 text-[9px] font-extrabold text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                                <span className="shrink-0 rounded-full bg-[#FEF9C3] px-1.5 py-0.5 text-[9px] font-extrabold text-[#0A2540] dark:bg-[#FACC15] dark:text-[#0A2540]">
                                   DEMO
                                 </span>
                               )}
                             </div>
-                            <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                            <p className="truncate text-xs text-slate-500 dark:text-blue-100/75">
                               {v.corridorPlaceLabel}
                             </p>
                           </div>
@@ -443,8 +452,8 @@ export function LiveMapSheet({
                 </div>
               </div>
             ) : (
-              <div className="flex items-center justify-center gap-2 rounded-2xl bg-[#F7F5FC] px-3.5 py-3 text-xs font-semibold text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
-                <Clock className="h-4 w-4 shrink-0 text-violet-500" aria-hidden="true" />
+              <div className="flex items-center justify-center gap-2 rounded-2xl bg-[#F4F7FC] px-3.5 py-3 text-xs font-semibold text-[#0A2540] dark:bg-[#081529] dark:text-blue-100/85">
+                <Clock className="h-4 w-4 shrink-0 text-[#0A2540] dark:text-[#FACC15]" aria-hidden="true" />
                 <span>{t('Hours: 4 AM–12 AM', 'Oras: 4 AM–12 AM')}</span>
               </div>
             )}
@@ -465,8 +474,8 @@ export function LiveMapSheet({
                   onClick={onToggleArrivalAlert}
                   className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl border px-2 text-sm font-bold whitespace-nowrap transition active:scale-[0.97] ${
                     arrivalAlertActive
-                      ? 'border-violet-600 bg-violet-600 text-white shadow-sm shadow-violet-600/25 hover:bg-violet-700'
-                      : 'border-violet-200/90 bg-violet-50/90 text-violet-800 hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-200'
+                      ? 'border-[#0A2540] bg-[#0A2540] text-[#FACC15] shadow-sm shadow-[#0A2540]/25 hover:bg-[#103466] dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]'
+                      : 'border-[#0A2540]/15 bg-[#EBF2FF] text-[#0A2540] hover:bg-[#DCE8FF] dark:border-[#1E3A5F] dark:bg-[#102647] dark:text-slate-100 dark:hover:bg-[#17335D]'
                   }`}
                   style={{ touchAction: 'manipulation', userSelect: 'none' }}
                 >
@@ -486,7 +495,7 @@ export function LiveMapSheet({
                 className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl px-2 text-sm font-bold whitespace-nowrap transition active:scale-[0.97] ${
                   activeRide
                     ? 'border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    : 'bg-violet-600 text-white shadow-sm shadow-violet-600/25 hover:bg-violet-700'
+                    : 'bg-[#0A2540] text-white shadow-sm shadow-[#0A2540]/25 hover:bg-[#103466] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]'
                 }`}
                 style={{ touchAction: 'manipulation', userSelect: 'none' }}
               >
@@ -497,10 +506,10 @@ export function LiveMapSheet({
               <button
                 type="button"
                 onClick={onOpenGuidelines}
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl border border-slate-200/90 bg-slate-50/90 px-2 text-sm font-bold whitespace-nowrap text-slate-700 transition active:scale-[0.97] hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl border border-[#0A2540]/12 bg-[#F4F7FC] px-2 text-sm font-bold whitespace-nowrap text-[#0A2540] transition active:scale-[0.97] hover:bg-[#EBF2FF] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
                 style={{ touchAction: 'manipulation', userSelect: 'none' }}
               >
-                <Info className="h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" aria-hidden="true" />
+                <Info className="h-4 w-4 shrink-0 text-[#0A2540] dark:text-[#FACC15]" aria-hidden="true" />
                 <span>{t('Guide', 'Gabay')}</span>
               </button>
             </div>

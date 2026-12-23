@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { maplibregl } from '../core/maplibreSetup';
 import { normalizeDisplayStopNumber } from '../core/liveTracking';
+import {
+  LIFE360_FOLLOW_DURATION_MS,
+  computeSupervisorMapPadding,
+  life360CubicEaseOut,
+} from '../core/mapViewport';
 import { OPERATOR_SPEED_CAP_KPH, SPEED_WARN_KPH } from '../core/transitMath';
 import { useTheme } from '../core/theme';
 import { useI18n } from '../core/i18n';
@@ -200,16 +205,18 @@ export function FleetMapCanvas({
       properties: {},
       geometry: { type: 'LineString' as const, coordinates: routeLine },
     };
+    const haloColor = isDark ? '#0A2540' : '#FFFFFF';
+    const strokeColor = isDark ? '#FACC15' : '#0F2D5C';
     try {
       const existing = map.getSource(sourceId) as maplibregl.GeoJSONSource | undefined;
       if (existing) {
         existing.setData(geojson);
         if (map.getLayer('supervisor-route1-halo')) {
-          map.setPaintProperty('supervisor-route1-halo', 'line-color', isDark ? '#4C1D95' : '#EDE9FE');
-          map.setPaintProperty('supervisor-route1-halo', 'line-opacity', isDark ? 0.9 : 0.95);
+          map.setPaintProperty('supervisor-route1-halo', 'line-color', haloColor);
+          map.setPaintProperty('supervisor-route1-halo', 'line-opacity', isDark ? 0.92 : 0.95);
         }
         if (map.getLayer('supervisor-route1-line')) {
-          map.setPaintProperty('supervisor-route1-line', 'line-color', '#7C3AED');
+          map.setPaintProperty('supervisor-route1-line', 'line-color', strokeColor);
         }
       } else {
         map.addSource(sourceId, { type: 'geojson', data: geojson });
@@ -218,14 +225,14 @@ export function FleetMapCanvas({
           type: 'line',
           source: sourceId,
           layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': isDark ? '#4C1D95' : '#EDE9FE', 'line-width': 8, 'line-opacity': isDark ? 0.9 : 0.95 },
+          paint: { 'line-color': haloColor, 'line-width': 8.5, 'line-opacity': isDark ? 0.92 : 0.95 },
         });
         map.addLayer({
           id: 'supervisor-route1-line',
           type: 'line',
           source: sourceId,
           layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': '#7C3AED', 'line-width': 4.5, 'line-opacity': 0.95 },
+          paint: { 'line-color': strokeColor, 'line-width': isDark ? 4.5 : 5, 'line-opacity': 0.98 },
         });
       }
     } catch {
@@ -245,8 +252,8 @@ export function FleetMapCanvas({
     const map = mapRef.current;
     if (!map || styleSeq === 0) return;
     syncVehicleTrailLayers(map, vehicles, selectedVehicleId, showTrails);
-    syncAccuracyCircleLayer(map, selectedVehicle);
-  }, [styleSeq, trailLayerSig, selectedVehicleId, showTrails]);
+    syncAccuracyCircleLayer(map, selectedVehicle, isDark);
+  }, [styleSeq, trailLayerSig, selectedVehicleId, showTrails, isDark]);
 
   // Smooth animated Life360 vehicle pins
   useEffect(() => {
@@ -266,14 +273,14 @@ export function FleetMapCanvas({
       const num = normalizeDisplayStopNumber(stop, idx, orderedStops);
       const el = document.createElement('div');
       el.className =
-        'flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-emerald-600 text-[10px] font-bold text-white shadow-md dark:border-slate-900';
+        'flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#1E3A8A] text-[10px] font-bold text-white shadow-md dark:border-[#0C1D36]';
       el.textContent = String(num);
       el.title = stop.name;
 
       const popup = new maplibregl.Popup({ offset: 14, closeButton: false }).setText(
         `#${num} ${stop.name}`,
       );
-      const marker = new maplibregl.Marker({ element: el })
+      const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
         .setLngLat([stop.longitude, stop.latitude])
         .setPopup(popup)
         .addTo(map);
@@ -325,7 +332,7 @@ export function FleetMapCanvas({
 
       const popup = new maplibregl.Popup({ offset: 14, closeButton: false }).setText(popupText);
       incidentMarkersRef.current.push(
-        new maplibregl.Marker({ element: el })
+        new maplibregl.Marker({ element: el, anchor: 'center' })
           .setLngLat([inc.longitude, inc.latitude])
           .setPopup(popup)
           .addTo(map),
@@ -337,15 +344,29 @@ export function FleetMapCanvas({
   const lastFocusSeqRef = useRef<number>(0);
   const lastFollowCoordRef = useRef<string | null>(null);
 
+  const getPadding = (hasSelectedCard: boolean) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    return computeSupervisorMapPadding({
+      viewportWidth: rect?.width || window.innerWidth || 1024,
+      viewportHeight: rect?.height || 520,
+      hasSelectedCard,
+    });
+  };
+
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !selectedVehicleId) return;
+    if (!map) return;
+    if (!selectedVehicleId) {
+      map.easeTo({ padding: getPadding(false), duration: 350 });
+      return;
+    }
     if (focusTarget && focusTarget.seq !== lastFocusSeqRef.current) return;
     const found = vehicles.find((v) => v.id === selectedVehicleId);
     if (found && Number.isFinite(found.latitude) && Number.isFinite(found.longitude)) {
       map.easeTo({
         center: [found.longitude, found.latitude],
         zoom: Math.max(map.getZoom(), 15.2),
+        padding: getPadding(true),
         duration: 550,
       });
     }
@@ -367,22 +388,30 @@ export function FleetMapCanvas({
       map.easeTo({
         center: [target.longitude, target.latitude],
         zoom: isInitialLock ? Math.max(map.getZoom(), 15.6) : map.getZoom(),
-        duration: 650,
+        padding: getPadding(Boolean(selectedVehicleId)),
+        duration: LIFE360_FOLLOW_DURATION_MS,
+        easing: life360CubicEaseOut,
       });
     }
-  }, [vehicles, followVehicleId]);
+  }, [vehicles, followVehicleId, selectedVehicleId]);
 
   // Fit Fleet button signal
   useEffect(() => {
     const map = mapRef.current;
     if (!map || fitFleetSignal === 0) return;
     lastFollowCoordRef.current = null;
+    const pad = getPadding(Boolean(selectedVehicleId));
     if (vehicles.length === 0) {
-      map.flyTo({ center: [121.0295, 14.5665], zoom: 13.8, duration: 600 });
+      map.flyTo({ center: [121.0295, 14.5665], zoom: 13.8, padding: pad, duration: 600 });
       return;
     }
     if (vehicles.length === 1) {
-      map.flyTo({ center: [vehicles[0].longitude, vehicles[0].latitude], zoom: 15.6, duration: 650 });
+      map.flyTo({
+        center: [vehicles[0].longitude, vehicles[0].latitude],
+        zoom: 15.6,
+        padding: pad,
+        duration: 650,
+      });
       return;
     }
     const bounds = new maplibregl.LngLatBounds();
@@ -402,6 +431,7 @@ export function FleetMapCanvas({
       map.flyTo({
         center: [focusTarget.longitude, focusTarget.latitude],
         zoom: 16,
+        padding: getPadding(Boolean(selectedVehicleId)),
         duration: 750,
       });
     });
@@ -410,16 +440,21 @@ export function FleetMapCanvas({
 
   if (fallbackMode) {
     return (
-      <div className="flex h-full min-h-[340px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-100 p-6 text-center sm:min-h-[460px] dark:border-slate-800 dark:bg-slate-900">
-        <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+      <div className="flex h-full min-h-[340px] flex-col items-center justify-center rounded-2xl border border-[#0A2540]/12 bg-[#F4F7FC] p-6 text-center sm:min-h-[460px] dark:border-[#1E3A5F] dark:bg-[#0C1D36]">
+        <p className="text-sm font-semibold text-[#0A2540] dark:text-slate-100">
           {t('Makati Route 1 Corridor Preview (WebGL Unavailable)', 'Makati Route 1 Corridor (Walang WebGL)')}
         </p>
-        <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
+        <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-blue-100/75">
           {stops.length} {t('verified stops loaded', 'opisyal na hintuan')} · {vehicles.length} {t('live units reporting', 'aktibong yunit')}.
         </p>
       </div>
     );
   }
 
-  return <div ref={containerRef} className="h-full min-h-[340px] w-full overflow-hidden rounded-2xl sm:min-h-[460px]" />;
+  return (
+    <div
+      ref={containerRef}
+      className="relative z-0 isolate h-full min-h-[340px] w-full overflow-hidden rounded-2xl sm:min-h-[460px]"
+    />
+  );
 }

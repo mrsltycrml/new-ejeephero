@@ -50,22 +50,22 @@ interface LiveFleetMapPageProps {
 
 const ROSTER_AVATAR_CLASS = {
   stopped: 'bg-slate-600 text-white',
-  cruising: 'bg-violet-600 text-white',
-  caution: 'bg-amber-500 text-white',
+  cruising: 'bg-[#0A2540] text-white dark:bg-[#1E3A8A] dark:text-white',
+  caution: 'bg-[#FACC15] text-[#0A2540]',
   overspeed: 'bg-red-600 text-white',
 } as const;
 
 const ROSTER_SPEED_CLASS = {
   stopped: 'bg-slate-800 text-slate-100 dark:bg-slate-700',
-  cruising: 'bg-white text-violet-700 border border-violet-600 dark:bg-violet-950/90 dark:text-violet-200 dark:border-violet-500',
-  caution: 'bg-amber-400 text-slate-950 border border-amber-500/40',
+  cruising: 'bg-white text-[#0A2540] border border-[#0A2540] dark:bg-[#102647] dark:text-[#FACC15] dark:border-[#FACC15]/60',
+  caution: 'bg-[#FACC15] text-[#0A2540] border border-[#EAB308]',
   overspeed: 'bg-red-600 text-white shadow-sm shadow-red-600/35',
 } as const;
 
 const ROSTER_BAR_CLASS = {
   stopped: 'bg-slate-400 dark:bg-slate-500',
-  cruising: 'bg-violet-600 dark:bg-violet-500',
-  caution: 'bg-amber-500',
+  cruising: 'bg-[#0A2540] dark:bg-[#FACC15]',
+  caution: 'bg-[#EAB308] dark:bg-[#FACC15]',
   overspeed: 'bg-red-600',
 } as const;
 
@@ -280,48 +280,48 @@ export function LiveFleetMapPage({
   ];
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-[#F7F5FC] dark:bg-[#0B0914]">
+    <div className="flex flex-col gap-3 rounded-2xl bg-[#F4F7FC] dark:bg-[#061121]">
       <ServiceNoticeBar routes={routes} />
       {actionMsg && <Notice tone="neutral">{actionMsg}</Notice>}
 
       {/* Compact Live Fleet Telemetry Summary Strip */}
-      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto whitespace-nowrap rounded-2xl border border-violet-200/70 bg-white/95 px-3 py-2 text-xs shadow-xs backdrop-blur dark:border-violet-500/20 dark:bg-[#110E1E]/95">
+      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto whitespace-nowrap rounded-2xl border border-[#0A2540]/12 bg-white/95 px-3 py-2 text-xs shadow-xs backdrop-blur dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95">
         {isDemoActive && (
-          <Badge tone="violet" className="shrink-0 uppercase tracking-wide">
+          <Badge tone="navy" className="shrink-0 uppercase tracking-wide">
             <Sparkles className="h-3 w-3" />
             DEMO
           </Badge>
         )}
-        <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-violet-700 dark:text-violet-300">
-          <span className="h-2 w-2 rounded-full bg-violet-600 dark:bg-violet-400" />
+        <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-[#0A2540] dark:text-[#FACC15]">
+          <span className="h-2 w-2 rounded-full bg-[#0A2540] dark:bg-[#FACC15]" />
           <span className="tabular-nums">{fleetSummary.moving}</span> {t('moving', 'andar')}
         </span>
-        <span className="text-slate-300 dark:text-slate-700">·</span>
-        <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
+        <span className="text-slate-300 dark:text-[#1E3A5F]">·</span>
+        <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-slate-600 dark:text-blue-100/80">
           <span className="h-2 w-2 rounded-full bg-slate-400" />
           <span className="tabular-nums">{fleetSummary.stopped}</span> {t('stopped', 'tigil')}
         </span>
         {fleetSummary.overspeed > 0 && (
           <>
-            <span className="text-slate-300 dark:text-slate-700">·</span>
+            <span className="text-slate-300 dark:text-[#1E3A5F]">·</span>
             <span className="inline-flex shrink-0 items-center gap-1.5 font-bold text-red-700 dark:text-red-400">
               <span className="h-2 w-2 animate-pulse rounded-full bg-red-600" />
               <span className="tabular-nums">{fleetSummary.overspeed}</span> {t('fast', 'mabilis')}
             </span>
           </>
         )}
-        <span className="hidden text-slate-300 sm:inline dark:text-slate-700">|</span>
-        <span className="inline-flex shrink-0 items-center gap-1 font-medium text-slate-600 dark:text-slate-300">
-          <Gauge className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
-          <strong className="tabular-nums text-slate-900 dark:text-slate-100">{fleetSummary.avgSpeed.toFixed(1)}</strong> km/h
+        <span className="hidden text-slate-300 sm:inline dark:text-[#1E3A5F]">|</span>
+        <span className="inline-flex shrink-0 items-center gap-1 font-medium text-slate-600 dark:text-blue-100/80">
+          <Gauge className="h-3.5 w-3.5 text-[#0A2540] dark:text-[#FACC15]" />
+          <strong className="tabular-nums text-[#0A2540] dark:text-slate-100">{fleetSummary.avgSpeed.toFixed(1)}</strong> km/h
         </span>
-        <span className="inline-flex shrink-0 items-center gap-1 font-medium text-slate-600 dark:text-slate-300">
-          <Users className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-          <strong className="tabular-nums text-slate-900 dark:text-slate-100">{fleetSummary.onboard}/{fleetSummary.totalCap}</strong>
+        <span className="inline-flex shrink-0 items-center gap-1 font-medium text-slate-600 dark:text-blue-100/80">
+          <Users className="h-3.5 w-3.5 text-[#1E3A8A] dark:text-[#FACC15]" />
+          <strong className="tabular-nums text-[#0A2540] dark:text-slate-100">{fleetSummary.onboard}/{fleetSummary.totalCap}</strong>
           <span className="tabular-nums text-slate-400">({fleetSummary.loadPct}%)</span>
         </span>
         {weather && (
-          <span className="ml-auto hidden shrink-0 rounded-full bg-[#F7F5FC] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-700 md:inline-flex dark:bg-[#0B0914] dark:text-slate-200">
+          <span className="ml-auto hidden shrink-0 rounded-full bg-[#F4F7FC] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#0A2540] md:inline-flex dark:bg-[#081529] dark:text-blue-100">
             {Math.round(weather.tempC)}°C · {weather.conditionLabel}
           </span>
         )}
@@ -329,7 +329,7 @@ export function LiveFleetMapPage({
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_372px]">
         <div className="relative flex flex-col gap-3 md:block">
-          <div className="relative h-[52dvh] min-h-[340px] rounded-2xl border border-violet-200/70 bg-white shadow-sm sm:h-[520px] xl:h-[calc(100vh-286px)] xl:min-h-[520px] dark:border-violet-500/20 dark:bg-[#110E1E]">
+          <div className="relative h-[52dvh] min-h-[340px] rounded-2xl border border-[#0A2540]/12 bg-white shadow-sm sm:h-[520px] xl:h-[calc(100vh-286px)] xl:min-h-[520px] dark:border-[#1E3A5F] dark:bg-[#0C1D36]">
             <FleetMapCanvas
               isActive={isActive}
               routes={routes}
@@ -349,18 +349,18 @@ export function LiveFleetMapPage({
             <div className="pointer-events-none absolute top-3 left-3 right-14 z-10 flex flex-wrap items-center gap-1.5 sm:gap-2">
               <div
                 aria-label={t('Speed legend', 'Kulay ng bilis')}
-                className="pointer-events-auto flex items-center gap-2 rounded-xl border border-violet-200/70 bg-white/92 px-2.5 py-1.5 text-[10px] font-bold tabular-nums shadow-sm backdrop-blur-xl sm:text-[11px] dark:border-violet-500/25 dark:bg-[#110E1E]/92"
+                className="pointer-events-auto flex items-center gap-2 rounded-xl border border-[#0A2540]/12 bg-white/95 px-2.5 py-1.5 text-[10px] font-bold tabular-nums shadow-sm backdrop-blur-xl sm:text-[11px] dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95"
               >
-                <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300" title={t('Stopped', 'Tigil')}>
+                <span className="inline-flex items-center gap-1 text-slate-600 dark:text-blue-100/80" title={t('Stopped', 'Tigil')}>
                   <span className="h-2.5 w-2.5 rounded-full bg-slate-500" />
                   0
                 </span>
-                <span className="inline-flex items-center gap-1 text-violet-700 dark:text-violet-300">
-                  <span className="h-2.5 w-2.5 rounded-full bg-violet-600" />
+                <span className="inline-flex items-center gap-1 text-[#0A2540] dark:text-blue-200">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#0A2540] dark:bg-[#3B82F6]" />
                   &lt;{SPEED_WARN_KPH}
                 </span>
-                <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
-                  <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                <span className="inline-flex items-center gap-1 text-[#854D0E] dark:text-[#FACC15]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#FACC15]" />
                   {SPEED_WARN_KPH}–{OPERATOR_SPEED_CAP_KPH}
                 </span>
                 <span className="inline-flex items-center gap-1 text-red-700 dark:text-red-400">
@@ -375,9 +375,9 @@ export function LiveFleetMapPage({
                   setFollowId(null);
                   setFitFleetSignal((n) => n + 1);
                 }}
-                className="pointer-events-auto inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl border border-violet-200/70 bg-white/92 px-3 text-[11px] font-semibold text-slate-800 shadow-sm backdrop-blur-xl transition-all hover:bg-violet-50 active:scale-[0.97] dark:border-violet-500/25 dark:bg-[#110E1E]/92 dark:text-slate-100"
+                className="pointer-events-auto inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl border border-[#0A2540]/12 bg-white/95 px-3 text-[11px] font-semibold text-[#0A2540] shadow-sm backdrop-blur-xl transition-all hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95 dark:text-slate-100 dark:hover:bg-[#102647]"
               >
-                <Maximize2 className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+                <Maximize2 className="h-3.5 w-3.5 text-[#0A2540] dark:text-[#FACC15]" />
                 <span>{t('Fit', 'Lahat')}</span>
               </button>
 
@@ -388,8 +388,8 @@ export function LiveFleetMapPage({
                 className={cx(
                   'pointer-events-auto inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl border px-3 text-[11px] font-semibold shadow-sm backdrop-blur-xl transition-all active:scale-[0.97]',
                   showTrails
-                    ? 'border-violet-300 bg-violet-50/95 text-violet-800 dark:border-violet-600 dark:bg-violet-950/90 dark:text-violet-200'
-                    : 'border-violet-200/70 bg-white/92 text-slate-700 dark:border-violet-500/25 dark:bg-[#110E1E]/92 dark:text-slate-300',
+                    ? 'border-[#0A2540] bg-[#0A2540] text-white dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540]'
+                    : 'border-[#0A2540]/12 bg-white/95 text-[#0A2540] dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95 dark:text-blue-100',
                 )}
               >
                 <Route className="h-3.5 w-3.5" />
@@ -404,8 +404,8 @@ export function LiveFleetMapPage({
                   className={cx(
                     'pointer-events-auto inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl border px-3 text-[11px] font-bold shadow-sm backdrop-blur-xl transition-all active:scale-[0.97]',
                     isDemoActive
-                      ? 'border-violet-600 bg-violet-600 text-white shadow-violet-600/35 hover:bg-violet-700'
-                      : 'border-violet-300/90 bg-white/92 text-violet-700 hover:bg-violet-50 dark:border-violet-500/40 dark:bg-[#110E1E]/92 dark:text-violet-300',
+                      ? 'border-[#0A2540] bg-[#0A2540] text-[#FACC15] hover:bg-[#103466] dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]'
+                      : 'border-[#0A2540]/20 bg-white/95 text-[#0A2540] hover:bg-[#EBF2FF] dark:border-[#FACC15]/50 dark:bg-[#0C1D36]/95 dark:text-[#FACC15]',
                   )}
                 >
                   {isDemoActive ? <X className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
@@ -424,7 +424,7 @@ export function LiveFleetMapPage({
 
           {/* Life360 Driver Inspector Card: stacked below map on phones, floating bottom-left on md+ */}
           {selectedVehicle && (
-            <div className="rounded-2xl border border-violet-200/80 bg-white/95 p-4 shadow-xl backdrop-blur-xl md:absolute md:bottom-3 md:left-3 md:right-3 md:z-20 md:max-h-[65%] md:max-w-md md:overflow-y-auto md:shadow-2xl dark:border-violet-500/25 dark:bg-[#110E1E]/95">
+            <div className="rounded-2xl border border-[#0A2540]/12 bg-white/95 p-4 shadow-xl backdrop-blur-xl md:absolute md:bottom-3 md:left-3 md:right-3 md:z-20 md:max-h-[65%] md:max-w-md md:overflow-y-auto md:shadow-2xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95">
               <Life360DriverCard
                 vehicle={selectedVehicle}
                 stops={stops}
@@ -451,14 +451,14 @@ export function LiveFleetMapPage({
         </div>
 
         {/* Right-hand Life360 Circle Cards Active Drivers Roster */}
-        <aside className="flex max-h-[580px] flex-col rounded-2xl border border-violet-200/70 bg-white shadow-sm dark:border-violet-500/20 dark:bg-[#110E1E] xl:max-h-[calc(100vh-270px)] xl:min-h-[540px]">
-          <div className="space-y-2.5 border-b border-violet-100/80 p-3 dark:border-violet-500/15">
+        <aside className="flex max-h-[580px] flex-col rounded-2xl border border-[#0A2540]/12 bg-white shadow-sm dark:border-[#1E3A5F] dark:bg-[#0C1D36] xl:max-h-[calc(100vh-270px)] xl:min-h-[540px]">
+          <div className="space-y-2.5 border-b border-[#0A2540]/10 p-3 dark:border-[#1E3A5F]">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
-                <Radio className={cx('h-4 w-4', isDemoActive ? 'text-violet-600 dark:text-violet-400' : 'text-emerald-500')} />
+              <h2 className="flex items-center gap-2 text-sm font-bold text-[#0A2540] dark:text-slate-100">
+                <Radio className={cx('h-4 w-4', isDemoActive ? 'text-[#0A2540] dark:text-[#FACC15]' : 'text-emerald-500')} />
                 <span>{t('Active Drivers', 'Mga Drayber')}</span>
               </h2>
-              <Badge tone={isDemoActive ? 'violet' : vehicles.length > 0 ? 'green' : 'neutral'} className="tabular-nums">
+              <Badge tone={isDemoActive ? 'navy' : vehicles.length > 0 ? 'green' : 'neutral'} className="tabular-nums">
                 {isDemoActive ? `${displayVehicles.length} demo` : `${vehicles.length} live`}
               </Badge>
             </div>
@@ -470,7 +470,7 @@ export function LiveFleetMapPage({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t('Search driver, unit…', 'Hanapin drayber, yunit…')}
-                className="min-h-10 w-full rounded-xl border border-violet-200/70 bg-[#F7F5FC] pr-3 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-violet-600 focus:bg-white focus:outline-none dark:border-violet-500/20 dark:bg-[#0B0914] dark:text-slate-100"
+                className="min-h-10 w-full rounded-xl border border-[#0A2540]/15 bg-[#F4F7FC] pr-3 pl-9 text-xs text-[#0A2540] placeholder:text-slate-400 focus:border-[#0A2540] focus:bg-white focus:outline-none dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:focus:border-[#FACC15]"
               />
             </div>
 
@@ -485,8 +485,8 @@ export function LiveFleetMapPage({
                     className={cx(
                       'min-h-9 shrink-0 touch-manipulation whitespace-nowrap rounded-full px-3 text-[11px] font-semibold transition-all active:scale-[0.97]',
                       active
-                        ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/25'
-                        : 'bg-[#F7F5FC] text-slate-600 hover:bg-violet-100/70 dark:bg-[#0B0914] dark:text-slate-300 dark:hover:bg-violet-500/15',
+                        ? 'bg-[#0A2540] text-white shadow-sm dark:bg-[#FACC15] dark:text-[#0A2540]'
+                        : 'bg-[#F4F7FC] text-[#0A2540]/80 hover:bg-[#EBF2FF] dark:bg-[#081529] dark:text-blue-200/80 dark:hover:bg-[#102647]',
                     )}
                   >
                     {chip.label}
@@ -499,10 +499,10 @@ export function LiveFleetMapPage({
           <div className="flex-1 space-y-2 overflow-y-auto p-2.5">
             {filteredRoster.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-3 px-4 py-10 text-center">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EBF2FF] text-[#0A2540] dark:bg-[#FACC15]/15 dark:text-[#FACC15]">
                   <Radio className="h-5 w-5" />
                 </span>
-                <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+                <p className="text-sm font-semibold text-slate-600 dark:text-blue-100/80">
                   {displayVehicles.length === 0
                     ? t('No live units', 'Walang live na yunit')
                     : t('No matches', 'Walang tugma')}
@@ -511,7 +511,7 @@ export function LiveFleetMapPage({
                   <button
                     type="button"
                     onClick={handleToggleDemo}
-                    className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl bg-violet-600 px-4 text-xs font-bold text-white shadow-md shadow-violet-600/30 transition-all hover:bg-violet-700 active:scale-[0.97]"
+                    className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl bg-[#0A2540] px-4 text-xs font-bold text-white shadow-md shadow-[#0A2540]/25 transition-all hover:bg-[#103466] active:scale-[0.97] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
                   >
                     <Sparkles className="h-4 w-4" />
                     <span>{t('Preview Demo', 'Preview Demo')}</span>
@@ -534,8 +534,8 @@ export function LiveFleetMapPage({
                     className={cx(
                       'flex items-stretch gap-2 rounded-2xl border p-2.5 transition-all',
                       active
-                        ? 'border-violet-400/90 bg-violet-50/80 shadow-sm dark:border-violet-500/50 dark:bg-violet-500/12'
-                        : 'border-violet-100/90 bg-[#F7F5FC]/60 hover:border-violet-200 hover:bg-violet-50/40 dark:border-violet-500/15 dark:bg-[#0B0914]/55 dark:hover:border-violet-500/30',
+                        ? 'border-[#0A2540]/60 bg-[#EBF2FF]/90 shadow-sm dark:border-[#FACC15]/60 dark:bg-[#102647]'
+                        : 'border-[#0A2540]/10 bg-[#F4F7FC]/70 hover:border-[#0A2540]/25 hover:bg-[#EBF2FF]/50 dark:border-[#1E3A5F] dark:bg-[#081529]/70 dark:hover:border-[#FACC15]/35',
                     )}
                   >
                     <button
@@ -550,7 +550,7 @@ export function LiveFleetMapPage({
                         )}
                         <span
                           className={cx(
-                            'relative flex h-11 w-11 items-center justify-center rounded-full border-2 border-white text-xs font-black tracking-tight shadow-md dark:border-[#110E1E]',
+                            'relative flex h-11 w-11 items-center justify-center rounded-full border-2 border-white text-xs font-black tracking-tight shadow-md dark:border-[#0C1D36]',
                             ROSTER_AVATAR_CLASS[v.speedState],
                           )}
                         >
@@ -560,18 +560,18 @@ export function LiveFleetMapPage({
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <p className="truncate text-sm font-bold text-slate-900 dark:text-slate-50">
+                          <p className="truncate text-sm font-bold text-[#0A2540] dark:text-slate-50">
                             {v.driver_name || v.body_number}
                           </p>
-                          {isDemo && <Badge tone="violet" className="px-1.5 py-0 text-[9px] font-extrabold uppercase">DEMO</Badge>}
-                          {isQa && <Badge tone="violet" className="px-1.5 py-0 text-[9px] font-extrabold">LAB</Badge>}
+                          {isDemo && <Badge tone="navy" className="px-1.5 py-0 text-[9px] font-extrabold uppercase">DEMO</Badge>}
+                          {isQa && <Badge tone="yellow" className="px-1.5 py-0 text-[9px] font-extrabold">LAB</Badge>}
                         </div>
-                        <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500 dark:text-blue-200/75">
                           {v.corridorPlaceLabel}
                         </p>
                         {/* Mini live speed bar (0..30 km/h with 20 km/h cap notch) */}
                         <div
-                          className="relative mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/90 dark:bg-slate-800"
+                          className="relative mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/90 dark:bg-[#061121]"
                           role="progressbar"
                           aria-label={t('Vehicle speed', 'Bilis ng sasakyan')}
                           aria-valuemin={0}
@@ -585,7 +585,7 @@ export function LiveFleetMapPage({
                           <span
                             aria-hidden="true"
                             title={`${OPERATOR_SPEED_CAP_KPH} km/h cap`}
-                            className="absolute inset-y-0 w-0.5 bg-slate-900/75 dark:bg-white/85"
+                            className="absolute inset-y-0 w-0.5 bg-[#0A2540]/75 dark:bg-white/85"
                             style={{ left: `${ROSTER_SPEED_CAP_NOTCH_PCT}%` }}
                           />
                         </div>
@@ -601,7 +601,7 @@ export function LiveFleetMapPage({
                       >
                         {speedLabel}
                       </span>
-                      <span className="text-[10px] font-semibold tabular-nums text-slate-500 dark:text-slate-400">
+                      <span className="text-[10px] font-semibold tabular-nums text-slate-500 dark:text-blue-200/70">
                         {v.passenger_count}/{v.max_capacity} · {formatLiveAge(v.recorded_at, Date.now(), lang)}
                       </span>
                       <button
@@ -614,8 +614,8 @@ export function LiveFleetMapPage({
                         className={cx(
                           'inline-flex min-h-7 touch-manipulation items-center gap-1 rounded-full px-2.5 text-[10px] font-bold transition-all active:scale-[0.96]',
                           isFollowing
-                            ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/25'
-                            : 'border border-violet-200 bg-white text-violet-700 hover:bg-violet-50 dark:border-violet-500/30 dark:bg-violet-950/50 dark:text-violet-300',
+                            ? 'bg-[#0A2540] text-white shadow-sm dark:bg-[#FACC15] dark:text-[#0A2540]'
+                            : 'border border-[#0A2540]/20 bg-white text-[#0A2540] hover:bg-[#EBF2FF] dark:border-[#FACC15]/40 dark:bg-[#081529] dark:text-[#FACC15] dark:hover:bg-[#102647]',
                         )}
                       >
                         <LocateFixed className="h-3 w-3 shrink-0" />

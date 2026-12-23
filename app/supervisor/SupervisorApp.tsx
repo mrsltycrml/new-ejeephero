@@ -306,7 +306,7 @@ export function SupervisorApp() {
   }
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="flex min-h-screen bg-[#F4F7FC] text-[#0A2540] dark:bg-[#061121] dark:text-slate-100">
       <div className="no-print">
         <SupervisorSidebar
           activePage={activePage}
@@ -398,14 +398,14 @@ export function SupervisorApp() {
         {/* Mobile bottom navigation bar (< lg); desktop uses left sidebar */}
         <nav
           aria-label={t('Supervisor mobile navigation', 'Nabigasyon ng superbisor sa mobile')}
-          className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/90 bg-white/95 backdrop-blur-xl lg:hidden dark:border-slate-800 dark:bg-slate-950/95"
+          className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-[#0A2540]/12 bg-white/95 backdrop-blur-xl lg:hidden dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95"
           style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
         >
           <div className="mx-auto grid max-w-md grid-cols-4 gap-1 px-2 py-1.5">
             {[
-              { id: 'map' as const, label: t('Live Map', 'Mapa'), icon: MapIcon, badge: counts.activeUnits || undefined, tone: 'bg-blue-600' },
-              { id: 'incidents' as const, label: 'SOS', icon: ShieldAlert, badge: counts.openIncidents || undefined, tone: 'bg-red-600' },
-              { id: 'compliance' as const, label: t('Logs', 'Log'), icon: Gauge, badge: counts.pendingViolations || undefined, tone: 'bg-amber-500 text-slate-950' },
+              { id: 'map' as const, label: t('Live Map', 'Mapa'), icon: MapIcon, badge: counts.activeUnits || undefined, tone: 'bg-[#0A2540] text-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540]' },
+              { id: 'incidents' as const, label: 'SOS', icon: ShieldAlert, badge: counts.openIncidents || undefined, tone: 'bg-red-600 text-white' },
+              { id: 'compliance' as const, label: t('Logs', 'Log'), icon: Gauge, badge: counts.pendingViolations || undefined, tone: 'bg-[#FACC15] text-[#0A2540]' },
             ].map(({ id, label, icon: Icon, badge, tone }) => {
               const active = activePage === id;
               return (
@@ -416,14 +416,14 @@ export function SupervisorApp() {
                   onClick={() => setActivePage(id)}
                   className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1 text-[11px] font-semibold transition active:scale-[0.96] ${
                     active
-                      ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300'
-                      : 'text-slate-500 hover:bg-slate-100/70 dark:text-slate-400 dark:hover:bg-slate-900'
+                      ? 'bg-[#EBF2FF] text-[#0A2540] dark:bg-[#FACC15]/15 dark:text-[#FACC15]'
+                      : 'text-slate-500 hover:bg-[#EBF2FF]/60 dark:text-blue-200/75 dark:hover:bg-[#102647]'
                   }`}
                 >
                   <Icon className="h-5 w-5" aria-hidden="true" />
                   <span>{label}</span>
                   {badge !== undefined && (
-                    <span className={`absolute top-1 right-2.5 min-w-4 rounded-full px-1 text-center text-[9px] font-bold leading-4 text-white tabular-nums ${tone}`}>
+                    <span className={`absolute top-1 right-2.5 min-w-4 rounded-full px-1 text-center text-[9px] font-bold leading-4 tabular-nums ${tone}`}>
                       {badge}
                     </span>
                   )}
@@ -433,7 +433,7 @@ export function SupervisorApp() {
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1 text-[11px] font-semibold text-slate-500 transition hover:bg-slate-100/70 active:scale-[0.96] dark:text-slate-400 dark:hover:bg-slate-900"
+              className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1 text-[11px] font-semibold text-slate-500 transition hover:bg-[#EBF2FF]/60 active:scale-[0.96] dark:text-blue-200/75 dark:hover:bg-[#102647]"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
               <span>{t('Menu', 'Menu')}</span>
@@ -504,19 +504,19 @@ export function SupervisorApp() {
           onClick={() => setShortcutsOpen(false)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            className="w-full max-w-sm rounded-2xl border border-[#0A2540]/12 bg-white p-5 shadow-2xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
-              <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-slate-50">
-                <Keyboard className="h-4 w-4 text-[#0066CC] dark:text-blue-400" />
+            <div className="flex items-center justify-between gap-2 border-b border-[#0A2540]/10 pb-3 dark:border-[#1E3A5F]">
+              <div className="flex items-center gap-2 font-bold text-[#0A2540] dark:text-slate-50">
+                <Keyboard className="h-4 w-4 text-[#0A2540] dark:text-[#FACC15]" />
                 <span>{t('Keyboard Shortcuts', 'Mga Keyboard Shortcut')}</span>
               </div>
               <button
                 type="button"
                 aria-label={t('Close shortcuts', 'Isara')}
                 onClick={() => setShortcutsOpen(false)}
-                className="rounded-full p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded-full p-1 text-slate-400 hover:bg-[#EBF2FF] hover:text-[#0A2540] dark:hover:bg-[#102647] dark:hover:text-[#FACC15]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -531,9 +531,9 @@ export function SupervisorApp() {
                 ['?', t('Toggle this shortcuts guide', 'Buksan/isara ang gabay')],
               ].map(([key, desc]) => (
                 <div key={key} className="flex items-center justify-between gap-3">
-                  <dt className="text-slate-600 dark:text-slate-300">{desc}</dt>
+                  <dt className="text-slate-600 dark:text-blue-200/80">{desc}</dt>
                   <dd>
-                    <kbd className="rounded-md border border-slate-300 bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+                    <kbd className="rounded-md border border-[#0A2540]/20 bg-[#F4F7FC] px-2 py-0.5 font-mono text-[11px] font-bold text-[#0A2540] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-[#FACC15]">
                       {key}
                     </kbd>
                   </dd>

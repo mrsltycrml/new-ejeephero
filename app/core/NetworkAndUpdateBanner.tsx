@@ -134,14 +134,14 @@ export function NetworkAndUpdateBanner() {
       {waitingWorker && !dismissedUpdate && (
         <div
           role="alert"
-          className="pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-violet-300/80 bg-violet-600/95 py-1 pr-1 pl-3.5 text-xs font-bold text-white shadow-xl backdrop-blur-xl"
+          className="pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#FACC15]/80 bg-[#0A2540]/95 py-1 pr-1 pl-3.5 text-xs font-bold text-white shadow-xl backdrop-blur-xl dark:bg-[#0C1D36]/95"
         >
-          <RefreshCw className="h-3.5 w-3.5 shrink-0" />
+          <RefreshCw className="h-3.5 w-3.5 shrink-0 text-[#FACC15]" />
           <span>{t('Update ready', 'May update')}</span>
           <button
             type="button"
             onClick={handleReloadToUpdate}
-            className="ml-1 inline-flex min-h-11 items-center justify-center rounded-full bg-white px-3.5 text-xs font-extrabold text-violet-700 transition active:scale-[0.97] hover:bg-violet-50"
+            className="ml-1 inline-flex min-h-11 items-center justify-center rounded-full bg-[#FACC15] px-3.5 text-xs font-extrabold text-[#0A2540] transition active:scale-[0.97] hover:bg-[#FDE047]"
           >
             {t('Reload', 'I-reload')}
           </button>
@@ -149,7 +149,7 @@ export function NetworkAndUpdateBanner() {
             type="button"
             aria-label={t('Dismiss', 'Isara')}
             onClick={() => setDismissedUpdate(true)}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-violet-100 transition active:scale-[0.97] hover:bg-violet-500"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-blue-100 transition active:scale-[0.97] hover:bg-[#103466]"
           >
             <X className="h-4 w-4" />
           </button>

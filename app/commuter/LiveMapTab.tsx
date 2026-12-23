@@ -23,6 +23,11 @@ import {
   type ArrivalWatchEvaluation,
 } from '../core/arrivalAlerts';
 import { buildDemoFleetVehicles, isDemoVehicleId } from '../core/demoFleet';
+import {
+  LIFE360_FOLLOW_DURATION_MS,
+  computeCommuterMapPadding,
+  life360CubicEaseOut,
+} from '../core/mapViewport';
 import { normalizeDisplayStopNumber } from '../core/liveTracking';
 import { computeVehicleEtaMinutes, haversineMeters } from '../core/transitMath';
 import {
@@ -87,6 +92,8 @@ export function LiveMapTab({
   const { isDark } = useTheme();
   const { lang, t } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const sheetBoxRef = useRef<HTMLDivElement | null>(null);
+  const lastMeasuredSheetHeightRef = useRef<number>(0);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const stopMarkersRef = useRef<maplibregl.Marker[]>([]);
   const userMarkerRef = useRef<maplibregl.Marker | null>(null);
@@ -94,6 +101,7 @@ export function LiveMapTab({
   const currentStyleRef = useRef<string>(isDark ? DARK_STYLE_URL : LIGHT_STYLE_URL);
   const hasFittedInitialRef = useRef(false);
   const lastFollowCoordRef = useRef<string | null>(null);
+  const lastFollowLayoutKeyRef = useRef<string>('');
   const pendingDeepLinkUnitRef = useRef<string | null>(
     typeof window !== 'undefined' ? parseUnitQueryParam(window.location.search) : null,
   );
@@ -102,6 +110,8 @@ export function LiveMapTab({
   const [styleSeq, setStyleSeq] = useState(0);
   const [fallbackMode, setFallbackMode] = useState(() => !hasWebGlSupport());
   const [sheetExpanded, setSheetExpanded] = useState(false);
+  const [sheetLayoutSeq, setSheetLayoutSeq] = useState(0);
+  const [selectFocusSeq, setSelectFocusSeq] = useState(0);
   const [demoMode, setDemoMode] = useState(false);
   const [demoVehicles, setDemoVehicles] = useState<TrackedVehicleTelemetry[]>([]);
   const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
@@ -181,6 +191,65 @@ export function LiveMapTab({
     }
   }, [displayedVehicles, isDemoActive, demoVehicles.length, selectedVehicleId]);
 
+  const overlayBasePx = 72 + topBannerCount * 52;
+  const secondaryOffsetPx =
+    overlayBasePx + (isDemoActive ? 46 : 0) + (deepLinkNotice ? 52 : 0) + (triggeredAlert ? 56 : 0);
+
+  // Measure the live bottom sheet occlusion whenever it mounts or resizes (e.g. Details toggle).
+  useEffect(() => {
+    const el = sheetBoxRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const record = () => {
+      const container = containerRef.current;
+      const box = sheetBoxRef.current;
+      if (!container || !box) return;
+      const cRect = container.getBoundingClientRect();
+      const sRect = box.getBoundingClientRect();
+      const occlusion = Math.max(0, Math.round(cRect.bottom - sRect.top));
+      if (Math.abs(occlusion - lastMeasuredSheetHeightRef.current) > 12) {
+        lastMeasuredSheetHeightRef.current = occlusion;
+        setSheetLayoutSeq((n) => n + 1);
+      }
+    };
+    const ro = new ResizeObserver(record);
+    ro.observe(el);
+    const raf = requestAnimationFrame(record);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [Boolean(selectedVehicle), sheetExpanded]);
+
+  const getCameraPadding = useCallback(
+    (expectDriverCard?: boolean) => {
+      const container = containerRef.current;
+      const h = container ? container.getBoundingClientRect().height : window.innerHeight || 844;
+      const sheet = sheetBoxRef.current;
+      let bottomOcclusion: number;
+      if (expectDriverCard) {
+        if (sheet && selectedVehicleId) {
+          const cBottom = container?.getBoundingClientRect().bottom ?? h;
+          bottomOcclusion = Math.max(0, cBottom - sheet.getBoundingClientRect().top);
+        } else {
+          bottomOcclusion = Math.round(h * 0.5);
+        }
+      } else if (sheet) {
+        const cBottom = container?.getBoundingClientRect().bottom ?? h;
+        bottomOcclusion = Math.max(0, cBottom - sheet.getBoundingClientRect().top);
+      } else {
+        bottomOcclusion = 230;
+      }
+      const topOverlayHeight =
+        overlayBasePx + (isDemoActive ? 44 : 0) + (deepLinkNotice ? 48 : 0) + (triggeredAlert ? 52 : 0);
+      return computeCommuterMapPadding({
+        viewportHeight: h,
+        topOverlayHeight,
+        bottomSheetOcclusion: bottomOcclusion,
+      });
+    },
+    [selectedVehicleId, overlayBasePx, isDemoActive, deepLinkNotice, triggeredAlert],
+  );
+
   // Honor ?unit=BODY deep links strictly against REAL live vehicles.
   useEffect(() => {
     const targetUnit = pendingDeepLinkUnitRef.current;
@@ -194,10 +263,14 @@ export function LiveMapTab({
       setSelectedVehicleId(match.id);
       setFollowVehicleId(match.id);
       setSheetExpanded(true);
-      mapRef.current?.flyTo({
-        center: [match.longitude, match.latitude],
-        zoom: 16,
-        duration: 700,
+      setSelectFocusSeq((n) => n + 1);
+      requestAnimationFrame(() => {
+        mapRef.current?.flyTo({
+          center: [match.longitude, match.latitude],
+          zoom: 16,
+          padding: getCameraPadding(true),
+          duration: 700,
+        });
       });
       return;
     }
@@ -210,7 +283,7 @@ export function LiveMapTab({
         ),
       );
     }
-  }, [vehicles, loadingFleet, t]);
+  }, [vehicles, loadingFleet, t, getCameraPadding]);
 
   // Evaluate armed boarding/drop-off alarm strictly against REAL live vehicles (never demo).
   useEffect(() => {
@@ -246,25 +319,47 @@ export function LiveMapTab({
   const handleSelectVehicle = useCallback((v: TrackedVehicleTelemetry) => {
     setSelectedVehicleId(v.id);
     setSheetExpanded(true);
-    mapRef.current?.easeTo({
-      center: [v.longitude, v.latitude],
-      zoom: Math.max(mapRef.current.getZoom(), 15.6),
-      duration: 600,
-    });
+    setSelectFocusSeq((n) => n + 1);
   }, []);
 
-  const handleSelectStop = useCallback((stop: StopRecord) => {
-    setSelectedStopId(stop.id);
-    setSelectedVehicleId(null);
-    setFollowVehicleId(null);
-    lastFollowCoordRef.current = null;
-    setSheetExpanded(true);
-    mapRef.current?.flyTo({
-      center: [stop.longitude, stop.latitude],
-      zoom: Math.max(mapRef.current.getZoom(), 15.5),
-      duration: 600,
+  // Re-center selected vehicle after the Life360DriverCard mounts so padding reflects its real height.
+  useEffect(() => {
+    if (selectFocusSeq === 0 || !selectedVehicleId) return;
+    const target = displayedVehicles.find((v) => v.id === selectedVehicleId);
+    if (!target) return;
+    const raf = requestAnimationFrame(() => {
+      const map = mapRef.current;
+      if (!map) return;
+      map.easeTo({
+        center: [target.longitude, target.latitude],
+        zoom: Math.max(map.getZoom(), 15.6),
+        padding: getCameraPadding(true),
+        duration: 550,
+      });
     });
-  }, []);
+    return () => cancelAnimationFrame(raf);
+  }, [selectFocusSeq]);
+
+  const handleSelectStop = useCallback(
+    (stop: StopRecord) => {
+      setSelectedStopId(stop.id);
+      setSelectedVehicleId(null);
+      setFollowVehicleId(null);
+      lastFollowCoordRef.current = null;
+      setSheetExpanded(true);
+      requestAnimationFrame(() => {
+        const map = mapRef.current;
+        if (!map) return;
+        map.flyTo({
+          center: [stop.longitude, stop.latitude],
+          zoom: Math.max(map.getZoom(), 15.5),
+          padding: getCameraPadding(false),
+          duration: 600,
+        });
+      });
+    },
+    [getCameraPadding],
+  );
 
   const handleCancelArrivalAlert = useCallback(() => {
     setArrivalWatch(null);
@@ -323,12 +418,13 @@ export function LiveMapTab({
       count += 1;
     });
     if (count < 2) return;
+    const pad = getCameraPadding(false);
     map.fitBounds(bounds, {
-      padding: { top: 86, bottom: 245, left: 40, right: 68 },
+      padding: { top: pad.top, bottom: pad.bottom, left: 40, right: 76 },
       maxZoom: 14.5,
       duration: 650,
     });
-  }, [orderedStops, routeCoords]);
+  }, [orderedStops, routeCoords, getCameraPadding]);
 
   const handleToggleDemo = useCallback(() => {
     if (vehicles.length > 0) return;
@@ -348,14 +444,15 @@ export function LiveMapTab({
       const bounds = new maplibregl.LngLatBounds();
       preview.forEach((v) => bounds.extend([v.longitude, v.latitude]));
       if (preview.length >= 2) {
+        const pad = getCameraPadding(false);
         map.fitBounds(bounds, {
-          padding: { top: 112, bottom: 255, left: 56, right: 72 },
+          padding: { top: Math.max(pad.top, 120), bottom: pad.bottom, left: 56, right: 78 },
           maxZoom: 15.2,
           duration: 700,
         });
       }
     }
-  }, [vehicles.length, isDemoActive, routeCoords, orderedStops]);
+  }, [vehicles.length, isDemoActive, routeCoords, orderedStops, getCameraPadding]);
 
   const selectVehicleRef = useRef(handleSelectVehicle);
   selectVehicleRef.current = handleSelectVehicle;
@@ -442,7 +539,7 @@ export function LiveMapTab({
     map.setStyle(nextStyle);
   }, [isDark]);
 
-  // Route 1 polyline layer — Life360 Royal Violet with soft lavender casing
+  // Route 1 polyline layer — Dark Blue on Light map, Transit Yellow on Dark map
   useEffect(() => {
     const map = mapRef.current;
     if (!map || styleSeq === 0 || routeCoords.length < 2) return;
@@ -454,7 +551,8 @@ export function LiveMapTab({
         coordinates: routeCoords.map((p) => [p.longitude, p.latitude]),
       },
     };
-    const casingColor = isDark ? '#4C1D95' : '#EDE9FE';
+    const casingColor = isDark ? '#0A2540' : '#FFFFFF';
+    const strokeColor = isDark ? '#FACC15' : '#0F2D5C';
     try {
       const existing = map.getSource('route1-line') as maplibregl.GeoJSONSource | undefined;
       if (existing) {
@@ -463,7 +561,7 @@ export function LiveMapTab({
           map.setPaintProperty('route1-casing', 'line-color', casingColor);
         }
         if (map.getLayer('route1-stroke')) {
-          map.setPaintProperty('route1-stroke', 'line-color', '#7C3AED');
+          map.setPaintProperty('route1-stroke', 'line-color', strokeColor);
         }
       } else {
         map.addSource('route1-line', { type: 'geojson', data: geojson });
@@ -472,14 +570,14 @@ export function LiveMapTab({
           type: 'line',
           source: 'route1-line',
           layout: { 'line-join': 'round', 'line-cap': 'round' },
-          paint: { 'line-color': casingColor, 'line-width': 8, 'line-opacity': 0.94 },
+          paint: { 'line-color': casingColor, 'line-width': 8.5, 'line-opacity': 0.94 },
         });
         map.addLayer({
           id: 'route1-stroke',
           type: 'line',
           source: 'route1-line',
           layout: { 'line-join': 'round', 'line-cap': 'round' },
-          paint: { 'line-color': '#7C3AED', 'line-width': 4.5, 'line-opacity': 0.98 },
+          paint: { 'line-color': strokeColor, 'line-width': isDark ? 4.5 : 5, 'line-opacity': 0.98 },
         });
       }
     } catch {
@@ -499,8 +597,8 @@ export function LiveMapTab({
     const map = mapRef.current;
     if (!map || styleSeq === 0) return;
     syncVehicleTrailLayers(map, displayedVehicles, selectedVehicleId, showTrails);
-    syncAccuracyCircleLayer(map, selectedVehicle);
-  }, [styleSeq, trailLayerSig, selectedVehicleId, showTrails]);
+    syncAccuracyCircleLayer(map, selectedVehicle, isDark);
+  }, [styleSeq, trailLayerSig, selectedVehicleId, showTrails, isDark]);
 
   // Smooth animated Life360 vehicle markers
   useEffect(() => {
@@ -508,25 +606,33 @@ export function LiveMapTab({
     markerEngineRef.current.sync(displayedVehicles, selectedVehicleId);
   }, [displayedVehicles, selectedVehicleId]);
 
-  // Camera follow lock — pan only when followed vehicle coordinates move so user zoom stays respected.
+  // Camera follow lock — pan with measured padding so the driver sits centered above the card
+  // while respecting user zoom on subsequent ticks.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !followVehicleId) {
       lastFollowCoordRef.current = null;
+      lastFollowLayoutKeyRef.current = '';
       return;
     }
     const target = displayedVehicles.find((v) => v.id === followVehicleId);
     if (!target) return;
     const coordKey = `${target.id}:${target.latitude.toFixed(6)}:${target.longitude.toFixed(6)}`;
-    if (lastFollowCoordRef.current === coordKey) return;
+    const layoutKey = `${sheetLayoutSeq}:${topBannerCount}:${isDemoActive ? 1 : 0}`;
+    if (lastFollowCoordRef.current === coordKey && lastFollowLayoutKeyRef.current === layoutKey) {
+      return;
+    }
     const isInitialLock = !lastFollowCoordRef.current?.startsWith(`${target.id}:`);
     lastFollowCoordRef.current = coordKey;
+    lastFollowLayoutKeyRef.current = layoutKey;
     map.easeTo({
       center: [target.longitude, target.latitude],
       zoom: isInitialLock ? Math.max(map.getZoom(), 15.8) : map.getZoom(),
-      duration: 650,
+      padding: getCameraPadding(true),
+      duration: LIFE360_FOLLOW_DURATION_MS,
+      easing: life360CubicEaseOut,
     });
-  }, [displayedVehicles, followVehicleId]);
+  }, [displayedVehicles, followVehicleId, sheetLayoutSeq, topBannerCount, isDemoActive, getCameraPadding]);
 
   // Designated stops pins (1-based display numbering)
   useEffect(() => {
@@ -542,10 +648,19 @@ export function LiveMapTab({
         setFollowVehicleId(null);
         lastFollowCoordRef.current = null;
         setSheetExpanded(true);
-        map.flyTo({ center: [stop.longitude, stop.latitude], zoom: Math.max(map.getZoom(), 15.5), duration: 600 });
+        requestAnimationFrame(() => {
+          map.flyTo({
+            center: [stop.longitude, stop.latitude],
+            zoom: Math.max(map.getZoom(), 15.5),
+            padding: getCameraPadding(false),
+            duration: 600,
+          });
+        });
       });
       stopMarkersRef.current.push(
-        new maplibregl.Marker({ element: el }).setLngLat([stop.longitude, stop.latitude]).addTo(map),
+        new maplibregl.Marker({ element: el, anchor: 'center' })
+          .setLngLat([stop.longitude, stop.latitude])
+          .addTo(map),
       );
     });
 
@@ -555,12 +670,12 @@ export function LiveMapTab({
       orderedStops.forEach((s) => bounds.extend([s.longitude, s.latitude]));
       routeCoords.forEach((p) => bounds.extend([p.longitude, p.latitude]));
       map.fitBounds(bounds, {
-        padding: { top: 86, bottom: 245, left: 40, right: 68 },
+        padding: { top: 88, bottom: 245, left: 40, right: 76 },
         maxZoom: 14.5,
         duration: 0,
       });
     }
-  }, [orderedStops, activeStop?.id, stops.length, routeCoords]);
+  }, [orderedStops, activeStop?.id, stops.length, routeCoords, getCameraPadding]);
 
   // Commuter blue dot
   useEffect(() => {
@@ -572,7 +687,7 @@ export function LiveMapTab({
       return;
     }
     if (!userMarkerRef.current) {
-      userMarkerRef.current = new maplibregl.Marker({ element: createUserDotEl() })
+      userMarkerRef.current = new maplibregl.Marker({ element: createUserDotEl(), anchor: 'center' })
         .setLngLat([gps.longitude, gps.latitude])
         .addTo(map);
     } else {
@@ -587,14 +702,22 @@ export function LiveMapTab({
     setFollowVehicleId(null);
     lastFollowCoordRef.current = null;
     setSheetExpanded(true);
-    mapRef.current.flyTo({ center: [focusStop.longitude, focusStop.latitude], zoom: 16.4, duration: 850 });
-  }, [focusStop, focusSeq]);
+    requestAnimationFrame(() => {
+      mapRef.current?.flyTo({
+        center: [focusStop.longitude, focusStop.latitude],
+        zoom: 16.4,
+        padding: getCameraPadding(false),
+        duration: 850,
+      });
+    });
+  }, [focusStop, focusSeq, getCameraPadding]);
 
   const handleFitFleet = () => {
     const map = mapRef.current;
     if (!map) return;
     setFollowVehicleId(null);
     lastFollowCoordRef.current = null;
+    const pad = getCameraPadding(Boolean(selectedVehicle));
     if (displayedVehicles.length === 0) {
       handleFitCorridor();
       return;
@@ -603,6 +726,7 @@ export function LiveMapTab({
       map.flyTo({
         center: [displayedVehicles[0].longitude, displayedVehicles[0].latitude],
         zoom: 15.8,
+        padding: pad,
         duration: 650,
       });
       return;
@@ -610,22 +734,19 @@ export function LiveMapTab({
     const bounds = new maplibregl.LngLatBounds();
     displayedVehicles.forEach((v) => bounds.extend([v.longitude, v.latitude]));
     map.fitBounds(bounds, {
-      padding: { top: 112, bottom: 280, left: 60, right: 96 },
+      padding: { top: Math.max(pad.top, 112), bottom: pad.bottom, left: 60, right: 96 },
       maxZoom: 15.5,
       duration: 700,
     });
   };
 
   const walkDistanceLabel = gps && activeStop ? formatMeters(haversineMeters(gps, activeStop)) : null;
-  const overlayBasePx = 72 + topBannerCount * 52;
-  const secondaryOffsetPx =
-    overlayBasePx + (isDemoActive ? 46 : 0) + (deepLinkNotice ? 52 : 0) + (triggeredAlert ? 56 : 0);
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#F7F5FC] dark:bg-[#0B0914]">
+    <div className="relative h-full w-full overflow-hidden bg-[#F4F7FC] dark:bg-[#061121]">
       {fallbackMode ? (
         <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center">
-          <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+          <p className="text-sm font-bold text-[#0A2540] dark:text-slate-100">
             {t('Map Unavailable', 'Walang Mapa')}
           </p>
           <p className="mt-1 text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400">
@@ -634,13 +755,13 @@ export function LiveMapTab({
           </p>
         </div>
       ) : (
-        <div ref={containerRef} className="h-full w-full" />
+        <div ref={containerRef} className="relative z-0 isolate h-full w-full" />
       )}
 
       {/* Subtle loading pill */}
       {(loadingCatalog || (!fallbackMode && styleSeq === 0)) && (
         <div
-          className="pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 rounded-full border border-white/80 bg-white/92 px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-lg backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/92 dark:text-slate-200"
+          className="pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 rounded-full border border-white/85 bg-white/95 px-3.5 py-1.5 text-xs font-bold text-[#0A2540] shadow-lg backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95 dark:text-slate-100"
           style={{ top: `calc(env(safe-area-inset-top, 0px) + ${overlayBasePx}px)` }}
         >
           {t('Loading…', 'Nilo-load…')}
@@ -660,6 +781,7 @@ export function LiveMapTab({
             mapRef.current?.flyTo({
               center: gps ? [gps.longitude, gps.latitude] : MAKATI_CENTER,
               zoom: gps ? 15.5 : 13.8,
+              padding: getCameraPadding(Boolean(selectedVehicle)),
               duration: 650,
             });
           }}
@@ -671,15 +793,15 @@ export function LiveMapTab({
                 ? t('GPS off, center on Route 1', 'Walang GPS, itutok sa Route 1')
                 : t('Center on Route 1', 'Itutok sa Route 1')
           }
-          className="flex h-11 w-11 items-center justify-center rounded-full border border-white/80 bg-white/92 text-slate-700 shadow-lg shadow-slate-900/14 backdrop-blur-xl transition active:scale-[0.95] hover:bg-white dark:border-slate-700/80 dark:bg-slate-900/92 dark:text-slate-100 dark:hover:bg-slate-800"
+          className="flex h-11 w-11 items-center justify-center rounded-full border border-white/85 bg-white/95 text-[#0A2540] shadow-lg shadow-[#0A2540]/16 backdrop-blur-xl transition active:scale-[0.95] hover:bg-white dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95 dark:text-white dark:hover:bg-[#102647]"
           style={{ touchAction: 'manipulation', userSelect: 'none' }}
         >
           <LocateFixed
             className={`h-5 w-5 ${
               gps
-                ? 'text-violet-600 dark:text-violet-400'
+                ? 'text-[#0A2540] dark:text-[#FACC15]'
                 : gpsPermission === 'denied'
-                  ? 'text-amber-500 dark:text-amber-400'
+                  ? 'text-amber-600 dark:text-amber-400'
                   : 'text-slate-500 dark:text-slate-400'
             }`}
             aria-hidden="true"
@@ -695,10 +817,10 @@ export function LiveMapTab({
               ? t('Fit all units', 'Ipakita lahat ng unit')
               : t('Fit Route 1', 'Ipakita ang Route 1')
           }
-          className="flex h-11 w-11 items-center justify-center rounded-full border border-white/80 bg-white/92 text-slate-700 shadow-lg shadow-slate-900/14 backdrop-blur-xl transition active:scale-[0.95] hover:bg-white dark:border-slate-700/80 dark:bg-slate-900/92 dark:text-slate-100 dark:hover:bg-slate-800"
+          className="flex h-11 w-11 items-center justify-center rounded-full border border-white/85 bg-white/95 text-[#0A2540] shadow-lg shadow-[#0A2540]/16 backdrop-blur-xl transition active:scale-[0.95] hover:bg-white dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95 dark:text-white dark:hover:bg-[#102647]"
           style={{ touchAction: 'manipulation', userSelect: 'none' }}
         >
-          <Maximize2 className="h-4 w-4 text-slate-700 dark:text-slate-200" aria-hidden="true" />
+          <Maximize2 className="h-4 w-4" aria-hidden="true" />
         </button>
 
         <button
@@ -709,8 +831,8 @@ export function LiveMapTab({
           aria-label={showTrails ? t('Hide speed trails', 'Itago ang bakas') : t('Show speed trails', 'Ipakita ang bakas')}
           className={`flex h-11 w-11 items-center justify-center rounded-full border shadow-lg backdrop-blur-xl transition active:scale-[0.95] ${
             showTrails
-              ? 'border-violet-500 bg-violet-600 text-white shadow-violet-600/35 hover:bg-violet-700'
-              : 'border-white/80 bg-white/92 text-slate-700 shadow-slate-900/14 hover:bg-white dark:border-slate-700/80 dark:bg-slate-900/92 dark:text-slate-200 dark:hover:bg-slate-800'
+              ? 'border-[#FACC15] bg-[#0A2540] text-[#FACC15] shadow-[#0A2540]/35 hover:bg-[#103466] dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]'
+              : 'border-white/85 bg-white/95 text-[#0A2540] shadow-[#0A2540]/16 hover:bg-white dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95 dark:text-white dark:hover:bg-[#102647]'
           }`}
           style={{ touchAction: 'manipulation', userSelect: 'none' }}
         >
@@ -726,8 +848,8 @@ export function LiveMapTab({
             aria-label={isDemoActive ? t('Exit demo preview', 'Isara ang demo preview') : t('Preview demo fleet', 'Tingnan ang demo fleet')}
             className={`flex h-11 w-11 items-center justify-center rounded-full border shadow-lg backdrop-blur-xl transition active:scale-[0.95] ${
               isDemoActive
-                ? 'border-violet-500 bg-violet-600 text-white shadow-violet-600/40 hover:bg-violet-700'
-                : 'border-white/80 bg-white/92 text-violet-600 shadow-slate-900/14 hover:bg-violet-50 dark:border-slate-700/80 dark:bg-slate-900/92 dark:text-violet-400 dark:hover:bg-slate-800'
+                ? 'border-[#FACC15] bg-[#0A2540] text-[#FACC15] shadow-[#0A2540]/40 hover:bg-[#103466] dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]'
+                : 'border-white/85 bg-white/95 text-[#0A2540] shadow-[#0A2540]/16 hover:bg-[#FEF9C3] dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95 dark:text-[#FACC15] dark:hover:bg-[#102647]'
             }`}
             style={{ touchAction: 'manipulation', userSelect: 'none' }}
           >
@@ -746,14 +868,14 @@ export function LiveMapTab({
           type="button"
           onClick={handleToggleDemo}
           aria-label={t('Exit demo preview', 'Isara ang demo preview')}
-          className="absolute left-1/2 z-20 inline-flex min-h-9 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-violet-300/70 bg-violet-600/95 px-3.5 text-xs font-bold text-white shadow-lg shadow-violet-600/35 backdrop-blur-xl transition active:scale-[0.97] hover:bg-violet-700"
+          className="absolute left-1/2 z-20 inline-flex min-h-9 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#FACC15]/80 bg-[#0A2540]/95 px-3.5 text-xs font-bold text-white shadow-lg shadow-[#0A2540]/35 backdrop-blur-xl transition active:scale-[0.97] hover:bg-[#103466] dark:border-[#FACC15] dark:bg-[#0C1D36]/95"
           style={{
             top: `calc(env(safe-area-inset-top, 0px) + ${overlayBasePx}px)`,
             touchAction: 'manipulation',
             userSelect: 'none',
           }}
         >
-          <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <Eye className="h-3.5 w-3.5 shrink-0 text-[#FACC15]" aria-hidden="true" />
           <span>{t('Demo Preview · Exit', 'Demo Preview · Isara')}</span>
         </button>
       )}
@@ -762,7 +884,7 @@ export function LiveMapTab({
       {deepLinkNotice && (
         <div
           role="status"
-          className="absolute left-3 right-16 z-20 mx-auto flex min-h-11 max-w-md items-center justify-between gap-2 rounded-full border border-amber-300/90 bg-amber-50/95 pl-3.5 pr-1 text-xs font-bold text-amber-950 shadow-lg backdrop-blur-xl sm:right-3 dark:border-amber-700 dark:bg-amber-950/90 dark:text-amber-100"
+          className="absolute left-3 right-16 z-20 mx-auto flex min-h-11 max-w-md items-center justify-between gap-2 rounded-full border border-[#FACC15]/80 bg-[#FEF9C3]/95 pl-3.5 pr-1 text-xs font-bold text-[#0A2540] shadow-lg backdrop-blur-xl sm:right-3 dark:border-[#FACC15]/60 dark:bg-[#1C2A3F]/95 dark:text-[#FEF08A]"
           style={{ top: `calc(env(safe-area-inset-top, 0px) + ${overlayBasePx + (isDemoActive ? 46 : 0)}px)` }}
         >
           <span className="truncate">{deepLinkNotice}</span>
@@ -770,7 +892,7 @@ export function LiveMapTab({
             type="button"
             aria-label={t('Dismiss notice', 'Isara')}
             onClick={() => setDeepLinkNotice(null)}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-amber-700 transition active:scale-[0.97] hover:bg-amber-200/70 dark:text-amber-300 dark:hover:bg-amber-900"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#0A2540] transition active:scale-[0.97] hover:bg-[#FDE047]/70 dark:text-[#FACC15] dark:hover:bg-[#0A2540]"
             style={{ touchAction: 'manipulation', userSelect: 'none' }}
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -812,14 +934,14 @@ export function LiveMapTab({
           type="button"
           onClick={handleCancelArrivalAlert}
           aria-label={t('Cancel arrival alert', 'Kanselahin ang alerto')}
-          className="absolute left-3 right-16 z-10 inline-flex min-h-11 max-w-[calc(100%-5rem)] items-center gap-1.5 rounded-full border border-violet-300/90 bg-violet-600/94 px-3.5 text-xs font-bold tabular-nums text-white shadow-lg shadow-violet-600/30 backdrop-blur-xl transition active:scale-[0.97] hover:bg-violet-700 sm:right-auto sm:max-w-sm"
+          className="absolute left-3 right-16 z-10 inline-flex min-h-11 max-w-[calc(100%-5rem)] items-center gap-1.5 rounded-full border border-[#FACC15]/80 bg-[#0A2540]/95 px-3.5 text-xs font-bold tabular-nums text-white shadow-lg shadow-[#0A2540]/30 backdrop-blur-xl transition active:scale-[0.97] hover:bg-[#103466] sm:right-auto sm:max-w-sm dark:bg-[#FACC15] dark:text-[#0A2540]"
           style={{
             top: `calc(env(safe-area-inset-top, 0px) + ${secondaryOffsetPx}px)`,
             touchAction: 'manipulation',
             userSelect: 'none',
           }}
         >
-          <Bell className="h-3.5 w-3.5 shrink-0 animate-pulse" aria-hidden="true" />
+          <Bell className="h-3.5 w-3.5 shrink-0 animate-pulse text-[#FACC15] dark:text-[#0A2540]" aria-hidden="true" />
           <span className="truncate">
             {arrivalWatch.kind === 'alight_stop'
               ? `${t('Drop-off', 'Babaan')} · ${arrivalWatch.stopName.split('/')[0].trim()}`
@@ -830,6 +952,7 @@ export function LiveMapTab({
       )}
 
       <LiveMapSheet
+        sheetRef={sheetBoxRef}
         expanded={sheetExpanded}
         onToggle={() => setSheetExpanded((p) => !p)}
         hasGps={Boolean(gps)}
@@ -853,6 +976,11 @@ export function LiveMapTab({
         onClearSelectedVehicle={() => {
           setSelectedVehicleId(null);
           setFollowVehicleId(null);
+          lastFollowCoordRef.current = null;
+          lastFollowLayoutKeyRef.current = '';
+          requestAnimationFrame(() => {
+            mapRef.current?.easeTo({ padding: getCameraPadding(false), duration: 350 });
+          });
         }}
         isFollowingSelected={Boolean(selectedVehicle && followVehicleId === selectedVehicle.id)}
         onToggleFollowSelected={() => {

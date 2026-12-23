@@ -11,8 +11,8 @@
     "client_mode": "focus-existing"
   },
   "orientation": "any",
-  "background_color": "#0B1220",
-  "theme_color": "#0066CC",
+  "background_color": "#061121",
+  "theme_color": "#0A2540",
   "lang": "en",
   "categories": ["travel", "navigation", "utilities"],
   "icons": [

@@ -93,21 +93,21 @@ export function SpeedometerAndControls({
   const speedCardClass = isOverspeed
     ? 'border-red-500/80 bg-red-50/90 shadow-lg shadow-red-600/20 dark:border-red-500/80 dark:bg-[#190C11] dark:shadow-red-600/25'
     : isWarning
-      ? 'border-amber-400/80 bg-amber-50/85 shadow-lg shadow-amber-500/15 dark:border-amber-400/70 dark:bg-[#16120B] dark:shadow-amber-500/20'
-      : 'border-slate-200/90 bg-white shadow-sm dark:border-slate-800/90 dark:bg-[#111018]';
+      ? 'border-[#FACC15] bg-[#FEF9C3]/85 shadow-lg shadow-[#FACC15]/20 dark:border-[#FACC15]/80 dark:bg-[#1C2A3F] dark:shadow-[#FACC15]/15'
+      : 'border-[#0A2540]/12 bg-white shadow-sm dark:border-[#1E3A5F] dark:bg-[#0C1D36]';
 
   const speedNumberClass = isOverspeed
     ? 'text-red-600 dark:text-red-400'
     : isWarning
-      ? 'text-amber-600 dark:text-amber-300'
+      ? 'text-[#854D0E] dark:text-[#FACC15]'
       : 'text-emerald-600 dark:text-emerald-400';
 
-  const arcStrokeColor = isOverspeed ? '#ef4444' : isWarning ? '#f59e0b' : '#10b981';
+  const arcStrokeColor = isOverspeed ? '#ef4444' : isWarning ? '#facc15' : '#10b981';
 
   const statusPillClass = isOverspeed
     ? 'bg-red-600 text-white shadow-lg shadow-red-600/45 ring-1 ring-red-400/60 animate-pulse'
     : isWarning
-      ? 'bg-amber-400 text-slate-950 shadow-md shadow-amber-500/35 ring-1 ring-amber-300/70'
+      ? 'bg-[#FACC15] text-[#0A2540] shadow-md shadow-[#FACC15]/35 ring-1 ring-[#FDE047]'
       : 'bg-emerald-500/15 text-emerald-700 shadow-md shadow-emerald-500/20 ring-1 ring-emerald-500/40 dark:bg-emerald-500/20 dark:text-emerald-300 dark:shadow-emerald-500/25';
 
   const statusText = isOverspeed
@@ -130,7 +130,7 @@ export function SpeedometerAndControls({
     safetyScore >= 90
       ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
       : safetyScore >= 75
-        ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+        ? 'border-[#FACC15]/70 bg-[#FEF9C3] text-[#854D0E] dark:bg-[#FACC15]/15 dark:text-[#FACC15]'
         : 'border-red-500/50 bg-red-500/15 text-red-700 dark:bg-red-500/20 dark:text-red-200';
 
   const occupancyPct = Math.min(100, Math.round((passengerCount / Math.max(1, maxCapacity)) * 100));
@@ -154,13 +154,13 @@ export function SpeedometerAndControls({
           className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold ${
             weather.severity === 'storm'
               ? 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-950/60 dark:text-red-100'
-              : 'border-violet-500/40 bg-violet-50 text-violet-900 dark:border-violet-500/45 dark:bg-violet-950/55 dark:text-violet-100'
+              : 'border-[#0A2540]/20 bg-[#EBF2FF] text-[#0A2540] dark:border-[#FACC15]/40 dark:bg-[#102647] dark:text-[#FEF08A]'
           }`}
         >
           {weather.severity === 'storm' ? (
             <CloudLightning className="h-4 w-4 shrink-0 text-red-500 dark:text-red-400" aria-hidden="true" />
           ) : (
-            <CloudRain className="h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" aria-hidden="true" />
+            <CloudRain className="h-4 w-4 shrink-0 text-[#0A2540] dark:text-[#FACC15]" aria-hidden="true" />
           )}
           <span className="truncate tabular-nums">
             {weather.severity === 'storm'
@@ -179,8 +179,8 @@ export function SpeedometerAndControls({
       {/* Automotive 240° Circular SVG Arc Speedometer */}
       <section className={`rounded-3xl border-2 p-3.5 transition-colors ${speedCardClass}`}>
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full border border-violet-200/80 bg-violet-50 px-2.5 py-1 text-[11px] font-bold tabular-nums text-violet-800 dark:border-violet-500/35 dark:bg-[#0B0914]/90 dark:text-violet-200">
-            <Gauge className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1 rounded-full border border-[#0A2540]/20 bg-[#EBF2FF] px-2.5 py-1 text-[11px] font-bold tabular-nums text-[#0A2540] dark:border-[#FACC15]/45 dark:bg-[#081529] dark:text-[#FACC15]">
+            <Gauge className="h-3.5 w-3.5 text-[#0A2540] dark:text-[#FACC15]" aria-hidden="true" />
             <span>{t(`CAP ${OPERATOR_SPEED_CAP_KPH}`, `MAX ${OPERATOR_SPEED_CAP_KPH}`)}</span>
           </span>
 
@@ -221,20 +221,20 @@ export function SpeedometerAndControls({
               </filter>
             </defs>
 
-            {/* Dark carbon recessed track bezel & inner channel */}
+            {/* Dark navy recessed track bezel & inner channel */}
             <path
               d={ARC_PATH}
               fill="none"
               strokeWidth="16"
               strokeLinecap="round"
-              className="stroke-slate-300/80 dark:stroke-black/75"
+              className="stroke-slate-300/80 dark:stroke-[#040B16]"
             />
             <path
               d={ARC_PATH}
               fill="none"
               strokeWidth="12"
               strokeLinecap="round"
-              className="stroke-slate-800/85 dark:stroke-[#232130]"
+              className="stroke-[#0A2540]/85 dark:stroke-[#152A4A]"
             />
 
             {/* Subtle inner scale ticks */}
@@ -363,17 +363,17 @@ export function SpeedometerAndControls({
 
         {/* 1-line street address */}
         <div
-          className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-slate-50 px-3 py-2 text-xs dark:border-slate-800 dark:bg-[#0B0914]/85"
+          className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC] px-3 py-2 text-xs dark:border-[#1E3A5F] dark:bg-[#081529]"
           title={coordsTitle}
         >
           <div className="flex min-w-0 items-center gap-1.5">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-violet-600 dark:text-violet-400" aria-hidden="true" />
-            <span className="truncate font-semibold text-slate-900 dark:text-slate-100">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#0A2540] dark:text-[#FACC15]" aria-hidden="true" />
+            <span className="truncate font-semibold text-[#0A2540] dark:text-slate-100">
               {broadcastLocationLabel || t('Waiting GPS…', 'Walang GPS…')}
             </span>
           </div>
           {headingLabel && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-violet-500/15 px-1.5 py-0.5 text-[11px] font-bold text-violet-700 dark:text-violet-300">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#EBF2FF] px-1.5 py-0.5 text-[11px] font-bold text-[#0A2540] dark:bg-[#102647] dark:text-[#FACC15]">
               <Compass className="h-3 w-3" aria-hidden="true" />
               <span>{headingLabel}</span>
             </span>
@@ -381,33 +381,33 @@ export function SpeedometerAndControls({
         </div>
 
         {/* Compact 4-stat bar */}
-        <div className="mt-2 grid grid-cols-4 gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/90 px-2 py-2 text-center dark:border-slate-800/80 dark:bg-[#0B0914]/70">
+        <div className="mt-2 grid grid-cols-4 gap-1.5 rounded-xl border border-[#0A2540]/10 bg-[#F4F7FC] px-2 py-2 text-center dark:border-[#1E3A5F] dark:bg-[#081529]">
           <div>
-            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-blue-200/70">
               {t('Time', 'Oras')}
             </p>
-            <p className="text-xs font-extrabold tabular-nums text-slate-900 dark:text-slate-100">
+            <p className="text-xs font-extrabold tabular-nums text-[#0A2540] dark:text-slate-100">
               {shiftElapsedLabel ?? '00:00:00'}
             </p>
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-blue-200/70">
               km
             </p>
-            <p className="text-xs font-extrabold tabular-nums text-violet-700 dark:text-violet-300">
+            <p className="text-xs font-extrabold tabular-nums text-[#0A2540] dark:text-[#FACC15]">
               {(shiftDistanceKm ?? 0).toFixed(2)}
             </p>
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-blue-200/70">
               {t('Peak', 'Max')}
             </p>
-            <p className="text-xs font-extrabold tabular-nums text-amber-700 dark:text-amber-300">
+            <p className="text-xs font-extrabold tabular-nums text-[#854D0E] dark:text-[#FACC15]">
               {(shiftPeakSpeedKph ?? 0).toFixed(1)}
             </p>
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+            <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-blue-200/70">
               {t('Stops', 'Hinto')}
             </p>
             <p className="text-xs font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">
@@ -418,15 +418,15 @@ export function SpeedometerAndControls({
       </section>
 
       {/* Extra-large Occupancy Stepper */}
-      <section className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800/90 dark:bg-[#111018]">
-        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+      <section className="space-y-2.5 rounded-2xl border border-[#0A2540]/12 bg-white p-3.5 shadow-sm dark:border-[#1E3A5F] dark:bg-[#0C1D36]">
+        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#081529]">
           <div
             className={`h-full rounded-full transition-all ${
               occupancyPct >= 95
                 ? 'bg-rose-500'
                 : occupancyPct >= 75
-                  ? 'bg-amber-400'
-                  : 'bg-violet-600 dark:bg-violet-500'
+                  ? 'bg-[#FACC15]'
+                  : 'bg-[#0A2540] dark:bg-[#FACC15]'
             }`}
             style={{ width: `${occupancyPct}%` }}
           />
@@ -437,7 +437,7 @@ export function SpeedometerAndControls({
             type="button"
             disabled={updatingOccupancy || passengerCount <= 0}
             onClick={() => onChangeOccupancy(passengerCount - 1)}
-            className="flex min-h-[64px] touch-manipulation items-center justify-center rounded-2xl border border-slate-300 bg-slate-100 text-slate-900 transition hover:bg-slate-200 active:scale-[0.97] disabled:opacity-40 dark:border-slate-700 dark:bg-[#0B0914] dark:text-slate-100 dark:hover:bg-slate-800"
+            className="flex min-h-[64px] touch-manipulation items-center justify-center rounded-2xl border border-[#0A2540]/15 bg-[#F4F7FC] text-[#0A2540] transition hover:bg-[#EBF2FF] active:scale-[0.97] disabled:opacity-40 dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
             aria-label={t('Remove one passenger', 'Magbawas ng isa')}
           >
             <Minus className="h-7 w-7 stroke-[2.5]" aria-hidden="true" />
@@ -445,15 +445,15 @@ export function SpeedometerAndControls({
 
           <div className="text-center">
             <div className="inline-flex items-baseline justify-center gap-1">
-              <Users className="mr-1 h-4 w-4 self-center text-violet-600 dark:text-violet-400" aria-hidden="true" />
-              <span className="text-3xl font-black leading-none tabular-nums text-slate-900 dark:text-slate-50">
+              <Users className="mr-1 h-4 w-4 self-center text-[#0A2540] dark:text-[#FACC15]" aria-hidden="true" />
+              <span className="text-3xl font-black leading-none tabular-nums text-[#0A2540] dark:text-slate-50">
                 {passengerCount}
               </span>
-              <span className="text-sm font-bold tabular-nums text-slate-500 dark:text-slate-400">
+              <span className="text-sm font-bold tabular-nums text-slate-500 dark:text-blue-200/75">
                 /{maxCapacity}
               </span>
             </div>
-            <p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-xs font-bold text-slate-500 dark:text-blue-200/75">
               {seatsOpen === 0 ? t('Full', 'Puno') : t(`${seatsOpen} open`, `${seatsOpen} bakante`)}
             </p>
           </div>
@@ -462,7 +462,7 @@ export function SpeedometerAndControls({
             type="button"
             disabled={updatingOccupancy || passengerCount >= maxCapacity}
             onClick={() => onChangeOccupancy(passengerCount + 1)}
-            className="flex min-h-[64px] touch-manipulation items-center justify-center rounded-2xl border border-violet-500/50 bg-violet-600 text-white shadow-sm shadow-violet-600/25 transition hover:bg-violet-500 active:scale-[0.97] disabled:opacity-40 dark:border-violet-400/50 dark:bg-violet-600/30 dark:text-violet-100 dark:hover:bg-violet-600/45"
+            className="flex min-h-[64px] touch-manipulation items-center justify-center rounded-2xl border border-[#0A2540] bg-[#0A2540] text-[#FACC15] shadow-sm shadow-[#0A2540]/25 transition hover:bg-[#103466] active:scale-[0.97] disabled:opacity-40 dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
             aria-label={t('Add one passenger', 'Magdagdag ng isa')}
           >
             <Plus className="h-7 w-7 stroke-[2.5]" aria-hidden="true" />
@@ -474,7 +474,7 @@ export function SpeedometerAndControls({
             type="button"
             disabled={updatingOccupancy || passengerCount === 0}
             onClick={() => onChangeOccupancy(0)}
-            className="min-h-[48px] touch-manipulation rounded-xl border border-slate-300 bg-slate-100 text-sm font-extrabold tabular-nums text-slate-800 transition hover:bg-slate-200 active:scale-[0.97] disabled:opacity-40 dark:border-slate-700 dark:bg-[#0B0914] dark:text-slate-200 dark:hover:bg-slate-800"
+            className="min-h-[48px] touch-manipulation rounded-xl border border-[#0A2540]/15 bg-[#F4F7FC] text-sm font-extrabold tabular-nums text-[#0A2540] transition hover:bg-[#EBF2FF] active:scale-[0.97] disabled:opacity-40 dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
             aria-label={t('Empty (0)', 'Walang tao (0)')}
           >
             0
@@ -483,7 +483,7 @@ export function SpeedometerAndControls({
             type="button"
             disabled={updatingOccupancy || passengerCount >= maxCapacity}
             onClick={() => onChangeOccupancy(Math.min(maxCapacity, passengerCount + 3))}
-            className="min-h-[48px] touch-manipulation rounded-xl border border-violet-500/40 bg-violet-500/15 text-sm font-extrabold tabular-nums text-violet-800 transition hover:bg-violet-500/25 active:scale-[0.97] disabled:opacity-40 dark:text-violet-200"
+            className="min-h-[48px] touch-manipulation rounded-xl border border-[#0A2540]/20 bg-[#EBF2FF] text-sm font-extrabold tabular-nums text-[#0A2540] transition hover:bg-[#DCE8FF] active:scale-[0.97] disabled:opacity-40 dark:border-[#FACC15]/45 dark:bg-[#102647] dark:text-[#FACC15]"
           >
             +3
           </button>
@@ -499,7 +499,7 @@ export function SpeedometerAndControls({
       </section>
 
       {/* 1-Tap Incident Dispatch + Emergency Calls */}
-      <section className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800/90 dark:bg-[#111018]">
+      <section className="space-y-2.5 rounded-2xl border border-[#0A2540]/12 bg-white p-3 shadow-sm dark:border-[#1E3A5F] dark:bg-[#0C1D36]">
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
@@ -519,9 +519,9 @@ export function SpeedometerAndControls({
             type="button"
             disabled={dispatchingIncident !== null}
             onClick={() => onDispatchIncident('breakdown')}
-            className="flex min-h-[56px] touch-manipulation items-center justify-center gap-2 rounded-xl border border-amber-500/60 bg-amber-500 px-3 text-sm font-extrabold text-slate-950 shadow-sm transition hover:bg-amber-400 active:scale-[0.97] disabled:opacity-50 dark:bg-amber-500/20 dark:text-amber-100 dark:hover:bg-amber-500/35"
+            className="flex min-h-[56px] touch-manipulation items-center justify-center gap-2 rounded-xl border border-[#FACC15] bg-[#FACC15] px-3 text-sm font-extrabold text-[#0A2540] shadow-sm transition hover:bg-[#EAB308] active:scale-[0.97] disabled:opacity-50 dark:bg-[#FACC15]/20 dark:text-[#FACC15] dark:hover:bg-[#FACC15]/30"
           >
-            <Wrench className="h-5 w-5 shrink-0 text-slate-950 dark:text-amber-400" aria-hidden="true" />
+            <Wrench className="h-5 w-5 shrink-0 text-[#0A2540] dark:text-[#FACC15]" aria-hidden="true" />
             <span>
               {dispatchingIncident === 'breakdown'
                 ? t('Sending…', 'Nagpapadala…')
@@ -536,7 +536,7 @@ export function SpeedometerAndControls({
               href={hotline911.href}
               aria-label={`${hotline911.label}: ${hotline911.number}`}
               title={`${hotline911.label}: ${hotline911.number}`}
-              className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3 text-xs font-extrabold tabular-nums text-slate-800 transition hover:bg-slate-200 active:scale-[0.97] dark:border-slate-700 dark:bg-[#0B0914] dark:text-slate-200 dark:hover:bg-slate-800"
+              className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC] px-3 text-xs font-extrabold tabular-nums text-[#0A2540] transition hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
             >
               <Phone className="h-3.5 w-3.5 shrink-0 text-rose-500 dark:text-rose-400" aria-hidden="true" />
               <span>911</span>
@@ -547,7 +547,7 @@ export function SpeedometerAndControls({
               href={hotlineMakati.href}
               aria-label={`${hotlineMakati.label}: ${hotlineMakati.number}`}
               title={`${hotlineMakati.label}: ${hotlineMakati.number}`}
-              className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3 text-xs font-extrabold text-slate-800 transition hover:bg-slate-200 active:scale-[0.97] dark:border-slate-700 dark:bg-[#0B0914] dark:text-slate-200 dark:hover:bg-slate-800"
+              className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC] px-3 text-xs font-extrabold text-[#0A2540] transition hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
             >
               <Phone className="h-3.5 w-3.5 shrink-0 text-rose-500 dark:text-rose-400" aria-hidden="true" />
               <span>Makati</span>
