@@ -49,7 +49,10 @@ import {
   dropTelemetryItems,
   enqueueTelemetryItem,
   getTelemetryQueueSize,
+  MAX_BACKFILL_TELEMETRY_AGE_MS,
+  MAX_RLS_TELEMETRY_AGE_MS,
   MAX_TELEMETRY_QUEUE_ITEMS,
+  partitionQueuedTelemetryItems,
   peekTelemetryItems,
   pruneTelemetryQueue,
   removeTelemetryItemsById,
@@ -931,6 +934,37 @@ test('telemetryQueue ID removal and pruning remain safe under concurrent enqueue
   );
   assert.equal(afterPrune, MAX_TELEMETRY_QUEUE_ITEMS - 3);
   clearTelemetryQueue(mockStore);
+});
+
+test('partitionQueuedTelemetryItems splits fresh, backfill, expired, pre-shift, and wrong-shift fixes', () => {
+  assert.ok(MAX_BACKFILL_TELEMETRY_AGE_MS > MAX_RLS_TELEMETRY_AGE_MS);
+  const nowMs = Date.parse('2026-12-23T12:00:00.000Z');
+  const shiftStartIso = new Date(nowMs - 5 * 60 * 1000).toISOString();
+  const baseFix: GpsFix = {
+    latitude: 14.5655,
+    longitude: 121.0266,
+    accuracy: 8,
+    speedKph: 12,
+    heading: 90,
+    timestamp: nowMs,
+  };
+  const items = [
+    { id: 'fresh-1', vehicleId: 'v-1', fix: baseFix, capturedAtIso: new Date(nowMs - 20_000).toISOString() },
+    { id: 'fresh-edge', vehicleId: 'v-1', fix: baseFix, capturedAtIso: new Date(nowMs - MAX_RLS_TELEMETRY_AGE_MS).toISOString() },
+    { id: 'backfill-1', vehicleId: 'v-1', fix: baseFix, capturedAtIso: new Date(nowMs - 2 * 60 * 1000).toISOString() },
+    { id: 'pre-shift', vehicleId: 'v-1', fix: baseFix, capturedAtIso: new Date(nowMs - 6 * 60 * 1000).toISOString() },
+    { id: 'expired-age', vehicleId: 'v-1', fix: baseFix, capturedAtIso: new Date(nowMs - MAX_BACKFILL_TELEMETRY_AGE_MS - 1_000).toISOString() },
+    { id: 'wrong-shift', vehicleId: 'v-other', fix: baseFix, capturedAtIso: new Date(nowMs - 10_000).toISOString() },
+  ];
+
+  const partitioned = partitionQueuedTelemetryItems(items, 'v-1', shiftStartIso, nowMs);
+  assert.deepEqual(partitioned.fresh.map((i) => i.id), ['fresh-1', 'fresh-edge']);
+  assert.deepEqual(partitioned.backfill.map((i) => i.id), ['backfill-1']);
+  assert.deepEqual(partitioned.expired.map((i) => i.id), ['pre-shift', 'expired-age', 'wrong-shift']);
+
+  const noShiftStart = partitionQueuedTelemetryItems(items, 'v-1', null, nowMs);
+  assert.deepEqual(noShiftStart.backfill.map((i) => i.id), ['backfill-1', 'pre-shift']);
+  assert.deepEqual(noShiftStart.expired.map((i) => i.id), ['expired-age', 'wrong-shift']);
 });
 
 test('escapeCsvCell neutralizes spreadsheet formula injection while preserving numeric values', () => {

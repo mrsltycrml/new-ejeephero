@@ -26,12 +26,11 @@ export function isPermanentTelemetryError(err: unknown): boolean {
   return code === '42501' || code.startsWith('22') || code.startsWith('23') || code.startsWith('PGRST');
 }
 
-export async function publishVehicleTelemetry(
-  vehicleId: string,
-  fix: GpsFix,
-  capturedAtIso?: string,
-): Promise<string> {
-  const isoNow = capturedAtIso || new Date().toISOString();
+function sanitizeTelemetryFix(fix: GpsFix): {
+  safeSpeed: number;
+  safeHeading: number | null;
+  safeAccuracy: number | null;
+} {
   const safeSpeed = Number.isFinite(fix.speedKph)
     ? Math.max(0, Math.min(130, Number(fix.speedKph.toFixed(1))))
     : 0;
@@ -44,6 +43,16 @@ export async function publishVehicleTelemetry(
     Number.isFinite(fix.accuracy) && fix.accuracy >= 0 && fix.accuracy <= RLS_MAX_ACCURACY_METERS
       ? Number(fix.accuracy.toFixed(1))
       : null;
+  return { safeSpeed, safeHeading, safeAccuracy };
+}
+
+export async function publishVehicleTelemetry(
+  vehicleId: string,
+  fix: GpsFix,
+  capturedAtIso?: string,
+): Promise<string> {
+  const isoNow = capturedAtIso || new Date().toISOString();
+  const { safeSpeed, safeHeading, safeAccuracy } = sanitizeTelemetryFix(fix);
 
   const { error } = await supabase.from('vehicle_positions').insert({
     vehicle_id: vehicleId,
@@ -71,6 +80,46 @@ export async function publishVehicleTelemetry(
   }
 
   return isoNow;
+}
+
+export async function publishBufferedVehicleTelemetry(
+  vehicleId: string,
+  items: ReadonlyArray<{ fix: GpsFix; capturedAtIso: string }>,
+): Promise<number> {
+  if (items.length === 0) return 0;
+
+  const p_points = items.slice(0, 60).map((item) => {
+    const { safeSpeed, safeHeading, safeAccuracy } = sanitizeTelemetryFix(item.fix);
+    return {
+      latitude: item.fix.latitude,
+      longitude: item.fix.longitude,
+      speed: safeSpeed,
+      heading: safeHeading,
+      accuracy: safeAccuracy,
+      captured_at: item.capturedAtIso,
+    };
+  });
+
+  const { data, error } = await supabase.rpc('ingest_buffered_positions', {
+    p_vehicle_id: vehicleId,
+    p_points,
+  });
+
+  if (error) {
+    const code = typeof error.code === 'string' ? error.code : '';
+    const isPermanent =
+      code === '42501' ||
+      code.startsWith('22') ||
+      code.startsWith('23') ||
+      code.startsWith('PGRST') ||
+      /row-level security|violates|not found|not owned/i.test(error.message || '');
+    throw new TelemetryPublishError(error.message || 'Buffered telemetry backfill failed.', {
+      code: code || undefined,
+      isPermanent,
+    });
+  }
+
+  return typeof data === 'number' && Number.isFinite(data) ? data : 0;
 }
 
 export async function fetchShiftSpeedDeductions(userId: string, shiftId: string): Promise<number> {

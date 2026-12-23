@@ -471,7 +471,10 @@ function buildSmartTransitFallback(
   }
 
   // 4. Live ETA / Next E-Jeep / Vehicle Count
-  if (/\b(eta|next|arrival|darating|kailan|live|active|bus|jeep|e-?jeep|ejeep|track|tracking|nasaan|where)\b/i.test(lower)) {
+  const asksAboutStopsOnly =
+    /\b(stop|stops|terminal|sakayan|babaan|loading|board|boarding)\b/i.test(lower) &&
+    !/\b(eta|next|arrival|darating|kailan|live|active|bus|jeep|e-?jeep|ejeep|track|tracking)\b/i.test(lower);
+  if (!asksAboutStopsOnly && /\b(eta|next|arrival|darating|kailan|live|active|bus|jeep|e-?jeep|ejeep|track|tracking|nasaan|where)\b/i.test(lower)) {
     if (vehicles.length === 0) {
       return tl
         ? `Sa ngayon, 0 live e-jeeps ang nagbo-broadcast ng GPS sa ${routeName}. Hindi nag-iimbento ng pekeng ETA ang EjeepHero — karaniwang operating hours ay ${operatingHours}. Tingnan ang Live Map tab para sa real-time updates kapag may pumasada nang unit.`
@@ -589,10 +592,11 @@ Deno.serve(async (req) => {
     const weatherContext =
       rawWeather &&
       typeof rawWeather === "object" &&
-      Number.isFinite(Number(rawWeather.tempC)) &&
+      typeof rawWeather.tempC === "number" &&
+      Number.isFinite(rawWeather.tempC) &&
       typeof rawWeather.conditionLabel === "string"
         ? {
-            tempC: Number(rawWeather.tempC),
+            tempC: rawWeather.tempC,
             conditionLabel: rawWeather.conditionLabel.slice(0, 60),
             advisory:
               typeof rawWeather.advisory === "string"
@@ -605,13 +609,15 @@ Deno.serve(async (req) => {
     const gpsContext =
       rawGps &&
       typeof rawGps === "object" &&
-      Number.isFinite(Number(rawGps.latitude)) &&
-      Number.isFinite(Number(rawGps.longitude)) &&
-      Math.abs(Number(rawGps.latitude)) <= 90 &&
-      Math.abs(Number(rawGps.longitude)) <= 180
+      typeof rawGps.latitude === "number" &&
+      typeof rawGps.longitude === "number" &&
+      Number.isFinite(rawGps.latitude) &&
+      Number.isFinite(rawGps.longitude) &&
+      Math.abs(rawGps.latitude) <= 90 &&
+      Math.abs(rawGps.longitude) <= 180
         ? {
-            latitude: Number(rawGps.latitude),
-            longitude: Number(rawGps.longitude),
+            latitude: rawGps.latitude,
+            longitude: rawGps.longitude,
           }
         : null;
 

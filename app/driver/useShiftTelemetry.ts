@@ -6,6 +6,7 @@ import { OPERATOR_SPEED_CAP_KPH, haversineMeters } from '../core/transitMath';
 import type { GpsFix, StopRecord } from '../core/types';
 import {
   isPermanentTelemetryError,
+  publishBufferedVehicleTelemetry,
   publishVehicleTelemetry,
 } from './driverTelemetryService';
 import {
@@ -16,8 +17,11 @@ import {
 } from './driverTypes';
 import {
   MAX_RLS_TELEMETRY_AGE_MS,
+  MAX_TELEMETRY_QUEUE_ITEMS,
   enqueueTelemetryItem,
   getTelemetryQueueSize,
+  isTelemetryItemEligibleForShift,
+  partitionQueuedTelemetryItems,
   peekTelemetryItems,
   pruneTelemetryQueue,
   removeTelemetryItemsById,
@@ -67,18 +71,6 @@ export function clearSavedVisitedStops(vehicleId: string): void {
   } catch {
     // Ignore storage errors
   }
-}
-
-function isQueueItemFreshForShift(
-  capturedAtIso: string,
-  itemVehicleId: string,
-  activeVehicleId: string,
-  nowMs = Date.now(),
-): boolean {
-  if (itemVehicleId !== activeVehicleId) return false;
-  const ts = Date.parse(capturedAtIso);
-  if (!Number.isFinite(ts)) return false;
-  return nowMs - ts <= MAX_RLS_TELEMETRY_AGE_MS;
 }
 
 interface UseShiftTelemetryParams {
@@ -148,13 +140,13 @@ export function useShiftTelemetry({
       const now = Date.now();
       setQueuedFixCount(
         pruneTelemetryQueue((item) =>
-          isQueueItemFreshForShift(item.capturedAtIso, item.vehicleId, activeShift.id, now),
+          isTelemetryItemEligibleForShift(item, activeShift.id, activeShift.created_at, now),
         ),
       );
     } else {
       setQueuedFixCount(getTelemetryQueueSize());
     }
-  }, [activeShift?.id]);
+  }, [activeShift?.id, activeShift?.created_at]);
 
   // Accumulate odometer distance (5m..400m filter rejects GPS jitter & teleports) and peak speed
   useEffect(() => {
@@ -186,45 +178,83 @@ export function useShiftTelemetry({
   const flushQueuedFixes = useCallback(async () => {
     if (!activeShift || flushingRef.current) return;
     const now = Date.now();
-    // Drop expired (>55s RLS window) or ended-shift items before attempting upload so queue never deadlocks.
+    // Drop expired (>14m backfill window), pre-shift, or other-shift items so the queue never deadlocks.
     const prunedSize = pruneTelemetryQueue((item) =>
-      isQueueItemFreshForShift(item.capturedAtIso, item.vehicleId, activeShift.id, now),
+      isTelemetryItemEligibleForShift(item, activeShift.id, activeShift.created_at, now),
     );
     if (prunedSize === 0) {
       setQueuedFixCount(0);
       return;
     }
 
-    const batch = peekTelemetryItems(FLUSH_BATCH_SIZE);
-    if (batch.length === 0) return;
+    const queued = peekTelemetryItems(MAX_TELEMETRY_QUEUE_ITEMS);
+    if (queued.length === 0) return;
+
+    const { fresh, backfill, expired } = partitionQueuedTelemetryItems(
+      queued,
+      activeShift.id,
+      activeShift.created_at,
+      now,
+    );
 
     flushingRef.current = true;
     const removeIds = new Set<string>();
+    for (const item of expired) {
+      if (item.id) removeIds.add(item.id);
+    }
+
+    let transientFailed = false;
     try {
-      for (const item of batch) {
-        if (!isQueueItemFreshForShift(item.capturedAtIso, item.vehicleId, activeShift.id)) {
-          if (item.id) removeIds.add(item.id);
-          continue;
-        }
+      if (backfill.length > 0) {
         try {
-          await publishVehicleTelemetry(item.vehicleId, item.fix, item.capturedAtIso);
-          if (item.id) removeIds.add(item.id);
+          await publishBufferedVehicleTelemetry(activeShift.id, backfill);
+          for (const item of backfill) {
+            if (item.id) removeIds.add(item.id);
+          }
+          setLastPublishMs(Date.now());
+          setTelemetryError(null);
         } catch (err) {
           if (isPermanentTelemetryError(err)) {
+            for (const item of backfill) {
+              if (item.id) removeIds.add(item.id);
+            }
+          } else {
+            transientFailed = true;
+          }
+        }
+      }
+
+      if (!transientFailed) {
+        for (const item of fresh.slice(0, FLUSH_BATCH_SIZE)) {
+          const itemTs = Date.parse(item.capturedAtIso);
+          if (!Number.isFinite(itemTs)) {
             if (item.id) removeIds.add(item.id);
             continue;
           }
-          // Transient network/5xx failure: stop and retry on next cycle.
-          break;
+          if (Date.now() - itemTs > MAX_RLS_TELEMETRY_AGE_MS) {
+            // Item aged past the 55s direct-INSERT RLS window; keep it for the next backfill flush.
+            continue;
+          }
+          try {
+            await publishVehicleTelemetry(item.vehicleId, item.fix, item.capturedAtIso);
+            if (item.id) removeIds.add(item.id);
+          } catch (err) {
+            if (isPermanentTelemetryError(err)) {
+              if (item.id) removeIds.add(item.id);
+              continue;
+            }
+            // Transient network/5xx failure: stop and retry on next cycle.
+            break;
+          }
         }
       }
+    } finally {
       if (removeIds.size > 0) {
         const remaining = removeTelemetryItemsById(removeIds);
         setQueuedFixCount(remaining);
       } else {
         setQueuedFixCount(getTelemetryQueueSize());
       }
-    } finally {
       flushingRef.current = false;
     }
   }, [activeShift]);

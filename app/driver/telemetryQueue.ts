@@ -4,6 +4,7 @@ import type { GpsFix } from '../core/types.ts';
 export const TELEMETRY_QUEUE_STORAGE_KEY = 'ejeephero_driver_telemetry_queue_v1';
 export const MAX_TELEMETRY_QUEUE_ITEMS = 60;
 export const MAX_RLS_TELEMETRY_AGE_MS = 55_000;
+export const MAX_BACKFILL_TELEMETRY_AGE_MS = 14 * 60 * 1000;
 
 export interface QueuedTelemetryItem {
   id?: string;
@@ -133,4 +134,54 @@ export function getTelemetryQueueSize(storage?: StorageLike | null): number {
 
 export function clearTelemetryQueue(storage?: StorageLike | null): void {
   writeQueue([], storage);
+}
+
+export function isTelemetryItemEligibleForShift(
+  item: QueuedTelemetryItem,
+  activeVehicleId: string,
+  shiftCreatedAtIso?: string | null,
+  nowMs = Date.now(),
+): boolean {
+  if (item.vehicleId !== activeVehicleId) return false;
+  const ts = Date.parse(item.capturedAtIso);
+  if (!Number.isFinite(ts)) return false;
+  if (nowMs - ts > MAX_BACKFILL_TELEMETRY_AGE_MS) return false;
+  if (ts > nowMs + 15_000) return false;
+  if (shiftCreatedAtIso) {
+    const shiftStartMs = Date.parse(shiftCreatedAtIso);
+    if (Number.isFinite(shiftStartMs) && ts < shiftStartMs - 5_000) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function partitionQueuedTelemetryItems(
+  items: ReadonlyArray<QueuedTelemetryItem>,
+  activeVehicleId: string,
+  shiftCreatedAtIso?: string | null,
+  nowMs = Date.now(),
+): {
+  fresh: QueuedTelemetryItem[];
+  backfill: QueuedTelemetryItem[];
+  expired: QueuedTelemetryItem[];
+} {
+  const fresh: QueuedTelemetryItem[] = [];
+  const backfill: QueuedTelemetryItem[] = [];
+  const expired: QueuedTelemetryItem[] = [];
+
+  for (const item of items) {
+    if (!isTelemetryItemEligibleForShift(item, activeVehicleId, shiftCreatedAtIso, nowMs)) {
+      expired.push(item);
+      continue;
+    }
+    const ts = Date.parse(item.capturedAtIso);
+    if (nowMs - ts <= MAX_RLS_TELEMETRY_AGE_MS) {
+      fresh.push(item);
+    } else {
+      backfill.push(item);
+    }
+  }
+
+  return { fresh, backfill, expired };
 }

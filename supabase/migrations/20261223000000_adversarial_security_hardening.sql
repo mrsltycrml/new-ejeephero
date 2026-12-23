@@ -330,7 +330,7 @@ as $$
   order by score desc, driver_name asc;
 $$;
 
-revoke all on function public.get_driver_safety_report_cards(text) from public;
+revoke all on function public.get_driver_safety_report_cards(text) from public, anon;
 grant execute on function public.get_driver_safety_report_cards(text) to authenticated;
 
 -- Keep legacy 0-arg RPC aligned on -15 pts and TEST-% exclusion.
@@ -380,7 +380,7 @@ as $$
   order by score asc, driver_name asc;
 $$;
 
-revoke all on function public.get_driver_safety_report_cards() from public;
+revoke all on function public.get_driver_safety_report_cards() from public, anon;
 grant execute on function public.get_driver_safety_report_cards() to authenticated;
 
 -- -----------------------------------------------------------------------------
@@ -438,10 +438,20 @@ begin
     begin
       v_lat := (pt->>'latitude')::double precision;
       v_lng := (pt->>'longitude')::double precision;
-      v_speed := greatest(0, least(130, coalesce((pt->>'speed')::double precision, 0)));
+      v_speed := case
+        when pt ? 'speed' and nullif(btrim(coalesce(pt->>'speed', '')), '') is not null
+             and (pt->>'speed')::double precision <> 'NaN'::double precision
+             and (pt->>'speed')::double precision <> 'Infinity'::double precision
+             and (pt->>'speed')::double precision <> '-Infinity'::double precision
+          then greatest(0, least(130, (pt->>'speed')::double precision))
+        else 0
+      end;
       v_heading := case
         when pt ? 'heading' and nullif(btrim(coalesce(pt->>'heading', '')), '') is not null
-          then (((pt->>'heading')::double precision % 360) + 360) % 360
+             and (pt->>'heading')::double precision <> 'NaN'::double precision
+             and (pt->>'heading')::double precision <> 'Infinity'::double precision
+             and (pt->>'heading')::double precision <> '-Infinity'::double precision
+          then ((((pt->>'heading')::numeric % 360) + 360) % 360)::double precision
         else null
       end;
       v_accuracy := case
@@ -480,7 +490,7 @@ begin
   return v_inserted;
 end $$;
 
-revoke all on function public.ingest_buffered_positions(uuid, jsonb) from public;
+revoke all on function public.ingest_buffered_positions(uuid, jsonb) from public, anon;
 grant execute on function public.ingest_buffered_positions(uuid, jsonb) to authenticated;
 
 notify pgrst, 'reload schema';
