@@ -14,13 +14,14 @@ import {
   syncAccuracyCircleLayer,
   syncVehicleTrailLayers,
 } from '../core/vehicleMarkerEngine';
+import { ROUTE1_OUTBOUND_ID, resolveRouteStrokeColor } from '../core/routeVisuals';
 import type {
   IncidentRecord,
   RouteRecord,
   StopRecord,
   TrackedVehicleTelemetry,
 } from '../core/types';
-import { normalizeRouteCoordinates } from './supervisorConstants';
+import { normalizeRouteCoordinates, normalizeRouteLineOrEmpty } from './supervisorConstants';
 
 interface FleetMapCanvasProps {
   isActive: boolean;
@@ -91,6 +92,60 @@ export function FleetMapCanvas({
     () => normalizeRouteCoordinates((routes[0] as { coordinates?: unknown } | undefined)?.coordinates),
     [routes],
   );
+
+  const routeFeatures = useMemo<GeoJSON.Feature<GeoJSON.LineString>[]>(() => {
+    if (routes.length === 0) {
+      return [
+        {
+          type: 'Feature',
+          properties: {
+            color: resolveRouteStrokeColor(null, isDark, true),
+          },
+          geometry: { type: 'LineString', coordinates: routeLine },
+        },
+      ];
+    }
+    const features: GeoJSON.Feature<GeoJSON.LineString>[] = [];
+    for (const r of routes) {
+      const explicit = normalizeRouteLineOrEmpty(r.coordinates);
+      let coords: [number, number][] = explicit;
+      if (coords.length < 2) {
+        if (r.id === ROUTE1_OUTBOUND_ID) {
+          coords = normalizeRouteCoordinates(r.coordinates);
+        } else {
+          const rStops = stops
+            .filter((s) => s.route_id === r.id && Number.isFinite(s.latitude) && Number.isFinite(s.longitude))
+            .sort((a, b) => (a.sequence_order ?? 0) - (b.sequence_order ?? 0));
+          coords = rStops.map((s) => [s.longitude, s.latitude]);
+        }
+      }
+      if (coords.length >= 2) {
+        features.push({
+          type: 'Feature',
+          properties: {
+            routeId: r.id,
+            color: resolveRouteStrokeColor(r.color_code, isDark, r.id === ROUTE1_OUTBOUND_ID),
+          },
+          geometry: { type: 'LineString', coordinates: coords },
+        });
+      }
+    }
+    return features;
+  }, [routes, stops, routeLine, isDark]);
+
+  const orderedStopsByRoute = useMemo(() => {
+    const groups = new Map<string, StopRecord[]>();
+    for (const s of stops) {
+      const key = s.route_id || ROUTE1_OUTBOUND_ID;
+      const list = groups.get(key) ?? [];
+      list.push(s);
+      groups.set(key, list);
+    }
+    for (const list of groups.values()) {
+      list.sort((a, b) => (a.sequence_order ?? 0) - (b.sequence_order ?? 0));
+    }
+    return groups;
+  }, [stops]);
 
   const orderedStops = useMemo(
     () => [...stops].sort((a, b) => (a.sequence_order ?? 0) - (b.sequence_order ?? 0)),
@@ -195,18 +250,16 @@ export function FleetMapCanvas({
     map.setStyle(nextStyle);
   }, [isDark]);
 
-  // Draw Makati Route 1 polyline once style is ready
+  // Draw all visible route polylines once style is ready
   useEffect(() => {
     const map = mapRef.current;
     if (!map || styleSeq === 0) return;
     const sourceId = 'supervisor-route1';
-    const geojson = {
-      type: 'Feature' as const,
-      properties: {},
-      geometry: { type: 'LineString' as const, coordinates: routeLine },
+    const geojson: GeoJSON.FeatureCollection<GeoJSON.LineString> = {
+      type: 'FeatureCollection',
+      features: routeFeatures,
     };
     const haloColor = isDark ? '#0A2540' : '#FFFFFF';
-    const strokeColor = isDark ? '#FACC15' : '#0F2D5C';
     try {
       const existing = map.getSource(sourceId) as maplibregl.GeoJSONSource | undefined;
       if (existing) {
@@ -216,7 +269,7 @@ export function FleetMapCanvas({
           map.setPaintProperty('supervisor-route1-halo', 'line-opacity', isDark ? 0.92 : 0.95);
         }
         if (map.getLayer('supervisor-route1-line')) {
-          map.setPaintProperty('supervisor-route1-line', 'line-color', strokeColor);
+          map.setPaintProperty('supervisor-route1-line', 'line-color', ['get', 'color']);
         }
       } else {
         map.addSource(sourceId, { type: 'geojson', data: geojson });
@@ -232,13 +285,13 @@ export function FleetMapCanvas({
           type: 'line',
           source: sourceId,
           layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': strokeColor, 'line-width': isDark ? 4.5 : 5, 'line-opacity': 0.98 },
+          paint: { 'line-color': ['get', 'color'], 'line-width': isDark ? 4.5 : 5, 'line-opacity': 0.98 },
         });
       }
     } catch {
       // Safe guard during style transitions
     }
-  }, [styleSeq, routeLine, isDark]);
+  }, [styleSeq, routeFeatures, isDark]);
 
   // Speed-colored trails & selected-vehicle GPS accuracy halo (keyed on coords/trail length, not 1s clock ticks)
   const trailLayerSig = useMemo(
@@ -261,44 +314,52 @@ export function FleetMapCanvas({
     markerEngineRef.current.sync(vehicles, selectedVehicleId);
   }, [vehicles, selectedVehicleId]);
 
-  // Designated stop pins (1-based numbering)
+  // Designated stop pins (1-based numbering per route; no transform/scale on root marker)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     stopMarkersRef.current.forEach((m) => m.remove());
     stopMarkersRef.current = [];
 
-    orderedStops.forEach((stop, idx) => {
-      if (!Number.isFinite(stop.latitude) || !Number.isFinite(stop.longitude)) return;
-      const num = normalizeDisplayStopNumber(stop, idx, orderedStops);
-      const el = document.createElement('div');
-      el.className =
-        'flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#1E3A8A] text-[10px] font-bold text-white shadow-md dark:border-[#0C1D36]';
-      el.textContent = String(num);
-      el.title = stop.name;
+    orderedStopsByRoute.forEach((groupStops) => {
+      groupStops.forEach((stop, idx) => {
+        if (!Number.isFinite(stop.latitude) || !Number.isFinite(stop.longitude)) return;
+        const num = normalizeDisplayStopNumber(stop, idx, groupStops);
+        const el = document.createElement('div');
+        el.className = 'flex h-6 w-6 items-center justify-center';
+        el.title = stop.name;
 
-      const popup = new maplibregl.Popup({ offset: 14, closeButton: false }).setText(
-        `#${num} ${stop.name}`,
-      );
-      const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
-        .setLngLat([stop.longitude, stop.latitude])
-        .setPopup(popup)
-        .addTo(map);
-      stopMarkersRef.current.push(marker);
+        const badge = document.createElement('span');
+        badge.className =
+          'flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#1E3A8A] text-[10px] font-bold text-white shadow-md dark:border-[#0C1D36]';
+        badge.textContent = String(num);
+        el.appendChild(badge);
+
+        const popup = new maplibregl.Popup({ offset: 14, closeButton: false }).setText(
+          `#${num} ${stop.name}`,
+        );
+        const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+          .setLngLat([stop.longitude, stop.latitude])
+          .setPopup(popup)
+          .addTo(map);
+        stopMarkersRef.current.push(marker);
+      });
     });
 
     if (orderedStops.length >= 2 && !hasFittedRef.current && !focusTarget) {
       hasFittedRef.current = true;
       const bounds = new maplibregl.LngLatBounds();
       orderedStops.forEach((s) => bounds.extend([s.longitude, s.latitude]));
-      routeLine.forEach((pt) => bounds.extend(pt));
+      routeFeatures.forEach((f) => {
+        f.geometry.coordinates.forEach((pt) => bounds.extend([pt[0], pt[1]]));
+      });
       map.fitBounds(bounds, {
         padding: { top: 68, bottom: 56, left: 56, right: 64 },
         maxZoom: 14.8,
         duration: 0,
       });
     }
-  }, [orderedStops, routeLine, focusTarget]);
+  }, [orderedStopsByRoute, orderedStops, routeFeatures, focusTarget]);
 
   // Open SOS & fleet incident pins on supervisor map
   useEffect(() => {

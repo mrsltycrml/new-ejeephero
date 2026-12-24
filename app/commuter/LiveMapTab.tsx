@@ -5,9 +5,11 @@ import type {
   ActiveRideLink,
   GeoPoint,
   GpsFix,
+  RouteRecord,
   StopRecord,
   TrackedVehicleTelemetry,
 } from '../core/types';
+import { ROUTE1_OUTBOUND_ID, resolveRouteStrokeColor, shortRouteLabel } from '../core/routeVisuals';
 import { useTheme } from '../core/theme';
 import { useI18n } from '../core/i18n';
 import {
@@ -54,6 +56,9 @@ function hasWebGlSupport(): boolean {
 
 interface LiveMapTabProps {
   isActive: boolean;
+  routes?: RouteRecord[];
+  selectedRoute?: RouteRecord | null;
+  onSelectRoute?: (routeId: string) => void;
   routeCoords: GeoPoint[];
   stops: StopRecord[];
   vehicles: TrackedVehicleTelemetry[];
@@ -73,6 +78,9 @@ interface LiveMapTabProps {
 
 export function LiveMapTab({
   isActive,
+  routes,
+  selectedRoute,
+  onSelectRoute,
   routeCoords,
   stops,
   vehicles,
@@ -100,6 +108,7 @@ export function LiveMapTab({
   const markerEngineRef = useRef<ReturnType<typeof createVehicleMarkerEngine> | null>(null);
   const currentStyleRef = useRef<string>(isDark ? DARK_STYLE_URL : LIGHT_STYLE_URL);
   const hasFittedInitialRef = useRef(false);
+  const lastSelectedRouteIdRef = useRef<string | null>(selectedRoute?.id ?? null);
   const lastFollowCoordRef = useRef<string | null>(null);
   const lastFollowLayoutKeyRef = useRef<string>('');
   const pendingDeepLinkUnitRef = useRef<string | null>(
@@ -122,7 +131,9 @@ export function LiveMapTab({
   const [triggeredAlert, setTriggeredAlert] = useState<ArrivalWatchEvaluation | null>(null);
   const [deepLinkNotice, setDeepLinkNotice] = useState<string | null>(null);
 
-  const displayStops = stops.length ? stops : ROUTE1_FALLBACK_STOPS;
+  const isRoute1Selected = !selectedRoute || selectedRoute.id === ROUTE1_OUTBOUND_ID;
+  const hasMultiRoutes = (routes?.length ?? 0) > 1 && Boolean(onSelectRoute);
+  const displayStops = stops.length ? stops : isRoute1Selected ? ROUTE1_FALLBACK_STOPS : [];
   const orderedStops = useMemo(
     () => [...displayStops].sort((a, b) => (a.sequence_order ?? 0) - (b.sequence_order ?? 0)),
     [displayStops],
@@ -191,7 +202,20 @@ export function LiveMapTab({
     }
   }, [displayedVehicles, isDemoActive, demoVehicles.length, selectedVehicleId]);
 
-  const overlayBasePx = 72 + topBannerCount * 52;
+  // Reset selection & follow when user switches to a different route, and re-fit corridor bounds.
+  useEffect(() => {
+    const nextId = selectedRoute?.id ?? null;
+    if (lastSelectedRouteIdRef.current === nextId) return;
+    lastSelectedRouteIdRef.current = nextId;
+    hasFittedInitialRef.current = false;
+    setSelectedStopId(null);
+    setSelectedVehicleId(null);
+    setFollowVehicleId(null);
+    lastFollowCoordRef.current = null;
+    lastFollowLayoutKeyRef.current = '';
+  }, [selectedRoute?.id]);
+
+  const overlayBasePx = 72 + (hasMultiRoutes ? 48 : 0) + topBannerCount * 52;
   const secondaryOffsetPx =
     overlayBasePx + (isDemoActive ? 46 : 0) + (deepLinkNotice ? 52 : 0) + (triggeredAlert ? 56 : 0);
 
@@ -539,20 +563,25 @@ export function LiveMapTab({
     map.setStyle(nextStyle);
   }, [isDark]);
 
-  // Route 1 polyline layer — Dark Blue on Light map, Transit Yellow on Dark map
+  // Active route polyline layer — respects custom route color with dark-mode contrast fallback
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || styleSeq === 0 || routeCoords.length < 2) return;
+    if (!map || styleSeq === 0) return;
     const geojson: GeoJSON.Feature<GeoJSON.LineString> = {
       type: 'Feature',
       properties: {},
       geometry: {
         type: 'LineString',
-        coordinates: routeCoords.map((p) => [p.longitude, p.latitude]),
+        coordinates:
+          routeCoords.length >= 2 ? routeCoords.map((p) => [p.longitude, p.latitude]) : [],
       },
     };
     const casingColor = isDark ? '#0A2540' : '#FFFFFF';
-    const strokeColor = isDark ? '#FACC15' : '#0F2D5C';
+    const strokeColor = resolveRouteStrokeColor(
+      selectedRoute?.color_code,
+      isDark,
+      isRoute1Selected,
+    );
     try {
       const existing = map.getSource('route1-line') as maplibregl.GeoJSONSource | undefined;
       if (existing) {
@@ -583,7 +612,7 @@ export function LiveMapTab({
     } catch {
       // Safe guard during style switch transitions
     }
-  }, [styleSeq, routeCoords, isDark]);
+  }, [styleSeq, routeCoords, isDark, selectedRoute?.color_code, isRoute1Selected]);
 
   // Speed-colored trails & selected-vehicle GPS accuracy circle (keyed on coords/trail length, not 1s clock ticks)
   const trailLayerSig = useMemo(
@@ -756,6 +785,41 @@ export function LiveMapTab({
         </div>
       ) : (
         <div ref={containerRef} className="relative z-0 isolate h-full w-full" />
+      )}
+
+      {/* Multi-route switcher pill bar (hidden when only Route 1 is live) */}
+      {hasMultiRoutes && routes && onSelectRoute && (
+        <div
+          role="tablist"
+          aria-label={t('Select route', 'Pumili ng ruta')}
+          className="no-scrollbar pointer-events-auto absolute left-3 right-16 z-20 flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:right-auto sm:max-w-lg"
+          style={{ top: 'calc(env(safe-area-inset-top, 0px) + 68px)' }}
+        >
+          {routes.map((r) => {
+            const active = r.id === selectedRoute?.id;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => onSelectRoute(r.id)}
+                className={`apple-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-bold shadow-md backdrop-blur-xl ${
+                  active
+                    ? 'border-[#0A2540] bg-[#0A2540]/95 text-white dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540]'
+                    : 'apple-glass border-white/85 text-[#0A2540] hover:bg-white dark:border-[#1E3A5F] dark:text-slate-100'
+                }`}
+              >
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/80"
+                  style={{ backgroundColor: r.color_code || '#0A2540' }}
+                  aria-hidden="true"
+                />
+                <span>{shortRouteLabel(r.name)}</span>
+              </button>
+            );
+          })}
+        </div>
       )}
 
       {/* Subtle loading pill */}

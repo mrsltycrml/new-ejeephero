@@ -23,11 +23,23 @@ const END_RIDE_COOLDOWN_MS = 5 * 60 * 1000;
 const AUTO_DETACH_DISTANCE_M = 250;
 const AUTO_DETACH_DURATION_MS = 30_000;
 const UNAUTHORIZED_DWELL_MS = 8_000;
+const SELECTED_ROUTE_KEY = 'ejeephero_selected_route_v1';
+
+function readStoredRouteId(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.localStorage.getItem(SELECTED_ROUTE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
 
 export function useCommuterTransit() {
   const [routes, setRoutes] = useState<RouteRecord[]>([]);
   const [stops, setStops] = useState<StopRecord[]>([]);
-  const [fareMatrix, setFareMatrix] = useState<FareMatrixRecord | null>(null);
+  const [fareMatrices, setFareMatrices] = useState<FareMatrixRecord[]>([]);
+  const [fallbackFareMatrix, setFallbackFareMatrix] = useState<FareMatrixRecord | null>(null);
+  const [selectedRouteId, setSelectedRouteIdState] = useState<string>(readStoredRouteId);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [activeRide, setActiveRide] = useState<ActiveRideLink | null>(() => loadActiveRideLink());
   const [serviceNotice, setServiceNotice] = useState<ActiveServiceNotice | null>(null);
@@ -42,19 +54,80 @@ export function useCommuterTransit() {
   const gpsState = useBrowserGps(true);
   const gps = gpsState.fix;
 
-  const primaryRoute = useMemo(
-    () => routes.find((r) => !r.is_coming_soon) ?? routes[0] ?? null,
-    [routes],
+  const setSelectedRouteId = useCallback((nextId: string) => {
+    setSelectedRouteIdState(nextId);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(SELECTED_ROUTE_KEY, nextId);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (routes.length === 0) return;
+    if (selectedRouteId && routes.some((r) => r.id === selectedRouteId)) return;
+    const defaultRoute =
+      routes.find((r) => r.id === '550e8400-e29b-41d4-a716-446655440000') ??
+      routes.find((r) => !r.is_coming_soon) ??
+      routes[0];
+    if (defaultRoute) {
+      setSelectedRouteId(defaultRoute.id);
+    }
+  }, [routes, selectedRouteId, setSelectedRouteId]);
+
+  const selectedRoute = useMemo(() => {
+    if (routes.length === 0) return null;
+    return (
+      routes.find((r) => r.id === selectedRouteId) ??
+      routes.find((r) => r.id === '550e8400-e29b-41d4-a716-446655440000') ??
+      routes.find((r) => !r.is_coming_soon) ??
+      routes[0] ??
+      null
+    );
+  }, [routes, selectedRouteId]);
+
+  const routeStops = useMemo(() => {
+    if (!selectedRoute) return stops;
+    return stops
+      .filter((s) => s.route_id === selectedRoute.id)
+      .sort((a, b) => (a.sequence_order ?? 0) - (b.sequence_order ?? 0));
+  }, [stops, selectedRoute]);
+
+  const isRoute1Selected =
+    !selectedRoute || selectedRoute.id === '550e8400-e29b-41d4-a716-446655440000';
+
+  const routeCoords = useMemo(
+    () => extractRouteCoords(selectedRoute, routeStops),
+    [selectedRoute, routeStops],
   );
-  const routeCoords = useMemo(() => extractRouteCoords(primaryRoute), [primaryRoute]);
-  const displayStops = stops.length ? stops : ROUTE1_FALLBACK_STOPS;
+  const displayStops = routeStops.length
+    ? routeStops
+    : isRoute1Selected
+      ? ROUTE1_FALLBACK_STOPS
+      : [];
+
+  const fareMatrix = useMemo(() => {
+    if (selectedRoute) {
+      const routeMatch =
+        fareMatrices.find((m) => !m.effective_to && m.route_id === selectedRoute.id) ??
+        fareMatrices.find((m) => m.route_id === selectedRoute.id);
+      if (routeMatch) return routeMatch;
+    }
+    return fallbackFareMatrix ?? fareMatrices.find((m) => !m.effective_to) ?? fareMatrices[0] ?? null;
+  }, [fareMatrices, fallbackFareMatrix, selectedRoute]);
 
   const fleetTracker = useLiveFleetTracker({
     stops: displayStops,
     includeSupervisorMetadata: false,
     enabled: true,
   });
-  const vehicles = fleetTracker.vehicles;
+  const allVehicles = fleetTracker.vehicles;
+  const vehicles = useMemo(() => {
+    if (routes.length <= 1 || !selectedRoute) return allVehicles;
+    return allVehicles.filter((v) => v.route_id === selectedRoute.id);
+  }, [allVehicles, routes.length, selectedRoute]);
 
   useEffect(() => {
     let alive = true;
@@ -65,7 +138,8 @@ export function useCommuterTransit() {
         if (!alive) return;
         setRoutes(cat.routes);
         setStops(cat.stops);
-        setFareMatrix(cat.activeFareMatrix ?? cat.fareMatrices[0] ?? null);
+        setFareMatrices(cat.fareMatrices);
+        setFallbackFareMatrix(cat.activeFareMatrix ?? cat.fareMatrices[0] ?? null);
       } catch {
         // Offline / fallback Route 1 reference geometry & Sept 28 2026 matrix stay active.
       } finally {
@@ -109,7 +183,7 @@ export function useCommuterTransit() {
 
   // Track unauthorized-corridor 8s dwell inside useEffect (StrictMode-safe and works even if GPS stops emitting identical coords).
   useEffect(() => {
-    if (!gps || activeRide) {
+    if (!gps || activeRide || routeCoords.length < 2 || displayStops.length === 0) {
       dwellStartRef.current = null;
       setLiveGeofenceAlert(null);
       return;
@@ -146,7 +220,7 @@ export function useCommuterTransit() {
 
     // Auto-detach an auto-detected ride if the linked vehicle is live and >250m away for >30s.
     if (activeRide?.autoDetected) {
-      const linked = vehicles.find((v) => v.id === activeRide.vehicleId);
+      const linked = allVehicles.find((v) => v.id === activeRide.vehicleId);
       if (linked) {
         const dist = haversineMeters(gps, linked);
         if (dist > AUTO_DETACH_DISTANCE_M) {
@@ -165,9 +239,9 @@ export function useCommuterTransit() {
     }
     divergedSinceRef.current = null;
 
-    if (!vehicles.length) return;
+    if (!allVehicles.length) return;
     const now = Date.now();
-    const eligibleVehicles = vehicles.filter((v) => {
+    const eligibleVehicles = allVehicles.filter((v) => {
       const cooldownUntil = dismissedVehiclesRef.current.get(v.id);
       if (cooldownUntil && now < cooldownUntil) return false;
       if (cooldownUntil && now >= cooldownUntil) dismissedVehiclesRef.current.delete(v.id);
@@ -189,7 +263,7 @@ export function useCommuterTransit() {
       setActiveRide(link);
       saveActiveRideLink(link);
     }
-  }, [gps, vehicles, activeRide]);
+  }, [gps, allVehicles, activeRide]);
 
   const selectRide = useCallback((ride: ActiveRideLink) => {
     if (ride.vehicleId) {
@@ -212,11 +286,17 @@ export function useCommuterTransit() {
   const visibleNotice = serviceNotice && serviceNotice.id !== dismissedNoticeId ? serviceNotice : null;
 
   return {
-    stops,
+    routes,
+    selectedRoute,
+    selectedRouteId,
+    setSelectedRouteId,
+    stops: routeStops,
+    routeStops,
     displayStops,
     routeCoords,
     fareMatrix,
     vehicles,
+    allVehicles,
     loadingCatalog,
     loadingFleet: fleetTracker.loading,
     realtimeConnected: fleetTracker.realtimeConnected,

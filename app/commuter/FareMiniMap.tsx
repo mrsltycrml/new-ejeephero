@@ -11,6 +11,7 @@ interface FareMiniMapProps {
   routeCoords: GeoPoint[];
   originStop: StopRecord;
   destStop: StopRecord;
+  routeColor?: string;
 }
 
 function hasWebGlSupport(): boolean {
@@ -22,7 +23,7 @@ function hasWebGlSupport(): boolean {
   }
 }
 
-export function FareMiniMap({ routeCoords, originStop, destStop }: FareMiniMapProps) {
+export function FareMiniMap({ routeCoords, originStop, destStop, routeColor }: FareMiniMapProps) {
   const { isDark } = useTheme();
   const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -98,7 +99,7 @@ export function FareMiniMap({ routeCoords, originStop, destStop }: FareMiniMapPr
       },
     };
     const casingColor = isDark ? '#0A2540' : '#FFFFFF';
-    const strokeColor = isDark ? '#FACC15' : '#0F2D5C';
+    const strokeColor = routeColor || (isDark ? '#FACC15' : '#0F2D5C');
     try {
       const existing = map.getSource('fare-route') as maplibregl.GeoJSONSource | undefined;
       if (existing) {
@@ -129,7 +130,7 @@ export function FareMiniMap({ routeCoords, originStop, destStop }: FareMiniMapPr
     } catch {
       // Safe guard during style switch transitions
     }
-  }, [styleSeq, routeCoords, isDark]);
+  }, [styleSeq, routeCoords, isDark, routeColor]);
 
   // Strictly pin A (Dark Blue/Yellow) at Start (originStop) and B (Yellow/Dark Blue) at Drop-off (destStop)
   useEffect(() => {

@@ -92,23 +92,35 @@ export function formatWalkMeters(meters: number): string {
 
 export { createUuid } from '../core/liveTracking.ts';
 
-export function extractRouteCoords(route: RouteRecord | undefined | null): GeoPoint[] {
+export function extractRouteCoords(
+  route: RouteRecord | undefined | null,
+  routeStops?: readonly StopRecord[],
+): GeoPoint[] {
   const raw = route?.coordinates;
-  if (!Array.isArray(raw) || raw.length < 2) return ROUTE1_FALLBACK_COORDS;
-  const parsed: GeoPoint[] = [];
-  for (const item of raw) {
-    if (Array.isArray(item) && item.length >= 2) {
-      const lng = Number(item[0]);
-      const lat = Number(item[1]);
-      if (Number.isFinite(lat) && Number.isFinite(lng)) parsed.push({ latitude: lat, longitude: lng });
-    } else if (item && typeof item === 'object') {
-      const obj = item as { latitude?: unknown; longitude?: unknown; lat?: unknown; lng?: unknown };
-      const lat = Number(obj.latitude ?? obj.lat);
-      const lng = Number(obj.longitude ?? obj.lng);
-      if (Number.isFinite(lat) && Number.isFinite(lng)) parsed.push({ latitude: lat, longitude: lng });
+  if (Array.isArray(raw) && raw.length >= 2) {
+    const parsed: GeoPoint[] = [];
+    for (const item of raw) {
+      if (Array.isArray(item) && item.length >= 2) {
+        const lng = Number(item[0]);
+        const lat = Number(item[1]);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) parsed.push({ latitude: lat, longitude: lng });
+      } else if (item && typeof item === 'object') {
+        const obj = item as { latitude?: unknown; longitude?: unknown; lat?: unknown; lng?: unknown };
+        const lat = Number(obj.latitude ?? obj.lat);
+        const lng = Number(obj.longitude ?? obj.lng);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) parsed.push({ latitude: lat, longitude: lng });
+      }
     }
+    if (parsed.length >= 2) return parsed;
   }
-  return parsed.length >= 2 ? parsed : ROUTE1_FALLBACK_COORDS;
+  if (!route || route.id === ROUTE1_ID) return ROUTE1_FALLBACK_COORDS;
+  if (routeStops && routeStops.length >= 2) {
+    return [...routeStops]
+      .filter((s) => Number.isFinite(s.latitude) && Number.isFinite(s.longitude))
+      .sort((a, b) => (a.sequence_order ?? 0) - (b.sequence_order ?? 0))
+      .map((s) => ({ latitude: s.latitude, longitude: s.longitude }));
+  }
+  return [];
 }
 
 export function pickDefaultEndpoints(stops: StopRecord[], gps: GpsFix | null): { origin: StopRecord; dest: StopRecord } {

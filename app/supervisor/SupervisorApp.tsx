@@ -23,6 +23,7 @@ import type {
 import { ComplianceLogPage } from './ComplianceLogPage';
 import { LiveFleetMapPage } from './LiveFleetMapPage';
 import { QaDefenseLabPage } from './QaDefenseLabPage';
+import { RoutesStopsPage } from './RoutesStopsPage';
 import { SafetyScorecardsPage } from './SafetyScorecardsPage';
 import { SosIncidentsPage } from './SosIncidentsPage';
 import { SupervisorAuthGate } from './SupervisorAuthGate';
@@ -32,7 +33,7 @@ import { UnitsDriversPage } from './UnitsDriversPage';
 import type { SupervisorPageId } from './supervisorConstants';
 
 const SOUND_KEY = 'ejeephero_supervisor_alerts_sound_v1';
-const PAGE_ORDER: SupervisorPageId[] = ['map', 'incidents', 'compliance', 'scorecards', 'roster', 'qalab'];
+const PAGE_ORDER: SupervisorPageId[] = ['map', 'routes', 'incidents', 'compliance', 'scorecards', 'roster', 'qalab'];
 
 interface DispatchToast {
   id: string;
@@ -112,7 +113,7 @@ export function SupervisorApp() {
   }, []);
 
   const loadCatalog = useCallback(async () => {
-    const catalog = await fetchTransitCatalog();
+    const catalog = await fetchTransitCatalog({ includeComingSoon: true });
     setRoutes(catalog.routes);
     setStops(catalog.stops);
     setFareMatrix(catalog.activeFareMatrix);
@@ -181,8 +182,8 @@ export function SupervisorApp() {
   }, [loadOperations]);
 
   const refreshAll = useCallback(async () => {
-    await Promise.all([fleetTracker.refresh(), loadOperations()]);
-  }, [fleetTracker.refresh, loadOperations]);
+    await Promise.all([fleetTracker.refresh(), loadOperations(), loadCatalog()]);
+  }, [fleetTracker.refresh, loadOperations, loadCatalog]);
 
   // Seed & fire real-time SOS / accident / breakdown alerts
   useEffect(() => {
@@ -286,6 +287,12 @@ export function SupervisorApp() {
     };
   }, [isAdmin, loadCatalog, loadOperations, scheduleLoadOperations]);
 
+  const liveRoutes = useMemo(() => routes.filter((r) => !r.is_coming_soon), [routes]);
+  const liveStops = useMemo(() => {
+    const liveIds = new Set(liveRoutes.map((r) => r.id));
+    return stops.filter((s) => liveIds.has(s.route_id));
+  }, [stops, liveRoutes]);
+
   const counts = useMemo(() => {
     const openIncidents = incidents.filter(i => i.status !== 'resolved').length;
     const pendingViolations = tripViolations.filter(v => v.status === 'pending_review').length;
@@ -293,13 +300,14 @@ export function SupervisorApp() {
     const pendingDrivers = drivers.filter(d => d.status === 'pending').length;
     return {
       activeUnits: vehicles.length,
+      routesCount: routes.length,
       overspeedEvents: speedEvents.length,
       tripCuttingFlags: activeTripFlags,
       openIncidents,
       pendingViolations,
       pendingDrivers,
     };
-  }, [vehicles, speedEvents, tripViolations, incidents, drivers]);
+  }, [vehicles, routes.length, speedEvents, tripViolations, incidents, drivers]);
 
   if (loading || !user || !isAdmin) {
     return <SupervisorAuthGate />;
@@ -313,6 +321,7 @@ export function SupervisorApp() {
           onSelectPage={setActivePage}
           counts={{
             activeUnits: counts.activeUnits,
+            routesCount: counts.routesCount,
             openIncidents: counts.openIncidents,
             pendingViolations: counts.pendingViolations,
             pendingDrivers: counts.pendingDrivers,
@@ -351,8 +360,8 @@ export function SupervisorApp() {
           <div className={activePage === 'map' ? '' : 'hidden'}>
             <LiveFleetMapPage
               isActive={activePage === 'map'}
-              routes={routes}
-              stops={stops}
+              routes={liveRoutes}
+              stops={liveStops}
               vehicles={vehicles}
               incidents={incidents}
               weather={weather}
@@ -360,6 +369,13 @@ export function SupervisorApp() {
               onRefresh={() => void refreshAll()}
             />
           </div>
+          {activePage === 'routes' && (
+            <RoutesStopsPage
+              routes={routes}
+              stops={stops}
+              onCatalogChanged={loadCatalog}
+            />
+          )}
           {activePage === 'incidents' && (
             <SosIncidentsPage
               incidents={incidents}
@@ -383,12 +399,12 @@ export function SupervisorApp() {
             />
           )}
           {activePage === 'roster' && (
-            <UnitsDriversPage drivers={drivers} onDriversChanged={refreshAll} />
+            <UnitsDriversPage drivers={drivers} routes={routes} onDriversChanged={refreshAll} />
           )}
           {activePage === 'qalab' && (
             <QaDefenseLabPage
-              routes={routes}
-              stops={stops}
+              routes={liveRoutes}
+              stops={liveStops}
               fareMatrix={fareMatrix}
               onRefresh={refreshAll}
             />
@@ -523,7 +539,7 @@ export function SupervisorApp() {
             </div>
             <dl className="mt-3 space-y-2 text-xs">
               {[
-                ['1 – 6', t('Switch Supervisor pages', 'Magpalit ng pahina')],
+                ['1 – 7', t('Switch Supervisor pages', 'Magpalit ng pahina')],
                 ['R', t('Refresh fleet & operations data', 'I-refresh ang fleet data')],
                 ['F', t('Fit all live units on map', 'Ipakita lahat ng yunit')],
                 ['T', t('Toggle speed trails', 'Buksan/isara ang bakas')],

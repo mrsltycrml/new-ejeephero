@@ -60,10 +60,27 @@ import {
 } from '../app/driver/telemetryQueue.ts';
 import {
   buildLocalHeroBotReply,
+  extractRouteCoords,
   getOldLtfrbRate,
   inferHeroBotActions,
   ROUTE1_OPERATING_HOURS,
 } from '../app/commuter/commuterHelpers.ts';
+import {
+  ROUTE1_OUTBOUND_ID,
+  createGeofenceCircleFeature,
+  resolveRouteStrokeColor,
+  shortRouteLabel,
+} from '../app/core/routeVisuals.ts';
+import {
+  DEFAULT_CATALOG_SOURCE_URL,
+  buildRoutePayload,
+  buildStopPayload,
+  buildStopReorderPayload,
+  computePolylineLengthKm,
+  parseRouteLineInput,
+  serializeRouteLineCoords,
+} from '../app/supervisor/routeCatalogService.ts';
+import type { RouteRecord } from '../app/core/types.ts';
 import { projectMomentum, rubberband } from '../app/core/appleMotion.ts';
 import { detectInstallPlatform } from '../app/core/pwaPlatform.ts';
 import { buildDemoFleetVehicles, isDemoVehicleId } from '../app/core/demoFleet.ts';
@@ -1241,6 +1258,167 @@ test('HeroBot local replies stay concise (<=3 lines) for operating hours and acc
   }
   assert.deepEqual(inferHeroBotActions('emergency hotline please'), ['sos', 'call_911']);
   assert.deepEqual(inferHeroBotActions('Student fare Buendia to Maysilo?'), ['fare', 'map']);
+});
+
+test('routeVisuals resolves high-contrast stroke colors, short labels, and geofence polygons', () => {
+  // Route 1 keeps signature Navy / Yellow unless customized to another color
+  assert.equal(resolveRouteStrokeColor('#C41E3A', false, true), '#0F2D5C');
+  assert.equal(resolveRouteStrokeColor('#C41E3A', true, true), '#FACC15');
+  assert.equal(resolveRouteStrokeColor('#0A2540', true, true), '#FACC15');
+  assert.equal(resolveRouteStrokeColor('#059669', false, true), '#059669');
+  assert.equal(resolveRouteStrokeColor('#059669', true, true), '#059669');
+
+  // Dark custom color on dark map falls back to yellow for legibility
+  assert.equal(resolveRouteStrokeColor('#0A2540', false, false), '#0A2540');
+  assert.equal(resolveRouteStrokeColor('#0A2540', true, false), '#FACC15');
+  assert.equal(resolveRouteStrokeColor('#0284C7', true, false), '#0284C7');
+
+  assert.equal(shortRouteLabel('Route 1: MRT Buendia - Mandaluyong City Hall'), 'Route 1');
+  assert.equal(shortRouteLabel('Route 2: Coming soon'), 'Route 2');
+  assert.equal(shortRouteLabel('Ayala Loop'), 'Ayala Loop');
+
+  const circle = createGeofenceCircleFeature({ latitude: 14.5655, longitude: 121.0266 }, 60, { selected: 1 });
+  assert.equal(circle.type, 'Feature');
+  assert.equal(circle.geometry.type, 'Polygon');
+  assert.equal(circle.geometry.coordinates[0].length, 49);
+  assert.deepEqual(circle.geometry.coordinates[0][0], circle.geometry.coordinates[0][48]);
+  assert.equal(circle.properties?.selected, 1);
+});
+
+test('routeCatalogService validates route/stop RPC payloads and parses/serializes line geometry', () => {
+  // Route payload strict keys
+  const routePayload = buildRoutePayload({
+    name: '  Route 3: Ayala Loop  ',
+    colorCode: '#059669',
+    operatingHours: '6 AM - 9 PM',
+    isComingSoon: false,
+    description: 'CBD loop',
+  });
+  assert.deepEqual(Object.keys(routePayload).sort(), [
+    'color_code',
+    'description',
+    'is_coming_soon',
+    'name',
+    'operating_hours',
+  ]);
+  assert.equal(routePayload.name, 'Route 3: Ayala Loop');
+  assert.throws(() => buildRoutePayload({ name: '   ' }));
+  assert.throws(() => buildRoutePayload({ name: 'Bad', colorCode: 'green' }));
+
+  const route1: RouteRecord = {
+    id: ROUTE1_OUTBOUND_ID,
+    name: 'Route 1',
+    coordinates: [],
+    route1_variant: null,
+  };
+  const route3: RouteRecord = {
+    id: '33333333-3333-3333-3333-333333333333',
+    name: 'Route 3',
+    coordinates: [],
+  };
+  const existingStop: StopRecord = {
+    id: 'stop-1',
+    route_id: route1.id,
+    name: 'Buendia',
+    latitude: 14.5545,
+    longitude: 121.0308,
+    sequence_order: 0,
+    geofence_radius_meters: 45,
+    landmark_desc: 'Near MRT',
+    passenger_use: null,
+    location_source_url: DEFAULT_CATALOG_SOURCE_URL,
+  };
+
+  // Route 1 MUST include expected_route1_variant; non-Route-1 MUST omit it
+  const r1New = buildStopPayload({
+    route: route1,
+    name: 'Stop A',
+    latitude: 14.555,
+    longitude: 121.031,
+    sequenceOrder: 1,
+    geofenceRadiusMeters: 50,
+  });
+  assert.equal(r1New.expected_route1_variant, null);
+  assert.equal(r1New.location_source_url, DEFAULT_CATALOG_SOURCE_URL);
+
+  const r3New = buildStopPayload({
+    route: route3,
+    name: 'Stop B',
+    latitude: 14.56,
+    longitude: 121.02,
+    sequenceOrder: 1,
+    passengerUse: 'both',
+  });
+  assert.equal('expected_route1_variant' in r3New, false);
+  assert.equal(r3New.passenger_use, 'both');
+  assert.equal(r3New.passenger_use_source_url, DEFAULT_CATALOG_SOURCE_URL);
+
+  // Unmoved edit omits location_source_url and unchanged details
+  const unmoved = buildStopPayload({
+    route: route1,
+    existingStop,
+    name: 'MRT Buendia Hub',
+    latitude: existingStop.latitude,
+    longitude: existingStop.longitude,
+    landmarkDesc: 'Near MRT',
+    passengerUse: null,
+  });
+  assert.equal('location_source_url' in unmoved, false);
+  assert.equal('landmark_desc' in unmoved, false);
+  assert.equal('passenger_use' in unmoved, false);
+  assert.equal(unmoved.expected_route1_variant, null);
+
+  // Reorder payload minimal contract
+  assert.deepEqual(buildStopReorderPayload(route1, existingStop, 3), {
+    name: 'Buendia',
+    sequence_order: 3,
+    expected_route1_variant: null,
+  });
+  assert.deepEqual(buildStopReorderPayload(route3, { ...existingStop, route_id: route3.id }, 2), {
+    name: 'Buendia',
+    sequence_order: 2,
+  });
+
+  // Geometry parsing & serialization
+  const geoJsonFeature = JSON.stringify({
+    type: 'Feature',
+    geometry: {
+      type: 'LineString',
+      coordinates: [
+        [121.0308, 14.5545],
+        [121.0342, 14.5783],
+      ],
+    },
+  });
+  const parsedFeature = parseRouteLineInput(geoJsonFeature);
+  assert.ok(parsedFeature && parsedFeature.length === 2);
+  assert.equal(parsedFeature[0].latitude, 14.5545);
+  assert.equal(parsedFeature[0].longitude, 121.0308);
+
+  const parsedText = parseRouteLineInput('14.5545, 121.0308\n14.5783, 121.0342');
+  assert.deepEqual(parsedText, parsedFeature);
+
+  // Degenerate single/identical points rejected
+  assert.equal(serializeRouteLineCoords([{ latitude: 14.55, longitude: 121.03 }]), null);
+  assert.equal(
+    serializeRouteLineCoords([
+      { latitude: 14.55, longitude: 121.03 },
+      { latitude: 14.55, longitude: 121.03 },
+    ]),
+    null,
+  );
+  assert.ok(computePolylineLengthKm(parsedFeature) > 2);
+
+  // extractRouteCoords never leaks Route 1 fallback onto other routes
+  assert.deepEqual(extractRouteCoords(route3, []), []);
+  const r3FallbackStops: StopRecord[] = [
+    { ...existingStop, id: 's1', route_id: route3.id, sequence_order: 2, latitude: 14.57, longitude: 121.02 },
+    { ...existingStop, id: 's2', route_id: route3.id, sequence_order: 1, latitude: 14.56, longitude: 121.01 },
+  ];
+  assert.deepEqual(extractRouteCoords(route3, r3FallbackStops), [
+    { latitude: 14.56, longitude: 121.01 },
+    { latitude: 14.57, longitude: 121.02 },
+  ]);
 });
 
 

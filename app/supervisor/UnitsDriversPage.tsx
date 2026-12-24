@@ -2,18 +2,19 @@ import { useMemo, useState } from 'react';
 import { UserCheck, UserX } from 'lucide-react';
 import { supabase } from '../core/supabase';
 import { useI18n } from '../core/i18n';
-import type { UserProfile } from '../core/types';
+import type { RouteRecord, UserProfile } from '../core/types';
 import { FleetRegistrySection } from './FleetRegistrySection';
 import { Badge, Button, Card, EmptyState, errorText, Notice, PageHeader, Segmented, tdClass, thClass } from './ui';
 
 interface UnitsDriversPageProps {
   drivers: UserProfile[];
+  routes?: RouteRecord[];
   onDriversChanged: () => Promise<void> | void;
 }
 
 type DriverFilter = 'all' | 'pending' | 'approved' | 'suspended';
 
-export function UnitsDriversPage({ drivers, onDriversChanged }: UnitsDriversPageProps) {
+export function UnitsDriversPage({ drivers, routes = [], onDriversChanged }: UnitsDriversPageProps) {
   const { t } = useI18n();
   const [driverFilter, setDriverFilter] = useState<DriverFilter>('all');
   const [driverBusyId, setDriverBusyId] = useState<string | null>(null);
@@ -131,7 +132,7 @@ export function UnitsDriversPage({ drivers, onDriversChanged }: UnitsDriversPage
         )}
       </Card>
 
-      <FleetRegistrySection onNotice={setNotice} />
+      <FleetRegistrySection routes={routes} onNotice={setNotice} />
     </div>
   );
 }

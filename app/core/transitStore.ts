@@ -186,15 +186,21 @@ function writeCachedCatalog(catalog: Omit<TransitCatalog, 'fromCache'>): void {
   }
 }
 
-export async function fetchTransitCatalog(): Promise<TransitCatalog> {
+export async function fetchTransitCatalog(options?: {
+  includeComingSoon?: boolean;
+}): Promise<TransitCatalog> {
+  const includeComingSoon = Boolean(options?.includeComingSoon);
   try {
+    let routesQuery = supabase
+      .from('routes')
+      .select('*')
+      .eq('is_archived', false);
+    if (!includeComingSoon) {
+      routesQuery = routesQuery.eq('is_coming_soon', false);
+    }
+
     const [routesRes, stopsRes, matricesRes] = await Promise.all([
-      supabase
-        .from('routes')
-        .select('*')
-        .eq('is_archived', false)
-        .eq('is_coming_soon', false)
-        .order('name', { ascending: true }),
+      routesQuery.order('name', { ascending: true }),
       supabase
         .from('terminals')
         .select('*')
@@ -213,7 +219,7 @@ export async function fetchTransitCatalog(): Promise<TransitCatalog> {
 
     const routes = (routesRes.data ?? [])
       .map((r) => normalizeRoute(r as Record<string, unknown>))
-      .filter((r) => !r.is_archived && !r.is_coming_soon);
+      .filter((r) => !r.is_archived && (includeComingSoon || !r.is_coming_soon));
 
     const activeRouteIds = new Set(routes.map((r) => r.id));
 
@@ -249,7 +255,7 @@ export async function fetchTransitCatalog(): Promise<TransitCatalog> {
       fromCache: false,
     };
 
-    if (routes.length > 0 || stops.length > 0) {
+    if (!includeComingSoon && (routes.length > 0 || stops.length > 0)) {
       writeCachedCatalog({
         routes,
         stops,

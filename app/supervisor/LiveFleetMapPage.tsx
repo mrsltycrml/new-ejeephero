@@ -27,9 +27,11 @@ import type {
   StopRecord,
   TrackedVehicleTelemetry,
 } from '../core/types';
+import { shortRouteLabel } from '../core/routeVisuals';
+import { extractRouteCoords } from '../commuter/commuterHelpers';
 import { FleetMapCanvas } from './FleetMapCanvas';
 import { ServiceNoticeBar } from './ServiceNoticeBar';
-import { normalizeRouteCoordinates, QA_BODY_NUMBER } from './supervisorConstants';
+import { QA_BODY_NUMBER } from './supervisorConstants';
 import { Badge, cx, errorText, Notice } from './ui';
 
 type RosterFilter = 'all' | 'moving' | 'stopped' | 'overspeed';
@@ -96,6 +98,7 @@ export function LiveFleetMapPage({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [followId, setFollowId] = useState<string | null>(null);
   const [showTrails, setShowTrails] = useState(true);
+  const [selectedRouteId, setSelectedRouteId] = useState<'all' | string>('all');
   const [demoMode, setDemoMode] = useState(false);
   const [demoVehicles, setDemoVehicles] = useState<TrackedVehicleTelemetry[]>([]);
   const [fitFleetSignal, setFitFleetSignal] = useState(0);
@@ -109,13 +112,30 @@ export function LiveFleetMapPage({
     typeof window !== 'undefined' ? parseUnitQueryParam(window.location.search) : null,
   );
 
-  // Convert GeoJSON [lng, lat] Route 1 coordinates to GeoPoint[] for local demo preview.
+  // Reset route filter if the selected route was archived/removed.
+  useEffect(() => {
+    if (selectedRouteId !== 'all' && !routes.some((r) => r.id === selectedRouteId)) {
+      setSelectedRouteId('all');
+    }
+  }, [routes, selectedRouteId]);
+
+  const visibleRoutes = useMemo(
+    () => (selectedRouteId === 'all' ? routes : routes.filter((r) => r.id === selectedRouteId)),
+    [routes, selectedRouteId],
+  );
+  const visibleStops = useMemo(
+    () => (selectedRouteId === 'all' ? stops : stops.filter((s) => s.route_id === selectedRouteId)),
+    [stops, selectedRouteId],
+  );
+  const visibleLiveVehicles = useMemo(
+    () => (selectedRouteId === 'all' ? vehicles : vehicles.filter((v) => v.route_id === selectedRouteId)),
+    [vehicles, selectedRouteId],
+  );
+
+  // Convert active route coordinates to GeoPoint[] for local demo preview.
   const routeCoords = useMemo<GeoPoint[]>(
-    () =>
-      normalizeRouteCoordinates((routes[0] as { coordinates?: unknown } | undefined)?.coordinates).map(
-        ([longitude, latitude]) => ({ latitude, longitude }),
-      ),
-    [routes],
+    () => extractRouteCoords(visibleRoutes[0], visibleStops),
+    [visibleRoutes, visibleStops],
   );
 
   // Auto-clear demo preview as soon as real live telemetry arrives.
@@ -135,15 +155,15 @@ export function LiveFleetMapPage({
       return;
     }
     const tick = () => {
-      setDemoVehicles(buildDemoFleetVehicles(routeCoords, stops, Date.now()));
+      setDemoVehicles(buildDemoFleetVehicles(routeCoords, visibleStops, Date.now()));
     };
     tick();
     const timer = window.setInterval(tick, 1200);
     return () => window.clearInterval(timer);
-  }, [demoMode, vehicles.length, routeCoords, stops]);
+  }, [demoMode, vehicles.length, routeCoords, visibleStops]);
 
   const isDemoActive = demoMode && vehicles.length === 0;
-  const displayVehicles = isDemoActive ? demoVehicles : vehicles;
+  const displayVehicles = isDemoActive ? demoVehicles : visibleLiveVehicles;
 
   const handleToggleDemo = () => {
     if (vehicles.length > 0) return;
@@ -327,13 +347,55 @@ export function LiveFleetMapPage({
         )}
       </div>
 
+      {routes.length > 1 && (
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <button
+            type="button"
+            aria-pressed={selectedRouteId === 'all'}
+            onClick={() => setSelectedRouteId('all')}
+            className={cx(
+              'apple-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-bold',
+              selectedRouteId === 'all'
+                ? 'border-[#0A2540] bg-[#0A2540] text-white dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540]'
+                : 'apple-glass border-[#0A2540]/12 text-[#0A2540] hover:bg-[#EBF2FF] dark:border-[#1E3A5F] dark:text-slate-100',
+            )}
+          >
+            {t('All Routes', 'Lahat')}
+          </button>
+          {routes.map((r) => {
+            const active = selectedRouteId === r.id;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSelectedRouteId(r.id)}
+                className={cx(
+                  'apple-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-bold',
+                  active
+                    ? 'border-[#0A2540] bg-[#0A2540] text-white dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540]'
+                    : 'apple-glass border-[#0A2540]/12 text-[#0A2540] hover:bg-[#EBF2FF] dark:border-[#1E3A5F] dark:text-slate-100',
+                )}
+              >
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/80"
+                  style={{ backgroundColor: r.color_code || '#0A2540' }}
+                  aria-hidden="true"
+                />
+                <span>{shortRouteLabel(r.name)}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_372px]">
         <div className="relative flex flex-col gap-3 md:block">
           <div className="relative h-[52dvh] min-h-[340px] rounded-2xl border border-[#0A2540]/12 bg-white shadow-sm sm:h-[520px] xl:h-[calc(100vh-286px)] xl:min-h-[520px] dark:border-[#1E3A5F] dark:bg-[#0C1D36]">
             <FleetMapCanvas
               isActive={isActive}
-              routes={routes}
-              stops={stops}
+              routes={visibleRoutes}
+              stops={visibleStops}
               vehicles={displayVehicles}
               incidents={incidents}
               selectedVehicleId={selectedId}

@@ -1,5 +1,5 @@
 import {
-  Map, ShieldAlert, Gauge, Award, Bus, FlaskConical,
+  Map, Route, ShieldAlert, Gauge, Award, Bus, FlaskConical,
   Sun, Moon, Monitor, LogOut, X, ExternalLink, Compass,
 } from 'lucide-react';
 import { InstallAppCard } from '../core/InstallAppCard';
@@ -12,6 +12,7 @@ import { cx } from './ui';
 
 export interface SidebarCounts {
   activeUnits: number;
+  routesCount?: number;
   openIncidents: number;
   pendingViolations: number;
   pendingDrivers: number;
@@ -49,6 +50,7 @@ export function SupervisorSidebar({
     tone?: keyof typeof BADGE_TONES;
   }> = [
     { id: 'map', label: t('Fleet Map', 'Mapa'), icon: Map, badge: counts.activeUnits || undefined, tone: 'navy' },
+    { id: 'routes', label: t('Routes & Stops', 'Mga Ruta'), icon: Route, badge: counts.routesCount || undefined, tone: 'navy' },
     { id: 'incidents', label: t('SOS Inbox', 'SOS'), icon: ShieldAlert, badge: counts.openIncidents || undefined, tone: 'red' },
     { id: 'compliance', label: t('Speed & Cuts', 'Bilis & Putol'), icon: Gauge, badge: counts.pendingViolations || undefined, tone: 'amber' },
     { id: 'scorecards', label: t('Scorecards', 'Marka'), icon: Award },

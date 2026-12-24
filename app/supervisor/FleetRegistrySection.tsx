@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, Check, X } from 'lucide-react';
 import { supabase } from '../core/supabase';
 import { useI18n } from '../core/i18n';
+import type { RouteRecord } from '../core/types';
 import { ROUTE1_DEFAULT_NAME, type FleetRegistryUnitRow } from './supervisorConstants';
 import { Button, Card, EmptyState, errorText, inputClass, tdClass, thClass } from './ui';
 
 interface FleetRegistrySectionProps {
+  routes?: RouteRecord[];
   onNotice: (notice: { tone: 'green' | 'red'; text: string } | null) => void;
 }
 
@@ -17,7 +19,7 @@ const EMPTY_FORM = {
   notes: '',
 };
 
-export function FleetRegistrySection({ onNotice }: FleetRegistrySectionProps) {
+export function FleetRegistrySection({ routes = [], onNotice }: FleetRegistrySectionProps) {
   const { t } = useI18n();
   const [units, setUnits] = useState<FleetRegistryUnitRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -137,13 +139,23 @@ export function FleetRegistrySection({ onNotice }: FleetRegistrySectionProps) {
               placeholder={t('Plate #', 'Plaka')}
               className={`${inputClass} min-h-10 font-mono`}
             />
-            <input
-              aria-label={t('Route name', 'Ruta')}
-              value={form.route_name}
-              onChange={e => setForm(f => ({ ...f, route_name: e.target.value }))}
-              placeholder={t('Route', 'Ruta')}
-              className={`${inputClass} min-h-10`}
-            />
+            <div>
+              <input
+                list="fleet-registry-route-options"
+                aria-label={t('Route name', 'Ruta')}
+                value={form.route_name}
+                onChange={e => setForm(f => ({ ...f, route_name: e.target.value }))}
+                placeholder={t('Route', 'Ruta')}
+                className={`${inputClass} min-h-10`}
+              />
+              {routes.length > 0 && (
+                <datalist id="fleet-registry-route-options">
+                  {routes.map((r) => (
+                    <option key={r.id} value={r.name} />
+                  ))}
+                </datalist>
+              )}
+            </div>
             <input
               aria-label={t('Assigned driver', 'Drayber')}
               value={form.assigned_driver}

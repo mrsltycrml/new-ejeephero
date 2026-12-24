@@ -55,7 +55,7 @@ export function CommuterApp() {
   const handleShareActiveRide = useCallback(async () => {
     const ride = transit.activeRide;
     if (!ride) return;
-    const liveMatch = transit.vehicles.find(
+    const liveMatch = transit.allVehicles.find(
       (v) => v.id === ride.vehicleId || v.body_number === ride.bodyNumber,
     );
     const lat = liveMatch?.latitude ?? transit.gps?.latitude ?? 14.5665;
@@ -64,7 +64,7 @@ export function CommuterApp() {
       bodyNumber: ride.bodyNumber,
       plateNumber: ride.plateNumber || 'N/A',
       speedKph: liveMatch?.speed ?? transit.gps?.speedKph ?? 0,
-      exactLocation: liveMatch?.corridorPlaceLabel ?? 'Makati Route 1 Corridor',
+      exactLocation: liveMatch?.corridorPlaceLabel ?? transit.selectedRoute?.name ?? 'Makati Route 1 Corridor',
       latitude: lat,
       longitude: lng,
       origin: typeof window !== 'undefined' ? window.location.origin : undefined,
@@ -87,7 +87,7 @@ export function CommuterApp() {
     } catch {
       // Ignore clipboard failures
     }
-  }, [transit.activeRide, transit.vehicles, transit.gps, lang]);
+  }, [transit.activeRide, transit.allVehicles, transit.selectedRoute?.name, transit.gps, lang]);
 
   const effectiveGeofence = transit.liveGeofenceAlert?.inUnauthorizedCorridor
     ? transit.liveGeofenceAlert
@@ -147,6 +147,9 @@ export function CommuterApp() {
         <div className={isMapTab ? 'h-full w-full' : 'hidden'}>
           <LiveMapTab
             isActive={isMapTab}
+            routes={transit.routes}
+            selectedRoute={transit.selectedRoute}
+            onSelectRoute={transit.setSelectedRouteId}
             routeCoords={transit.routeCoords}
             stops={transit.stops}
             vehicles={transit.vehicles}
@@ -166,6 +169,9 @@ export function CommuterApp() {
         </div>
         {activeTab === 'fare' && (
           <FareSaverTab
+            routes={transit.routes}
+            selectedRoute={transit.selectedRoute}
+            onSelectRoute={transit.setSelectedRouteId}
             routeCoords={transit.routeCoords}
             stops={transit.stops}
             fareMatrix={transit.fareMatrix}
@@ -236,7 +242,7 @@ export function CommuterApp() {
       <RideLinkModal
         open={ridePickerOpen}
         onClose={() => setRidePickerOpen(false)}
-        vehicles={transit.vehicles}
+        vehicles={transit.allVehicles}
         activeRide={transit.activeRide}
         onSelectRide={transit.selectRide}
         onEndRide={transit.endRide}

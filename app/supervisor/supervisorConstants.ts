@@ -2,6 +2,7 @@
 
 export type SupervisorPageId =
   | 'map'
+  | 'routes'
   | 'incidents'
   | 'compliance'
   | 'scorecards'
@@ -211,8 +212,8 @@ export function filterByPeriod<T extends { created_at?: string | null }>(rows: T
   });
 }
 
-export function normalizeRouteCoordinates(coords: unknown): [number, number][] {
-  if (!Array.isArray(coords) || coords.length < 2) return ROUTE1_FALLBACK_POLYLINE;
+export function normalizeRouteLineOrEmpty(coords: unknown): [number, number][] {
+  if (!Array.isArray(coords) || coords.length < 2) return [];
   const parsed: [number, number][] = [];
   for (const pt of coords) {
     if (Array.isArray(pt) && pt.length >= 2) {
@@ -231,5 +232,10 @@ export function normalizeRouteCoordinates(coords: unknown): [number, number][] {
       }
     }
   }
+  return parsed.length >= 2 ? parsed : [];
+}
+
+export function normalizeRouteCoordinates(coords: unknown): [number, number][] {
+  const parsed = normalizeRouteLineOrEmpty(coords);
   return parsed.length >= 2 ? parsed : ROUTE1_FALLBACK_POLYLINE;
 }
