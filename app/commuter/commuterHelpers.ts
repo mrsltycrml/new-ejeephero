@@ -178,13 +178,13 @@ export type HeroBotAction = 'map' | 'fare' | 'sos' | 'call_911';
 
 export function inferHeroBotActions(text: string): HeroBotAction[] {
   const q = text.toLowerCase();
-  if (/\b(sos|emergency|tulong|saklolo|accident|aksidente|hotline|police|pulis|ambulance|ambulansya|rescue|fire|911)\b/.test(q)) {
+  if (/\b(sos|emergency|tulong|saklolo|accident|aksidente|hotlines?|police|pulis|ambulance|ambulansya|rescue|fire|911)\b/.test(q)) {
     return ['sos', 'call_911'];
   }
-  if (/\b(fare|pamasahe|magkano|walk\s*(?:&|and|to)?\s*save|tipid|lakad|saver|discount|student|senior|pwd|ltfrb|matrix)\b/.test(q)) {
+  if (/\b(fares?|pamasahe|magkano|walk\s*(?:&|and|to)?\s*save|tipid|lakad|saver|discounts?|student|senior|pwd|ltfrb|matrix)\b/.test(q)) {
     return ['fare', 'map'];
   }
-  if (/\b(where|nasaan|nearest|pinakamalapit|closest|stop|stops|sakayan|loading|live|jeep|e-?jeep|eta|next|susunod|darating|route|hours|oras|schedule)\b/.test(q)) {
+  if (/\b(where|nasaan|nearest|pinakamalapit|closest|stops?|sakayan|loading|live|jeeps?|e-?jeeps?|eta|next|susunod|darating|route|hours?|oras|schedule)\b/.test(q)) {
     return ['map'];
   }
   return [];

@@ -163,7 +163,7 @@ test('/api/weather projects strict DTO, enforces fetch hardening, and rate limit
       weather: [{ id: 500, main: 'Rain', description: 'light rain' }],
       wind: { speed: 4.2 },
     });
-    assert.equal(calls[0].init?.redirect, 'error');
+    assert.equal(calls[0].init?.redirect, 'manual');
     assert.ok(calls[0].init?.signal instanceof AbortSignal);
 
     const headRes = await worker.fetch(
@@ -192,6 +192,16 @@ test('/api/weather projects strict DTO, enforces fetch hardening, and rate limit
     assert.equal(limited.status, 429);
     assert.equal(limited.headers.get('retry-after'), '60');
     assertCoreSecurityHeaders(limited, 'same-origin');
+
+    // Upstream 3xx redirect must be rejected with 502 (SSRF protection).
+    globalThis.fetch = (async () =>
+      new Response(null, { status: 302, headers: { Location: 'https://internal.example/' } })) as typeof fetch;
+    const redirected = await worker.fetch(
+      new Request('https://app.example/api/weather', { headers: { 'CF-Connecting-IP': '198.51.100.99' } }),
+      env,
+    );
+    assert.equal(redirected.status, 502);
+    assertCoreSecurityHeaders(redirected, 'same-origin');
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -267,7 +277,7 @@ test('/api/reverse-geocode rejects empty params, quantizes to 4 decimals, projec
     const upstreamUrl = new URL(calls[0].url);
     assert.equal(upstreamUrl.searchParams.get('lat'), '14.5656');
     assert.equal(upstreamUrl.searchParams.get('lon'), '121.0266');
-    assert.equal(calls[0].init?.redirect, 'error');
+    assert.equal(calls[0].init?.redirect, 'manual');
     assert.ok(calls[0].init?.signal instanceof AbortSignal);
     assert.deepEqual(calls[0].init?.cf, { cacheTtl: 3600, cacheEverything: true });
 

@@ -175,7 +175,7 @@ async function handleMakatiWeather(request, env) {
 
   try {
     const upstream = await fetch(upstreamUrl, {
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       cf: { cacheTtl: 600, cacheEverything: true },
     });
@@ -229,7 +229,7 @@ async function handleReverseGeocode(request, url) {
 
   try {
     const upstream = await fetch(upstreamUrl, {
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       cf: { cacheTtl: 3600, cacheEverything: true },
       headers: {

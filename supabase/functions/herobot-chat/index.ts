@@ -105,13 +105,13 @@ type TransitCatalogSnapshot = {
 
 function inferHeroBotActions(message: string): HeroBotAction[] {
   const lower = message.toLowerCase();
-  if (/\b(sos|emergency|tulong|saklolo|accident|aksidente|breakdown|nasira|hotline|police|pulis|hospital|911|ambulance|rescue|fire)\b/i.test(lower)) {
+  if (/\b(sos|emergency|tulong|saklolo|accident|aksidente|breakdown|nasira|hotlines?|police|pulis|hospital|911|ambulance|rescue|fire)\b/i.test(lower)) {
     return ["sos", "call_911"];
   }
-  if (/\b(fare|pamasahe|magkano|price|cost|rate|matrix|ltfrb|discount|student|estudyante|senior|elderly|pwd|bayad|walk\s*(&|and|to)?\s*save|distance[\s-]*saver|tipid|lakad)\b/i.test(lower)) {
+  if (/\b(fares?|pamasahe|magkano|price|cost|rates?|matrix|ltfrb|discounts?|student|estudyante|senior|elderly|pwd|bayad|walk\s*(&|and|to)?\s*save|distance[\s-]*saver|tipid|lakad)\b/i.test(lower)) {
     return ["fare", "map"];
   }
-  if (/\b(eta|next|arrival|darating|kailan|live|active|bus|jeep|e-?jeep|ejeep|track|tracking|nasaan|where|stop|stops|terminal|sakayan|babaan|loading|board|boarding|geofence|nearest|malapit|closest|hour|hours|schedule|oras)\b/i.test(lower)) {
+  if (/\b(eta|next|arrival|darating|kailan|live|active|bus|jeeps?|e-?jeeps?|ejeeps?|track|tracking|nasaan|where|stops?|terminal|sakayan|babaan|loading|board|boarding|geofence|nearest|malapit|closest|hours?|schedule|oras)\b/i.test(lower)) {
     return ["map"];
   }
   return [];
