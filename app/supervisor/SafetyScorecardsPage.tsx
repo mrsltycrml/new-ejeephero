@@ -129,9 +129,9 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
               <Printer className="h-3.5 w-3.5" />
               <span>{t('Print', 'I-print')}</span>
             </Button>
-            <Button variant="primary" size="sm" onClick={handleExportCsv} className="min-h-11 touch-manipulation active:scale-[0.97] sm:min-h-10">
+            <Button variant="primary" size="sm" onClick={handleExportCsv} aria-label={t('Export scorecards CSV', 'Export CSV')} className="min-h-11 touch-manipulation sm:min-h-10">
               <Download className="h-3.5 w-3.5" />
-              <span>{t('Export CSV', 'Export CSV')}</span>
+              <span>CSV</span>
             </Button>
           </div>
         }
@@ -161,7 +161,7 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-blue-200/75">
             {t('Avg Score', 'Avg Marka')}
           </p>
-          <p className={`mt-0.5 text-2xl font-bold tabular-nums ${scoreColor(summary.avg).text}`}>
+          <p className={`apple-display mt-0.5 text-2xl font-bold tracking-tight tabular-nums ${scoreColor(summary.avg).text}`}>
             {summary.avg} <span className="text-xs font-normal text-slate-400">/100</span>
           </p>
         </Card>
@@ -169,7 +169,7 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-blue-200/75">
             90–100
           </p>
-          <p className="mt-0.5 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+          <p className="apple-display mt-0.5 text-2xl font-bold tracking-tight tabular-nums text-emerald-600 dark:text-emerald-400">
             {summary.exemplary}
           </p>
         </Card>
@@ -177,7 +177,7 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-blue-200/75">
             &lt; 75
           </p>
-          <p className="mt-0.5 text-2xl font-bold tabular-nums text-red-600 dark:text-red-400">
+          <p className="apple-display mt-0.5 text-2xl font-bold tracking-tight tabular-nums text-red-600 dark:text-red-400">
             {summary.needsCoaching}
           </p>
         </Card>
@@ -185,7 +185,7 @@ export function SafetyScorecardsPage({ drivers, speedEvents, tripViolations }: S
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-blue-200/75">
             {t('Deductions', 'Bawas')}
           </p>
-          <p className="mt-0.5 text-2xl font-bold tabular-nums text-[#854D0E] dark:text-[#FACC15]">
+          <p className="apple-display mt-0.5 text-2xl font-bold tracking-tight tabular-nums text-[#854D0E] dark:text-[#FACC15]">
             -{summary.totalDeductions} <span className="text-xs font-normal text-slate-400">pts</span>
           </p>
         </Card>

@@ -159,16 +159,16 @@ export function SosModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-3 backdrop-blur-md sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#061121]/70 p-3 backdrop-blur-md sm:items-center"
       role="alertdialog"
       aria-modal="true"
       aria-label={t('Emergency SOS', 'Emergency SOS')}
     >
-      <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl border border-red-200/80 bg-white/95 p-5 shadow-2xl backdrop-blur-xl dark:border-red-900/80 dark:bg-slate-950/95">
+      <div className="apple-glass-thick max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl border border-red-200/80 p-5 dark:border-red-900/80">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-red-600 dark:text-red-400">
             <AlertOctagon className="h-5 w-5" aria-hidden="true" />
-            <h2 className="text-base font-extrabold tracking-tight uppercase">
+            <h2 className="apple-display text-base font-extrabold uppercase">
               {t('Emergency SOS', 'Emergency SOS')}
             </h2>
           </div>
@@ -179,7 +179,7 @@ export function SosModal({
               onClose();
             }}
             aria-label={t('Close SOS', 'Isara ang SOS')}
-            className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-full text-slate-500 transition active:scale-[0.97] hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="apple-press inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-500 hover:bg-[#EBF2FF] hover:text-[#0A2540] dark:text-blue-200/80 dark:hover:bg-[#102647] dark:hover:text-[#FACC15]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -208,23 +208,23 @@ export function SosModal({
           }}
         />
 
-        <div className="mt-4 space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-          <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
-            {t('Report Incident', 'Mag-ulat')}
+        <div className="mt-4 space-y-2 border-t border-[#0A2540]/10 pt-4 dark:border-[#1E3A5F]">
+          <p className="text-xs font-bold text-slate-500 dark:text-blue-200/75">
+            {t('Report', 'Mag-ulat')}
           </p>
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
               onClick={() => void handleFleetIncident('accident')}
-              className="inline-flex min-h-12 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 text-sm font-bold text-amber-950 transition active:scale-[0.97] hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
+              className="apple-press inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-[#FACC15]/80 bg-[#FEF9C3] px-3 text-sm font-bold text-[#0A2540] hover:bg-[#FEF08A] dark:border-[#FACC15]/50 dark:bg-[#1C2A3F] dark:text-[#FACC15] dark:hover:bg-[#243651]"
             >
-              <CarFront className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <CarFront className="h-4 w-4 shrink-0 text-[#854D0E] dark:text-[#FACC15]" aria-hidden="true" />
               {t('Accident', 'Aksidente')}
             </button>
             <button
               type="button"
               onClick={() => void handleFleetIncident('breakdown')}
-              className="inline-flex min-h-12 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm font-bold text-slate-800 transition active:scale-[0.97] hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              className="apple-press inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-[#0A2540]/15 bg-[#EBF2FF] px-3 text-sm font-bold text-[#0A2540] hover:bg-[#DCE8FF] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
             >
               <Wrench className="h-4 w-4 shrink-0" aria-hidden="true" />
               {t('Breakdown', 'Nasiraan')}
@@ -237,7 +237,7 @@ export function SosModal({
                   ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                   : incidentFeedback.tone === 'error'
                     ? 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
-                    : 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300'
+                    : 'bg-[#FEF9C3] text-[#854D0E] dark:bg-[#1C2A3F] dark:text-[#FACC15]'
               }`}
             >
               {incidentFeedback.text}
@@ -245,8 +245,8 @@ export function SosModal({
           )}
         </div>
 
-        <div className="mt-4 space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-          <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
+        <div className="mt-4 space-y-2 border-t border-[#0A2540]/10 pt-4 dark:border-[#1E3A5F]">
+          <p className="text-xs font-bold text-slate-500 dark:text-blue-200/75">
             {t('Hotlines', 'Mga Hotline')}
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -255,7 +255,7 @@ export function SosModal({
                 key={h.id}
                 href={h.href}
                 onClick={() => setCancelled(true)}
-                className="flex min-h-12 touch-manipulation items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-900 transition active:scale-[0.97] hover:border-emerald-400 hover:bg-emerald-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-emerald-600"
+                className="apple-press flex min-h-12 items-center justify-between gap-2 rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC] px-3 text-xs font-bold text-[#0A2540] hover:border-emerald-400 hover:bg-emerald-50 dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:border-emerald-600"
               >
                 <span className="truncate">{h.label}</span>
                 <span className="inline-flex shrink-0 items-center gap-1 font-bold tabular-nums text-emerald-700 dark:text-emerald-400">

@@ -139,7 +139,8 @@ export function QaSystemLoadBench({ routes, stops, fareMatrix }: QaSystemLoadBen
       title={
         <span className="inline-flex items-center gap-2">
           <Activity className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-          <span>{t('C. Objective 6 System Load & Latency Benchmark', 'C. System Load at Latency Benchmark')}</span>
+          <span>{t('System Load', 'System Load')}</span>
+          <Badge tone="blue">Obj 6</Badge>
         </span>
       }
       actions={
@@ -149,33 +150,41 @@ export function QaSystemLoadBench({ routes, stops, fareMatrix }: QaSystemLoadBen
             value={concurrency}
             onChange={setConcurrency}
             options={[
-              { value: '10', label: '10 req' },
-              { value: '25', label: '25 req' },
-              { value: '50', label: '50 req' },
+              { value: '10', label: '10' },
+              { value: '25', label: '25' },
+              { value: '50', label: '50' },
             ]}
           />
-          <Button variant="primary" size="sm" disabled={running} onClick={() => void handleRunSuite()}>
+          <Button variant="primary" size="sm" disabled={running} aria-label={t('Run load test suite', 'Patakbuhin ang load test')} onClick={() => void handleRunSuite()} className="min-h-10 touch-manipulation">
             <Play className="h-3.5 w-3.5" />
-            <span>{running ? t('Benchmarking…', 'Sinusukat…') : t('Run Load Test', 'Patakbuhin')}</span>
+            <span>{running ? t('Running…', 'Sinusukat…') : t('Run', 'Patakbuhin')}</span>
           </Button>
-          <Button variant="secondary" size="sm" disabled={results.length === 0} onClick={handleExport}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={results.length === 0}
+            onClick={handleExport}
+            aria-label="Export system-load-test-results.csv"
+            title="system-load-test-results.csv"
+            className="min-h-10 touch-manipulation"
+          >
             <Download className="h-3.5 w-3.5" />
-            <span>system-load-test-results.csv</span>
+            <span>CSV</span>
           </Button>
         </div>
       }
     >
       <div className="space-y-3">
-        <p className="text-xs text-slate-500 dark:text-slate-400">
+        <p className="text-xs text-slate-500 dark:text-blue-200/75">
           {t(
-            'Fires concurrent batches against live Supabase snapshot RPC, LTFRB Fare + Walk-Saver math, and herobot-chat Edge Function to record p50, p95, mean, max ms, and success % for Chapter 4.',
-            'Nagpapatakbo ng sabay-sabay na request sa snapshot RPC, LTFRB Fare + Walk-Saver math, at herobot-chat para sa p50, p95, mean, max ms, at success %.',
+            'Batches snapshot RPC, fare math, and herobot-chat (p50, p95, mean, max ms).',
+            'Sinusukat ang snapshot RPC, fare math, at herobot-chat (p50, p95, mean, max ms).',
           )}
         </p>
 
         {results.length === 0 ? (
           <EmptyState>
-            {t('Select 10, 25, or 50 concurrent requests and click Run Load Test.', 'Pumili ng 10, 25, o 50 requests at i-click ang Patakbuhin.')}
+            {t('Pick N and tap Run.', 'Pumili ng N at i-tap ang Patakbuhin.')}
           </EmptyState>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-[#0A2540]/12 dark:border-[#1E3A5F]">
@@ -184,11 +193,11 @@ export function QaSystemLoadBench({ routes, stops, fareMatrix }: QaSystemLoadBen
                 <tr>
                   <th className={thClass}>{t('Workload', 'Serbisyo')}</th>
                   <th className={thClass}>N</th>
-                  <th className={thClass}>p50 (ms)</th>
-                  <th className={thClass}>p95 (ms)</th>
-                  <th className={thClass}>{t('Mean (ms)', 'Mean (ms)')}</th>
-                  <th className={thClass}>{t('Max (ms)', 'Max (ms)')}</th>
-                  <th className={thClass}>{t('Success %', 'Tagumpay %')}</th>
+                  <th className={thClass}>p50</th>
+                  <th className={thClass}>p95</th>
+                  <th className={thClass}>Mean</th>
+                  <th className={thClass}>Max</th>
+                  <th className={thClass}>OK %</th>
                   <th className={thClass}>{t('Notes', 'Tala')}</th>
                 </tr>
               </thead>
@@ -206,7 +215,7 @@ export function QaSystemLoadBench({ routes, stops, fareMatrix }: QaSystemLoadBen
                         {r.successPct.toFixed(1)}%
                       </Badge>
                     </td>
-                    <td className={`${tdClass} text-xs text-slate-500`}>{r.note}</td>
+                    <td className={`${tdClass} text-xs text-slate-500 dark:text-blue-200/70`}>{r.note}</td>
                   </tr>
                 ))}
               </tbody>

@@ -65,7 +65,7 @@ export function SupervisorSidebar({
   const sidebarBody = (
     <aside
       aria-label={t('Supervisor navigation', 'Nabigasyon ng superbisor')}
-      className="flex h-full w-[240px] shrink-0 flex-col border-r border-[#0A2540]/12 bg-white/95 backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95"
+      className="apple-glass flex h-full w-[240px] shrink-0 flex-col border-r border-[#0A2540]/12 bg-white/88 shadow-[inset_-1px_0_0_rgba(255,255,255,0.65)] backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/88 dark:shadow-[inset_-1px_0_0_rgba(255,255,255,0.05)]"
     >
       <div className="flex items-center justify-between border-b border-[#0A2540]/10 px-3.5 py-3.5 dark:border-[#1E3A5F]">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -73,15 +73,15 @@ export function SupervisorSidebar({
             <Compass className="h-5 w-5" />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold tracking-tight text-[#0A2540] dark:text-slate-50">EjeepHero</p>
-            <p className="truncate text-[11px] font-medium text-slate-500 dark:text-[#FACC15]/85">Makati Route 1</p>
+            <p className="apple-display truncate text-sm font-bold tracking-tight text-[#0A2540] dark:text-slate-50">EjeepHero</p>
+            <p className="truncate text-[11px] font-medium text-slate-500 dark:text-[#FACC15]/85">Makati R1</p>
           </div>
         </div>
         <button
           type="button"
           aria-label={t('Close sidebar', 'Isara ang sidebar')}
           onClick={onCloseDrawer}
-          className="inline-flex h-10 w-10 touch-manipulation items-center justify-center rounded-xl text-slate-500 transition-transform hover:bg-[#EBF2FF] active:scale-[0.97] dark:text-slate-300 dark:hover:bg-[#102647] lg:hidden"
+          className="apple-press inline-flex h-10 w-10 touch-manipulation items-center justify-center rounded-xl text-slate-500 transition-transform duration-100 hover:bg-[#EBF2FF] active:scale-[0.97] dark:text-slate-300 dark:hover:bg-[#102647] lg:hidden"
         >
           <X className="h-4 w-4" />
         </button>
@@ -98,7 +98,7 @@ export function SupervisorSidebar({
               onClick={() => { onSelectPage(item.id); onCloseDrawer(); }}
               aria-current={active ? 'page' : undefined}
               className={cx(
-                'flex min-h-11 w-full touch-manipulation items-center justify-between gap-2 rounded-xl px-3 text-left text-sm font-semibold transition-all active:scale-[0.97]',
+                'apple-press flex min-h-11 w-full touch-manipulation items-center justify-between gap-2 rounded-xl px-3 text-left text-sm font-semibold transition-transform duration-100 active:scale-[0.97]',
                 active
                   ? 'bg-[#0A2540] text-white shadow-sm shadow-[#0A2540]/25 dark:bg-[#FACC15] dark:text-[#0A2540]'
                   : 'text-[#0A2540]/85 hover:bg-[#EBF2FF] dark:text-slate-200 dark:hover:bg-[#102647]',
@@ -130,7 +130,7 @@ export function SupervisorSidebar({
                 type="button"
                 onClick={() => setMode(th.value)}
                 className={cx(
-                  'inline-flex min-h-9 touch-manipulation items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-semibold transition-all active:scale-[0.97]',
+                  'apple-press inline-flex min-h-9 touch-manipulation items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-semibold transition-transform duration-100 active:scale-[0.97]',
                   mode === th.value
                     ? 'bg-[#0A2540] text-white shadow-sm dark:bg-[#FACC15] dark:text-[#0A2540]'
                     : 'text-slate-600 hover:text-[#0A2540] dark:text-blue-200/70 dark:hover:text-white',
@@ -151,7 +151,7 @@ export function SupervisorSidebar({
                 type="button"
                 onClick={() => setLang(code)}
                 className={cx(
-                  'min-h-8 touch-manipulation rounded-lg px-2.5 text-[11px] font-bold uppercase transition-all active:scale-[0.97]',
+                  'apple-press min-h-8 touch-manipulation rounded-lg px-2.5 text-[11px] font-bold uppercase transition-transform duration-100 active:scale-[0.97]',
                   lang === code ? 'bg-[#0A2540] text-white shadow-sm dark:bg-[#FACC15] dark:text-[#0A2540]' : 'text-slate-600 dark:text-blue-200/70',
                 )}
               >
@@ -162,7 +162,7 @@ export function SupervisorSidebar({
           <button
             type="button"
             onClick={() => navigateTo('/')}
-            className="inline-flex min-h-10 touch-manipulation items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[#0A2540] transition-transform hover:bg-[#EBF2FF] active:scale-[0.97] dark:text-[#FACC15] dark:hover:bg-[#102647]"
+            className="apple-press inline-flex min-h-10 touch-manipulation items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[#0A2540] transition-transform duration-100 hover:bg-[#EBF2FF] active:scale-[0.97] dark:text-[#FACC15] dark:hover:bg-[#102647]"
           >
             <span>{t('Commuter', 'Pasahero')}</span>
             <ExternalLink className="h-3 w-3" />
@@ -189,7 +189,7 @@ export function SupervisorSidebar({
             onClick={onSignOut}
             title={t('Sign out', 'Mag-sign out')}
             aria-label={t('Sign out', 'Mag-sign out')}
-            className="inline-flex h-10 w-10 shrink-0 touch-manipulation items-center justify-center rounded-xl text-slate-500 transition-all hover:bg-red-50 hover:text-red-600 active:scale-[0.97] dark:text-slate-300 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+            className="apple-press inline-flex h-10 w-10 shrink-0 touch-manipulation items-center justify-center rounded-xl text-slate-500 transition-transform duration-100 hover:bg-red-50 hover:text-red-600 active:scale-[0.97] dark:text-slate-300 dark:hover:bg-red-950/40 dark:hover:text-red-400"
           >
             <LogOut className="h-4 w-4" />
           </button>
@@ -203,9 +203,9 @@ export function SupervisorSidebar({
       <div className="hidden lg:sticky lg:top-0 lg:block lg:h-screen">{sidebarBody}</div>
       {drawerOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="fixed inset-0 bg-[#061121]/60 backdrop-blur-[1px]" onClick={onCloseDrawer} />
+          <div className="fixed inset-0 bg-[#061121]/60 backdrop-blur-[2px]" onClick={onCloseDrawer} />
           <div
-            className="relative z-10 h-full bg-white dark:bg-[#0C1D36]"
+            className="apple-glass-thick relative z-10 h-full bg-white/95 dark:bg-[#0C1D36]/95"
             style={{
               paddingTop: 'env(safe-area-inset-top, 0px)',
               paddingBottom: 'env(safe-area-inset-bottom, 0px)',

@@ -180,6 +180,12 @@ export function CommuterApp() {
             fareMatrix={transit.fareMatrix}
             gps={transit.gps}
             weather={weather}
+            onOpenMap={(stop) => {
+              if (stop) handleFocusStop(stop);
+              else setActiveTab('map');
+            }}
+            onOpenFare={() => setActiveTab('fare')}
+            onOpenSos={() => setSosOpen(true)}
           />
         )}
       </main>
@@ -190,7 +196,7 @@ export function CommuterApp() {
       >
         <nav
           aria-label={t('Commuter navigation', 'Nabigasyon ng pasahero')}
-          className="pointer-events-auto grid w-full max-w-[300px] grid-cols-3 gap-1 rounded-full border border-[#0A2540]/10 bg-white/95 p-1.5 shadow-2xl backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95"
+          className="apple-glass-thick pointer-events-auto grid w-full max-w-[304px] grid-cols-3 gap-1 rounded-full border border-[#0A2540]/12 p-1.5 dark:border-[#1E3A5F]"
         >
           {tabs.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;
@@ -200,12 +206,12 @@ export function CommuterApp() {
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => setActiveTab(id)}
-                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-bold tracking-tight transition active:scale-[0.96] ${
+                className={`apple-press relative flex min-h-11 items-center justify-center gap-1.5 rounded-full px-2.5 py-2 text-xs font-bold tracking-tight ${
                   active
-                    ? 'bg-[#0A2540] text-white shadow-md shadow-[#0A2540]/30 dark:bg-[#FACC15] dark:text-[#0A2540] dark:shadow-[#FACC15]/20'
-                    : 'text-slate-600 hover:bg-[#EBF2FF] hover:text-[#0A2540] dark:text-blue-100/80 dark:hover:bg-[#102647] dark:hover:text-[#FACC15]'
+                    ? 'bg-[#0A2540] text-white shadow-md shadow-[#0A2540]/28 ring-1 ring-white/15 dark:bg-[#FACC15] dark:text-[#0A2540] dark:shadow-[#FACC15]/20 dark:ring-[#0A2540]/10'
+                    : 'text-[#0A2540]/75 hover:bg-[#EBF2FF]/80 hover:text-[#0A2540] dark:text-blue-100/80 dark:hover:bg-[#102647]/80 dark:hover:text-[#FACC15]'
                 }`}
-                style={{ touchAction: 'manipulation', userSelect: 'none' }}
+                style={{ userSelect: 'none' }}
               >
                 <Icon
                   className={`h-4 w-4 shrink-0 ${active ? 'text-[#FACC15] dark:text-[#0A2540]' : ''}`}

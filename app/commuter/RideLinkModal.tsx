@@ -59,22 +59,22 @@ export function RideLinkModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-3 backdrop-blur-xs sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#061121]/55 p-3 backdrop-blur-xs sm:items-center"
       role="dialog"
       aria-modal="true"
       aria-label={t('Select Ride', 'Piliin ang Sakay')}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-2xl backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/95"
+        className="apple-glass-thick w-full max-w-md rounded-3xl border border-[#0A2540]/12 p-5 dark:border-[#1E3A5F]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#0A2540] text-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540]">
               <Bus className="h-5 w-5" aria-hidden="true" />
             </span>
-            <h3 className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-50">
+            <h3 className="apple-display text-base font-bold text-[#0A2540] dark:text-slate-50">
               {t('Select Ride', 'Piliin ang Sakay')}
             </h3>
           </div>
@@ -82,8 +82,8 @@ export function RideLinkModal({
             type="button"
             onClick={onClose}
             aria-label={t('Close', 'Isara')}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-500 transition active:scale-[0.97] hover:bg-slate-100 dark:hover:bg-slate-800"
-            style={{ touchAction: 'manipulation', userSelect: 'none' }}
+            className="apple-press inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-500 hover:bg-[#EBF2FF] hover:text-[#0A2540] dark:text-blue-200/80 dark:hover:bg-[#102647] dark:hover:text-[#FACC15]"
+            style={{ userSelect: 'none' }}
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -91,7 +91,7 @@ export function RideLinkModal({
 
         {vehicles.length > 0 && (
           <div className="mt-4 space-y-2">
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <p className="text-xs font-bold text-slate-500 dark:text-blue-200/75">
               {t('Live Units', 'Live na Unit')}
             </p>
             <div className="max-h-48 space-y-1.5 overflow-y-auto">
@@ -112,12 +112,12 @@ export function RideLinkModal({
                       });
                       onClose();
                     }}
-                    className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border px-3.5 py-2 text-left transition active:scale-[0.98] ${
+                    className={`apple-press flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border px-3.5 py-2 text-left ${
                       selected
-                        ? 'border-blue-500 bg-blue-50 dark:border-blue-500 dark:bg-blue-950/60'
-                        : 'border-slate-200/80 bg-slate-50/90 hover:border-blue-400 hover:bg-blue-50/60 dark:border-slate-800 dark:bg-slate-900/90 dark:hover:border-blue-600'
+                        ? 'border-[#0A2540] bg-[#EBF2FF] dark:border-[#FACC15] dark:bg-[#102647]'
+                        : 'border-[#0A2540]/12 bg-white/80 hover:border-[#0A2540]/35 hover:bg-[#EBF2FF]/60 dark:border-[#1E3A5F] dark:bg-[#081529] dark:hover:border-[#FACC15]/60 dark:hover:bg-[#102647]'
                     }`}
-                    style={{ touchAction: 'manipulation', userSelect: 'none' }}
+                    style={{ userSelect: 'none' }}
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <span
@@ -126,18 +126,18 @@ export function RideLinkModal({
                         }`}
                         aria-hidden="true"
                       />
-                      <span className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
+                      <span className="truncate text-sm font-bold text-[#0A2540] dark:text-slate-100">
                         {v.body_number}
                       </span>
-                      <span className="truncate font-mono text-xs text-slate-500 dark:text-slate-400">
+                      <span className="truncate font-mono text-xs text-slate-500 dark:text-blue-200/70">
                         {v.plate_number}
                       </span>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <span className="rounded-full bg-white/90 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      <span className="rounded-full bg-[#EBF2FF] px-2 py-0.5 text-xs font-semibold tabular-nums text-[#0A2540] dark:bg-[#102647] dark:text-[#FACC15]">
                         {speed} km/h
                       </span>
-                      {selected && <Check className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />}
+                      {selected && <Check className="h-4 w-4 text-[#0A2540] dark:text-[#FACC15]" aria-hidden="true" />}
                     </div>
                   </button>
                 );
@@ -146,9 +146,9 @@ export function RideLinkModal({
           </div>
         )}
 
-        <form onSubmit={handleManualSave} className="mt-4 space-y-3 border-t border-slate-200/80 pt-4 dark:border-slate-800">
-          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            {t('Manual Entry', 'Manu-mano')}
+        <form onSubmit={handleManualSave} className="mt-4 space-y-3 border-t border-[#0A2540]/10 pt-4 dark:border-[#1E3A5F]">
+          <p className="text-xs font-bold text-slate-500 dark:text-blue-200/75">
+            {t('Manual', 'Manu-mano')}
           </p>
           <div className="grid grid-cols-2 gap-2">
             <input
@@ -157,7 +157,7 @@ export function RideLinkModal({
               onChange={(e) => setBodyInput(e.target.value)}
               placeholder="EJ-04"
               aria-label={t('Body number', 'Body number')}
-              className="min-h-11 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 text-base font-semibold uppercase text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="min-h-11 rounded-2xl border border-[#0A2540]/18 bg-white px-3.5 text-base font-semibold uppercase text-[#0A2540] placeholder:font-normal placeholder:text-slate-400 focus:border-[#0A2540] focus:outline-none focus:ring-2 focus:ring-[#0A2540]/15 dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:focus:border-[#FACC15]"
             />
             <input
               type="text"
@@ -165,15 +165,15 @@ export function RideLinkModal({
               onChange={(e) => setPlateInput(e.target.value)}
               placeholder="NBO-4821"
               aria-label={t('Plate number', 'Plate number')}
-              className="min-h-11 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 text-base font-semibold uppercase text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="min-h-11 rounded-2xl border border-[#0A2540]/18 bg-white px-3.5 text-base font-semibold uppercase text-[#0A2540] placeholder:font-normal placeholder:text-slate-400 focus:border-[#0A2540] focus:outline-none focus:ring-2 focus:ring-[#0A2540]/15 dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:focus:border-[#FACC15]"
             />
           </div>
           <div className="flex items-center gap-2 pt-0.5">
             <button
               type="submit"
               disabled={!bodyInput.trim() && !plateInput.trim()}
-              className="min-h-11 flex-1 rounded-2xl bg-blue-600 px-4 text-sm font-bold text-white shadow-xs transition active:scale-[0.97] hover:bg-blue-700 disabled:opacity-45"
-              style={{ touchAction: 'manipulation', userSelect: 'none' }}
+              className="apple-press min-h-11 flex-1 rounded-2xl bg-[#0A2540] px-4 text-sm font-bold text-white shadow-xs hover:bg-[#103466] disabled:opacity-45 dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
+              style={{ userSelect: 'none' }}
             >
               {t('Select', 'Piliin')}
             </button>
@@ -184,10 +184,10 @@ export function RideLinkModal({
                   onEndRide();
                   onClose();
                 }}
-                className="min-h-11 rounded-2xl border border-red-200 bg-red-50 px-4 text-sm font-bold text-red-700 transition active:scale-[0.97] hover:bg-red-100 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
-                style={{ touchAction: 'manipulation', userSelect: 'none' }}
+                className="apple-press min-h-11 rounded-2xl border border-red-200 bg-red-50 px-4 text-sm font-bold text-red-700 hover:bg-red-100 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
+                style={{ userSelect: 'none' }}
               >
-                {t('End Ride', 'Tapos na')}
+                {t('End', 'Tapos')}
               </button>
             )}
           </div>

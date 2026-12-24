@@ -1,8 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.1';
 import { createRemoteJWKSet, jwtVerify } from 'https://deno.land/x/jose@v5.9.6/index.ts';
+import { handleCorsPreflight, readBoundedJson, secureJsonResponse } from '../_shared/security.ts';
 
-const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
-const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 const issuer = Deno.env.get('CLERK_ISSUER_URL')?.replace(/\/$/, '');
 const clerkKeys = issuer?.startsWith('https://') ? createRemoteJWKSet(new URL(`${issuer}/.well-known/jwks.json`)) : null;
 const text = (s: unknown, max: number) => typeof s === 'string' ? s.trim().slice(0, max) : '';
@@ -15,7 +14,8 @@ function normalizePhone(raw: unknown) {
 }
 
 Deno.serve(async request => {
-  if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  const json = (value: unknown, status = 200) => secureJsonResponse(request, value, status);
+  if (request.method === 'OPTIONS') return handleCorsPreflight(request, 'POST, OPTIONS');
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   try {
     const url = Deno.env.get('SUPABASE_URL');
@@ -40,7 +40,10 @@ Deno.serve(async request => {
     if (!userId) return json({ error: 'Your session is not valid.' }, 401);
     const { data: profile } = await db.from('profiles').select('status').eq('id', userId).single();
     if (profile?.status !== 'approved') return json({ error: 'Your account is not active.' }, 403);
-    const body = await request.json();
+    const parsed = await readBoundedJson<Record<string, any>>(request, 8192);
+    if (!parsed.ok) return json({ error: parsed.error }, parsed.status);
+    const body = parsed.data;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'Invalid request body.' }, 400);
     if (body.action === 'contacts:list') {
       const result = await db.from('emergency_contacts').select('*').eq('user_id', userId).order('created_at').limit(5);
       if (result.error) return json({ error: 'Could not load contacts.' }, 500);
@@ -92,7 +95,7 @@ Deno.serve(async request => {
       const results = await Promise.all(contacts.map(async contact => {
         const message = `${text(contact.preset_message, 300) || 'EMERGENCY! I need help. Please check on me.'}\n\n${details}`;
         try {
-          const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, { method: 'POST', headers: { Authorization: `Basic ${btoa(`${sid}:${secret}`)}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ To: contact.phone_number, From: from, Body: message }), signal: AbortSignal.timeout(12000) });
+          const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, { method: 'POST', redirect: 'error', headers: { Authorization: `Basic ${btoa(`${sid}:${secret}`)}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ To: contact.phone_number, From: from, Body: message }), signal: AbortSignal.timeout(12000) });
           if (response.ok) return 'accepted';
           return response.status >= 400 && response.status < 500 && response.status !== 408 ? 'rejected' : 'uncertain';
         } catch { return 'uncertain'; }

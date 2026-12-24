@@ -50,7 +50,7 @@ interface LiveFleetMapPageProps {
 
 const ROSTER_AVATAR_CLASS = {
   stopped: 'bg-slate-600 text-white',
-  cruising: 'bg-[#0A2540] text-white dark:bg-[#1E3A8A] dark:text-white',
+  cruising: 'bg-[#0A2540] text-white dark:bg-[#103466] dark:text-[#FACC15]',
   caution: 'bg-[#FACC15] text-[#0A2540]',
   overspeed: 'bg-red-600 text-white',
 } as const;
@@ -285,7 +285,7 @@ export function LiveFleetMapPage({
       {actionMsg && <Notice tone="neutral">{actionMsg}</Notice>}
 
       {/* Compact Live Fleet Telemetry Summary Strip */}
-      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto whitespace-nowrap rounded-2xl border border-[#0A2540]/12 bg-white/95 px-3 py-2 text-xs shadow-xs backdrop-blur dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95">
+      <div className="apple-glass no-scrollbar flex items-center gap-2 overflow-x-auto whitespace-nowrap rounded-2xl border border-[#0A2540]/12 bg-white/88 px-3 py-2 text-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/88 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
         {isDemoActive && (
           <Badge tone="navy" className="shrink-0 uppercase tracking-wide">
             <Sparkles className="h-3 w-3" />
@@ -316,7 +316,7 @@ export function LiveFleetMapPage({
           <strong className="tabular-nums text-[#0A2540] dark:text-slate-100">{fleetSummary.avgSpeed.toFixed(1)}</strong> km/h
         </span>
         <span className="inline-flex shrink-0 items-center gap-1 font-medium text-slate-600 dark:text-blue-100/80">
-          <Users className="h-3.5 w-3.5 text-[#1E3A8A] dark:text-[#FACC15]" />
+          <Users className="h-3.5 w-3.5 text-[#0A2540] dark:text-[#FACC15]" />
           <strong className="tabular-nums text-[#0A2540] dark:text-slate-100">{fleetSummary.onboard}/{fleetSummary.totalCap}</strong>
           <span className="tabular-nums text-slate-400">({fleetSummary.loadPct}%)</span>
         </span>
@@ -349,7 +349,7 @@ export function LiveFleetMapPage({
             <div className="pointer-events-none absolute top-3 left-3 right-14 z-10 flex flex-wrap items-center gap-1.5 sm:gap-2">
               <div
                 aria-label={t('Speed legend', 'Kulay ng bilis')}
-                className="pointer-events-auto flex items-center gap-2 rounded-xl border border-[#0A2540]/12 bg-white/95 px-2.5 py-1.5 text-[10px] font-bold tabular-nums shadow-sm backdrop-blur-xl sm:text-[11px] dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95"
+                className="apple-glass pointer-events-auto flex items-center gap-2 rounded-xl border border-[#0A2540]/12 bg-white/88 px-2.5 py-1.5 text-[10px] font-bold tabular-nums shadow-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] backdrop-blur-xl sm:text-[11px] dark:border-[#1E3A5F] dark:bg-[#0C1D36]/88 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
               >
                 <span className="inline-flex items-center gap-1 text-slate-600 dark:text-blue-100/80" title={t('Stopped', 'Tigil')}>
                   <span className="h-2.5 w-2.5 rounded-full bg-slate-500" />
@@ -375,7 +375,7 @@ export function LiveFleetMapPage({
                   setFollowId(null);
                   setFitFleetSignal((n) => n + 1);
                 }}
-                className="pointer-events-auto inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl border border-[#0A2540]/12 bg-white/95 px-3 text-[11px] font-semibold text-[#0A2540] shadow-sm backdrop-blur-xl transition-all hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95 dark:text-slate-100 dark:hover:bg-[#102647]"
+                className="apple-glass apple-press pointer-events-auto inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl border border-[#0A2540]/12 bg-white/88 px-3 text-[11px] font-semibold text-[#0A2540] shadow-sm backdrop-blur-xl transition-transform duration-100 hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#0C1D36]/88 dark:text-slate-100 dark:hover:bg-[#102647]"
               >
                 <Maximize2 className="h-3.5 w-3.5 text-[#0A2540] dark:text-[#FACC15]" />
                 <span>{t('Fit', 'Lahat')}</span>
@@ -386,10 +386,10 @@ export function LiveFleetMapPage({
                 aria-pressed={showTrails}
                 onClick={() => setShowTrails((prev) => !prev)}
                 className={cx(
-                  'pointer-events-auto inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl border px-3 text-[11px] font-semibold shadow-sm backdrop-blur-xl transition-all active:scale-[0.97]',
+                  'apple-press pointer-events-auto inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl border px-3 text-[11px] font-semibold shadow-sm backdrop-blur-xl transition-transform duration-100 active:scale-[0.97]',
                   showTrails
                     ? 'border-[#0A2540] bg-[#0A2540] text-white dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540]'
-                    : 'border-[#0A2540]/12 bg-white/95 text-[#0A2540] dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95 dark:text-blue-100',
+                    : 'apple-glass border-[#0A2540]/12 bg-white/88 text-[#0A2540] dark:border-[#1E3A5F] dark:bg-[#0C1D36]/88 dark:text-blue-100',
                 )}
               >
                 <Route className="h-3.5 w-3.5" />
@@ -402,10 +402,10 @@ export function LiveFleetMapPage({
                   aria-pressed={isDemoActive}
                   onClick={handleToggleDemo}
                   className={cx(
-                    'pointer-events-auto inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl border px-3 text-[11px] font-bold shadow-sm backdrop-blur-xl transition-all active:scale-[0.97]',
+                    'apple-press pointer-events-auto inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl border px-3 text-[11px] font-bold shadow-sm backdrop-blur-xl transition-transform duration-100 active:scale-[0.97]',
                     isDemoActive
                       ? 'border-[#0A2540] bg-[#0A2540] text-[#FACC15] hover:bg-[#103466] dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]'
-                      : 'border-[#0A2540]/20 bg-white/95 text-[#0A2540] hover:bg-[#EBF2FF] dark:border-[#FACC15]/50 dark:bg-[#0C1D36]/95 dark:text-[#FACC15]',
+                      : 'apple-glass border-[#0A2540]/20 bg-white/88 text-[#0A2540] hover:bg-[#EBF2FF] dark:border-[#FACC15]/50 dark:bg-[#0C1D36]/88 dark:text-[#FACC15]',
                   )}
                 >
                   {isDemoActive ? <X className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
@@ -424,7 +424,7 @@ export function LiveFleetMapPage({
 
           {/* Life360 Driver Inspector Card: stacked below map on phones, floating bottom-left on md+ */}
           {selectedVehicle && (
-            <div className="rounded-2xl border border-[#0A2540]/12 bg-white/95 p-4 shadow-xl backdrop-blur-xl md:absolute md:bottom-3 md:left-3 md:right-3 md:z-20 md:max-h-[65%] md:max-w-md md:overflow-y-auto md:shadow-2xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95">
+            <div className="apple-glass-thick rounded-2xl border border-[#0A2540]/12 bg-white/95 p-4 shadow-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl md:absolute md:bottom-3 md:left-3 md:right-3 md:z-20 md:max-h-[65%] md:max-w-md md:overflow-y-auto md:shadow-2xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
               <Life360DriverCard
                 vehicle={selectedVehicle}
                 stops={stops}
@@ -451,7 +451,7 @@ export function LiveFleetMapPage({
         </div>
 
         {/* Right-hand Life360 Circle Cards Active Drivers Roster */}
-        <aside className="flex max-h-[580px] flex-col rounded-2xl border border-[#0A2540]/12 bg-white shadow-sm dark:border-[#1E3A5F] dark:bg-[#0C1D36] xl:max-h-[calc(100vh-270px)] xl:min-h-[540px]">
+        <aside className="flex max-h-[580px] flex-col rounded-2xl border border-[#0A2540]/12 bg-white/95 shadow-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] xl:max-h-[calc(100vh-270px)] xl:min-h-[540px]">
           <div className="space-y-2.5 border-b border-[#0A2540]/10 p-3 dark:border-[#1E3A5F]">
             <div className="flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-sm font-bold text-[#0A2540] dark:text-slate-100">
@@ -483,7 +483,7 @@ export function LiveFleetMapPage({
                     type="button"
                     onClick={() => setFilter(chip.id)}
                     className={cx(
-                      'min-h-9 shrink-0 touch-manipulation whitespace-nowrap rounded-full px-3 text-[11px] font-semibold transition-all active:scale-[0.97]',
+                      'apple-press min-h-9 shrink-0 touch-manipulation whitespace-nowrap rounded-full px-3 text-[11px] font-semibold transition-transform duration-100 active:scale-[0.97]',
                       active
                         ? 'bg-[#0A2540] text-white shadow-sm dark:bg-[#FACC15] dark:text-[#0A2540]'
                         : 'bg-[#F4F7FC] text-[#0A2540]/80 hover:bg-[#EBF2FF] dark:bg-[#081529] dark:text-blue-200/80 dark:hover:bg-[#102647]',
@@ -511,10 +511,10 @@ export function LiveFleetMapPage({
                   <button
                     type="button"
                     onClick={handleToggleDemo}
-                    className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl bg-[#0A2540] px-4 text-xs font-bold text-white shadow-md shadow-[#0A2540]/25 transition-all hover:bg-[#103466] active:scale-[0.97] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
+                    className="apple-press inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl bg-[#0A2540] px-4 text-xs font-bold text-white shadow-md shadow-[#0A2540]/25 transition-transform duration-100 hover:bg-[#103466] active:scale-[0.97] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
                   >
                     <Sparkles className="h-4 w-4" />
-                    <span>{t('Preview Demo', 'Preview Demo')}</span>
+                    <span>{t('Demo', 'Demo')}</span>
                   </button>
                 )}
               </div>
@@ -541,7 +541,7 @@ export function LiveFleetMapPage({
                     <button
                       type="button"
                       onClick={() => setSelectedId(v.id)}
-                      className="flex min-w-0 flex-1 touch-manipulation items-center gap-2.5 text-left transition-transform active:scale-[0.99]"
+                      className="flex min-w-0 flex-1 touch-manipulation items-center gap-2.5 text-left transition-transform duration-100 active:scale-[0.99]"
                     >
                       {/* Circular speed-colored initials avatar matching the Life360 map pin */}
                       <span className="relative shrink-0">
@@ -612,7 +612,7 @@ export function LiveFleetMapPage({
                           setFollowId((curr) => (curr === v.id ? null : v.id));
                         }}
                         className={cx(
-                          'inline-flex min-h-7 touch-manipulation items-center gap-1 rounded-full px-2.5 text-[10px] font-bold transition-all active:scale-[0.96]',
+                          'apple-press inline-flex min-h-7 touch-manipulation items-center gap-1 rounded-full px-2.5 text-[10px] font-bold transition-transform duration-100 active:scale-[0.97]',
                           isFollowing
                             ? 'bg-[#0A2540] text-white shadow-sm dark:bg-[#FACC15] dark:text-[#0A2540]'
                             : 'border border-[#0A2540]/20 bg-white text-[#0A2540] hover:bg-[#EBF2FF] dark:border-[#FACC15]/40 dark:bg-[#081529] dark:text-[#FACC15] dark:hover:bg-[#102647]',

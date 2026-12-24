@@ -58,17 +58,19 @@ export function UnitsDriversPage({ drivers, onDriversChanged }: UnitsDriversPage
       <Card
         title={t('Drivers', 'Mga Drayber')}
         actions={
-          <Segmented<DriverFilter>
-            label={t('Filter drivers', 'Salain ang drayber')}
-            value={driverFilter}
-            onChange={setDriverFilter}
-            options={[
-              { value: 'all', label: `${t('All', 'Lahat')} (${drivers.length})` },
-              { value: 'pending', label: t('Pending', 'Review') },
-              { value: 'approved', label: t('Approved', 'Aprubado') },
-              { value: 'suspended', label: t('Suspended', 'Suspindido') },
-            ]}
-          />
+          <div className="no-scrollbar max-w-full overflow-x-auto">
+            <Segmented<DriverFilter>
+              label={t('Filter drivers', 'Salain ang drayber')}
+              value={driverFilter}
+              onChange={setDriverFilter}
+              options={[
+                { value: 'all', label: `${t('All', 'Lahat')} (${drivers.length})` },
+                { value: 'pending', label: t('Pending', 'Review') },
+                { value: 'approved', label: t('Approved', 'Aprubado') },
+                { value: 'suspended', label: t('Suspended', 'Suspendido') },
+              ]}
+            />
+          </div>
         }
         className="overflow-hidden [&>div:last-child]:p-0"
       >

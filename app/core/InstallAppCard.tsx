@@ -48,7 +48,7 @@ export function InstallAppCard({
 
   return (
     <div
-      className={`flex items-center justify-between gap-2 rounded-2xl border border-[#0A2540]/12 bg-[#EBF2FF] text-[#0A2540] backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:text-slate-100 ${
+      className={`apple-glass flex items-center justify-between gap-2 rounded-2xl border border-[#0A2540]/12 text-[#0A2540] dark:border-[#1E3A5F] dark:text-slate-100 ${
         compact ? 'px-2.5 py-2' : 'px-3 py-2'
       }`}
     >
@@ -75,7 +75,7 @@ export function InstallAppCard({
           type="button"
           disabled={installing}
           onClick={() => void promptInstall()}
-          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0A2540] px-3 text-xs font-extrabold text-white shadow-xs transition active:scale-[0.97] hover:bg-[#103466] disabled:opacity-60 dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
+          className="apple-press inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0A2540] px-3 text-xs font-extrabold text-white shadow-xs hover:bg-[#103466] disabled:opacity-60 dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
         >
           <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{installing ? t('Wait…', 'Wait…') : t('Install', 'I-install')}</span>

@@ -133,9 +133,9 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
               <Printer className="h-3.5 w-3.5" />
               <span>{t('Print', 'I-print')}</span>
             </Button>
-            <Button variant="primary" size="sm" onClick={handleExportCsv} className="min-h-11 touch-manipulation active:scale-[0.97] sm:min-h-10">
+            <Button variant="primary" size="sm" onClick={handleExportCsv} aria-label={t('Export compliance CSV', 'Export CSV')} className="min-h-11 touch-manipulation sm:min-h-10">
               <Download className="h-3.5 w-3.5" />
-              <span>{t('Export CSV', 'Export CSV')}</span>
+              <span>CSV</span>
             </Button>
           </div>
         }
@@ -150,8 +150,8 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
             value={tab}
             onChange={setTab}
             options={[
-              { value: 'trips', label: `${t('Trip Cuts', 'Putol')} (${tripViolations.length})` },
-              { value: 'speed', label: `${t('Overspeed', 'Mabilis')} (${speedEvents.length})` },
+              { value: 'trips', label: `${t('Cuts', 'Putol')} (${tripViolations.length})` },
+              { value: 'speed', label: `${t('Speed', 'Bilis')} (${speedEvents.length})` },
             ]}
           />
           {tab === 'trips' && (
@@ -171,6 +171,7 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
         <div className="relative w-full sm:w-60">
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
+            aria-label={t('Search compliance logs', 'Hanapin sa log')}
             value={query}
             onChange={e => setQuery(e.target.value)}
             placeholder={t('Search unit, driver…', 'Hanapin yunit, drayber…')}
@@ -190,7 +191,7 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
                   <tr>
                     <th className={thClass}>{t('Unit', 'Yunit')}</th>
                     <th className={thClass}>{t('Driver', 'Drayber')}</th>
-                    <th className={thClass}>{t('Missed / Reason', 'Hindi Nadaanan')}</th>
+                    <th className={thClass}>{t('Missed', 'Kulang')}</th>
                     <th className={thClass}>{t('Status', 'Estado')}</th>
                     <th className={thClass}>{t('Action', 'Aksyon')}</th>
                   </tr>
@@ -213,10 +214,10 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
                               <Badge key={`${v.id}-${idx}`} tone="amber">{stop}</Badge>
                             ))
                           ) : (
-                            <Badge tone="neutral">{t('Unspecified', 'Walang listahan')}</Badge>
+                            <Badge tone="neutral">{t('None', 'Wala')}</Badge>
                           )}
                         </div>
-                        {v.reason && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{v.reason}</p>}
+                        {v.reason && <p className="mt-1 text-xs text-slate-500 dark:text-blue-200/70">{v.reason}</p>}
                       </td>
                       <td className={tdClass}><Badge tone={statusTone(v.status)}>{v.status}</Badge></td>
                       <td className={tdClass}>
@@ -232,7 +233,7 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
                                   : undefined
                               }
                               onClick={() => void handleReview(v, 'confirmed')}
-                              className="min-h-10 touch-manipulation active:scale-[0.97]"
+                              className="min-h-10 touch-manipulation"
                             >
                               <CheckCircle2 className="h-3.5 w-3.5" />
                               <span>{t('Confirm', 'Kumpirmahin')}</span>
@@ -244,7 +245,7 @@ export function ComplianceLogPage({ tripViolations, speedEvents, drivers, onRefr
                               size="sm"
                               disabled={busyId === v.id}
                               onClick={() => void handleReview(v, 'dismissed')}
-                              className="min-h-10 touch-manipulation active:scale-[0.97]"
+                              className="min-h-10 touch-manipulation"
                             >
                               <XCircle className="h-3.5 w-3.5" />
                               <span>{t('Dismiss', 'I-dismiss')}</span>

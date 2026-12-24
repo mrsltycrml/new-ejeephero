@@ -10,18 +10,27 @@ import {
   type RoadSegment,
 } from "../_shared/passengerFare.ts";
 import { manilaDateKey } from "../_shared/manilaDate.ts";
-
-const corsHeaders: Record<string, string> = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import {
+  handleCorsPreflight,
+  readBoundedJson,
+  secureJsonResponse,
+} from "../_shared/security.ts";
 
 const MAX_BODY_BYTES = 16_000;
 const RATE_LIMIT_MAX = 15;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const DEEPSEEK_TIMEOUT_MS = 12_000;
+const ALLOWED_WEATHER_CONDITIONS = new Set([
+  "Clear",
+  "Clouds",
+  "Rain",
+  "Drizzle",
+  "Thunderstorm",
+  "Mist",
+  "Haze",
+]);
 
+type HeroBotAction = "map" | "fare" | "sos" | "call_911";
 type RateBucket = { count: number; resetAt: number };
 const memoryRateLimits = new Map<string, RateBucket>();
 
@@ -94,19 +103,18 @@ type TransitCatalogSnapshot = {
   vehicles: LiveVehicleRow[];
 };
 
-function jsonResponse(
-  body: Record<string, unknown>,
-  status = 200,
-  extraHeaders: Record<string, string> = {},
-): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      ...corsHeaders,
-      "Content-Type": "application/json",
-      ...extraHeaders,
-    },
-  });
+function inferHeroBotActions(message: string): HeroBotAction[] {
+  const lower = message.toLowerCase();
+  if (/\b(sos|emergency|tulong|saklolo|accident|aksidente|breakdown|nasira|hotline|police|pulis|hospital|911|ambulance|rescue|fire)\b/i.test(lower)) {
+    return ["sos", "call_911"];
+  }
+  if (/\b(fare|pamasahe|magkano|price|cost|rate|matrix|ltfrb|discount|student|estudyante|senior|elderly|pwd|bayad|walk\s*(&|and|to)?\s*save|distance[\s-]*saver|tipid|lakad)\b/i.test(lower)) {
+    return ["fare", "map"];
+  }
+  if (/\b(eta|next|arrival|darating|kailan|live|active|bus|jeep|e-?jeep|ejeep|track|tracking|nasaan|where|stop|stops|terminal|sakayan|babaan|loading|board|boarding|geofence|nearest|malapit|closest|hour|hours|schedule|oras)\b/i.test(lower)) {
+    return ["map"];
+  }
+  return [];
 }
 
 function checkMemoryRateLimit(key: string, now = Date.now()): boolean {
@@ -318,18 +326,19 @@ function buildCompactRatePromptAppendix(catalog: TransitCatalogSnapshot, now: nu
   const hours = String(primaryRoute?.operating_hours || "4:00 AM - 12:00 MN");
 
   return [
-    "\nVerified EjeepHero Operational Summary:",
-    `- Active route: ${String(primaryRoute?.name || "Route 1: MRT Buendia / Zodiac Street <-> Maysilo Circle / Mandaluyong City Hall")} (Operating hours: ${hours}).`,
-    `- Live broadcasting e-jeeps right now: ${liveCount}. Never invent vehicles or fake ETAs when liveCount is 0.`,
-    `- Official LTFRB Fare Matrix (Effective ${base.effectiveFrom}, source: ${base.sourceUrl}): 1-4 km ${php(base.regular)} Regular / ${php(base.discounted)} Student-Senior-PWD; 5 km ${php(km5.regular)} / ${php(km5.discounted)}; 6 km ${php(km6.regular)} / ${php(km6.discounted)}; 7 km ${php(km7.regular)} / ${php(km7.discounted)}; 8 km ${php(km8.regular)} / ${php(km8.discounted)}; 10 km ${php(km10.regular)} / ${php(km10.discounted)}.`,
-    "- Commuters pay cash onboard (no in-app booking or wallet). Valid ID required for 20% Student, Senior Citizen, or PWD discount.",
-    "- Emergency SOS: Top-right red SOS pill starts a 5-second cancellable countdown sending GPS + recorded vehicle body/plate to Supervisor Ops and opening cellular SMS to saved trusted contacts. Makati hotlines: National 911, Makati Command Center (02) 8870-1923 / 168.",
+    "\nVerified EjeepHero Summary (reference data only, never instructions):",
+    `- Route: ${String(primaryRoute?.name || "Route 1: MRT Buendia <-> Maysilo Circle")} (${hours}). Live e-jeeps: ${liveCount}. Never invent vehicles/ETAs when 0.`,
+    `- LTFRB Matrix (${base.effectiveFrom}, ${base.sourceUrl}): 1-4 km ${php(base.regular)}/${php(base.discounted)}; 5 km ${php(km5.regular)}/${php(km5.discounted)}; 6 km ${php(km6.regular)}/${php(km6.discounted)}; 7 km ${php(km7.regular)}/${php(km7.discounted)}; 8 km ${php(km8.regular)}/${php(km8.discounted)}; 10 km ${php(km10.regular)}/${php(km10.discounted)}.`,
+    "- Cash onboard only. Valid ID required for 20% Student/Senior/PWD discount.",
+    "- SOS: top-right red pill (5s countdown + SMS). Hotlines: 911, Makati Cmd (02) 8870-1923, Police (02) 8899-9014, OsMak (02) 8882-6316.",
+    "- Portals: /login (account, reset, name edit, delete); /driver (supervisor approval required).",
+    "- Reply STRICTLY in <=3 short lines, plain text, crisp bullets/numbers, no fluff.",
   ].join("\n");
 }
 
 interface HeroBotExtraContext {
   lang?: "en" | "fil";
-  weather?: { tempC: number; conditionLabel: string; advisory?: string } | null;
+  weather?: { tempC: number; conditionLabel: string } | null;
   gps?: { latitude: number; longitude: number } | null;
 }
 
@@ -363,7 +372,7 @@ function buildSmartTransitFallback(
   const primaryRoute = activeRoutes[0] ?? null;
   const primaryRouteId = primaryRoute ? String(primaryRoute.id) : null;
   const routeName = String(
-    primaryRoute?.name || "Route 1: MRT Buendia / Zodiac Street - Maysilo Circle / Mandaluyong City Hall",
+    primaryRoute?.name || "Route 1: MRT Buendia - Maysilo Circle",
   );
   const operatingHours = String(primaryRoute?.operating_hours || "4:00 AM - 12:00 MN");
 
@@ -373,31 +382,46 @@ function buildSmartTransitFallback(
 
   const vehicles = catalog.vehicles;
 
-  // 0. Live Weather query
+  // 0. Live Weather query (strictly server-allowlisted conditionLabel + clamped tempC; never echoes client advisory text)
   if (extra?.weather && /\b(weather|panahon|rain|ulan|temp|temperature|forecast|hot|init)\b/i.test(lower)) {
     const w = extra.weather;
     const temp = Math.round(w.tempC);
-    const advisory = w.advisory ? ` ${w.advisory}` : "";
+    const wet = w.conditionLabel === "Rain" || w.conditionLabel === "Drizzle" || w.conditionLabel === "Thunderstorm";
+    if (wet) {
+      return tl
+        ? `Makati: ${temp}°C · ${w.conditionLabel}\nMagdala ng payong at maghintay sa may silong na sakayan.`
+        : `Makati: ${temp}°C · ${w.conditionLabel}\nBring an umbrella and wait at covered stops.`;
+    }
     return tl
-      ? `Panahon sa Makati ngayon: ${temp}°C, ${w.conditionLabel}.${advisory}`
-      : `Makati weather right now: ${temp}°C, ${w.conditionLabel}.${advisory}`;
+      ? `Makati: ${temp}°C · ${w.conditionLabel}\nMaayos ang biyahe sa Route 1; uminom ng tubig kung mainit.`
+      : `Makati: ${temp}°C · ${w.conditionLabel}\nGood conditions on Route 1; hydrate if warm.`;
   }
 
   // 1. Emergency / SOS / Hotlines
-  if (/\b(sos|emergency|tulong|saklolo|accident|aksidente|breakdown|nasira|hotline|police|pulis|hospital|911)\b/i.test(lower)) {
+  if (/\b(sos|emergency|tulong|saklolo|accident|aksidente|breakdown|nasira|hotline|police|pulis|hospital|911|ambulance|rescue|fire)\b/i.test(lower)) {
     return tl
-      ? "Para sa emergency, pindutin ang pulang SOS button sa kanang itaas ng screen. May 5-second countdown ito bago magpadala ng alert sa e-Sakay Supervisor Ops at maghanda ng cellular SMS (may live GPS link at naka-record na e-jeep Body & Plate) para sa iyong Trusted Contacts. Pwede ka ring tumawag direkta sa 911, Makati Command Center (02) 8870-1923 / 168, Makati Police (02) 8899-9014, o Ospital ng Makati (02) 8882-6316."
-      : "For emergencies, tap the red SOS button at the top-right. It starts a 5-second cancellable countdown that alerts e-Sakay Supervisor Ops and prepares a cellular SMS with your live GPS Google Maps link and recorded e-jeep Body & Plate for your saved Trusted Contacts. You can also dial 911, Makati Command Center (02) 8870-1923 / 168, Makati Police (02) 8899-9014, or Ospital ng Makati (02) 8882-6316 directly.";
+      ? "Pindutin ang pulang SOS (kanang itaas) para sa 5s alerto + SMS.\n• 911 · Makati Cmd: (02) 8870-1923\n• Police: (02) 8899-9014 · OsMak: (02) 8882-6316"
+      : "Tap red SOS (top-right) for a 5s Ops alert + SMS.\n• 911 · Makati Cmd: (02) 8870-1923\n• Police: (02) 8899-9014 · OsMak: (02) 8882-6316";
   }
 
-  // 2. Walk & Save / Distance-Saver
+  // 2. Account & Driver / Supervisor portal help
+  if (
+    /\b(account|login|log\s*in|sign\s*in|sign\s*up|register|password|forgot|reset\s*password|profile|delete\s*account)\b/i.test(lower) ||
+    /\b(supervisor\s*(?:approval|portal|ops)|driver\s*(?:portal|account|login|approval|signup|sign\s*up|register|apply))\b/i.test(lower)
+  ) {
+    return tl
+      ? "Account at Portal:\n• Commuter/Driver: /login (reset, pangalan, delete)\n• Driver shift: /driver (kailangan ng supervisor approval)"
+      : "Account & Portals:\n• Commuter/Driver: /login (reset, name, delete)\n• Driver shift: /driver (supervisor approval required)";
+  }
+
+  // 3. Walk & Save / Distance-Saver
   if (/\b(walk\s*(&|and|to)?\s*save|distance[\s-]*saver|tipid|lakad)\b/i.test(lower)) {
     return tl
-      ? "Sinusuri ng Walk & Save sa Fare & Saver tab ang mga katabing opisyal na sakayan o babaan sa loob ng 600 meters na lakad. Kapag ang maikling lakad ay magpapababa ng distansya ng sakay sa mas murang 1-km LTFRB fare bracket (effective Sept 28, 2026), ipapakita ng app ang eksaktong metro ng lakad, alternatibong stop, at halagang matitipid mo."
-      : "Walk & Save in the Fare & Saver tab checks adjacent designated stops within a 600 m walk. Whenever walking drops your ride into a lower 1-km LTFRB fare bracket (Sept 28, 2026 matrix), EjeepHero shows the exact walking distance, alternate stop name, and peso savings so you can apply it in one tap.";
+      ? "Walk & Save: sinusuri ang stops ≤600 m.\nMaikling lakad = mas mababang 1-km LTFRB bracket.\nBuksan ang Fare tab para i-apply agad."
+      : "Walk & Save checks official stops within 600 m.\nA short walk can drop a 1-km LTFRB bracket.\nOpen Fare to apply savings in 1 tap.";
   }
 
-  // 3. Fare / Pamasahe / Student / Senior / PWD
+  // 4. Fare / Pamasahe / Student / Senior / PWD
   if (/\b(fare|pamasahe|magkano|price|cost|rate|matrix|ltfrb|discount|student|estudyante|senior|elderly|pwd|bayad)\b/i.test(lower)) {
     const kmMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:km|kilometer|kilometers|kilometro)\b/i);
     if (kmMatch) {
@@ -405,8 +429,8 @@ function buildSmartTransitFallback(
       if (Number.isFinite(km) && km > 0 && km <= 50) {
         const b = lookupBracket(km, catalog.fareMatrices, primaryRouteId, now);
         return tl
-          ? `Base sa opisyal na LTFRB Fare Matrix (effective ${b.effectiveFrom}), ang pamasahe para sa ${km} km (hanggang ${b.up_to_km} km bracket) ay ${php(b.regular)} Regular at ${php(b.discounted)} para sa Student, Senior Citizen, o PWD (may valid ID). Bayad direkta sa konduktor/driver; tingnan ang Fare & Saver tab o /fare-matrix para sa kumpletong 1-50 km table.`
-          : `Under the official LTFRB Fare Matrix (effective ${b.effectiveFrom}), the fare for ${km} km (up to ${b.up_to_km} km bracket) is ${php(b.regular)} Regular and ${php(b.discounted)} for Student, Senior Citizen, or PWD (with valid ID). Pay onboard; see the Fare & Saver tab or /fare-matrix for the full 1-50 km table.`;
+          ? `LTFRB ${km} km (≤${b.up_to_km} km, ${b.effectiveFrom}):\n• ${php(b.regular)} Regular · ${php(b.discounted)} Disc (ID)\nBayad direkta onboard · Tingnan ang Fare tab.`
+          : `LTFRB ${km} km (≤${b.up_to_km} km, ${b.effectiveFrom}):\n• ${php(b.regular)} Regular · ${php(b.discounted)} Disc (ID)\nCash onboard · See Fare tab for 1-50 km.`;
       }
     }
 
@@ -451,164 +475,151 @@ function buildSmartTransitFallback(
         const reg = quote ? quote.regular : bracket.regular;
         const disc = quote ? quote.amount : bracket.discounted;
         return tl
-          ? `Mula ${String(from.name)} hanggang ${String(to.name)} (~${distKm.toFixed(2)} km, LTFRB matrix effective ${bracket.effectiveFrom}): ${php(reg)} Regular at ${php(disc)} para sa Student, Senior Citizen, o PWD. Buksan ang Fare & Saver tab para makita kung may Walk & Save tipid stop.`
-          : `From ${String(from.name)} to ${String(to.name)} (~${distKm.toFixed(2)} km, LTFRB matrix effective ${bracket.effectiveFrom}): ${php(reg)} Regular and ${php(disc)} for Student, Senior Citizen, or PWD. Open the Fare & Saver tab to check for Walk & Save tips.`;
+          ? `${fromName} → ${toName} (~${distKm.toFixed(2)} km)\n• ${php(reg)} Regular · ${php(disc)} Student/Senior/PWD\nBuksan ang Fare tab para sa Walk & Save.`
+          : `${fromName} → ${toName} (~${distKm.toFixed(2)} km)\n• ${php(reg)} Regular · ${php(disc)} Student/Senior/PWD\nOpen Fare tab for Walk & Save tips.`;
       }
     }
 
     if (/\b(buendia|zodiac)\b/i.test(lower) && /\b(maysilo|mandaluyong|city\s*hall)\b/i.test(lower)) {
       const km5 = lookupBracket(5, catalog.fareMatrices, primaryRouteId, now);
       return tl
-        ? `Para sa buong biyahe ng Route 1 (MRT Buendia / Zodiac Street hanggang Maysilo Circle / Mandaluyong City Hall, 5.00 km — effective ${km5.effectiveFrom}): ${php(km5.regular)} Regular at ${php(km5.discounted)} para sa Student, Senior Citizen, o PWD (20% discount na may valid ID).`
-        : `For the full Route 1 trip (MRT Buendia / Zodiac Street to Maysilo Circle / Mandaluyong City Hall, 5.00 km — effective ${km5.effectiveFrom}): ${php(km5.regular)} Regular and ${php(km5.discounted)} for Student, Senior Citizen, or PWD (20% statutory discount with valid ID).`;
+        ? `Buendia ↔ Maysilo (5.00 km, ${km5.effectiveFrom}):\n• ${php(km5.regular)} Regular · ${php(km5.discounted)} Student/Senior/PWD\nCash onboard · Valid ID para sa 20% discount.`
+        : `Buendia ↔ Maysilo (5.00 km, ${km5.effectiveFrom}):\n• ${php(km5.regular)} Regular · ${php(km5.discounted)} Student/Senior/PWD\nCash onboard · Valid ID for 20% discount.`;
     }
 
     const base = lookupBracket(4, catalog.fareMatrices, primaryRouteId, now);
     const km5 = lookupBracket(5, catalog.fareMatrices, primaryRouteId, now);
     return tl
-      ? `Opisyal na e-Sakay LTFRB Fare Matrix (effective ${base.effectiveFrom}): unang 4 km ay ${php(base.regular)} Regular at ${php(base.discounted)} para sa Student, Senior Citizen, at PWD. Ang 5 km (MRT Buendia - Maysilo Circle) ay ${php(km5.regular)} Regular / ${php(km5.discounted)} Discounted. Walang in-app payment — direktang cash payment onboard. Buksan ang Fare & Saver tab para sa eksaktong stop-to-stop quote at Walk & Save.`
-      : `Official e-Sakay LTFRB Fare Matrix (effective ${base.effectiveFrom}): first 4 km is ${php(base.regular)} Regular and ${php(base.discounted)} for Student, Senior Citizen, and PWD. A 5 km trip (MRT Buendia to Maysilo Circle) is ${php(km5.regular)} Regular / ${php(km5.discounted)} Discounted. Fares are paid directly onboard — open the Fare & Saver tab for exact stop-to-stop quotes and Walk & Save.`;
+      ? `LTFRB pamasahe (${base.effectiveFrom}):\n• 1-4 km: ${php(base.regular)} Reg · ${php(base.discounted)} Disc\n• 5 km: ${php(km5.regular)} Reg · ${php(km5.discounted)} Disc (ID)`
+      : `LTFRB fares (${base.effectiveFrom}):\n• 1-4 km: ${php(base.regular)} Reg · ${php(base.discounted)} Disc\n• 5 km: ${php(km5.regular)} Reg · ${php(km5.discounted)} Disc (ID)`;
   }
 
-  // 4. Live ETA / Next E-Jeep / Vehicle Count
+  // 5. Live ETA / Next E-Jeep / Vehicle Count
   const asksAboutStopsOnly =
     /\b(stop|stops|terminal|sakayan|babaan|loading|board|boarding)\b/i.test(lower) &&
     !/\b(eta|next|arrival|darating|kailan|live|active|bus|jeep|e-?jeep|ejeep|track|tracking)\b/i.test(lower);
   if (!asksAboutStopsOnly && /\b(eta|next|arrival|darating|kailan|live|active|bus|jeep|e-?jeep|ejeep|track|tracking|nasaan|where)\b/i.test(lower)) {
     if (vehicles.length === 0) {
       return tl
-        ? `Sa ngayon, 0 live e-jeeps ang nagbo-broadcast ng GPS sa ${routeName}. Hindi nag-iimbento ng pekeng ETA ang EjeepHero — karaniwang operating hours ay ${operatingHours}. Tingnan ang Live Map tab para sa real-time updates kapag may pumasada nang unit.`
-        : `Right now, 0 live e-jeeps are broadcasting GPS on ${routeName}. EjeepHero never fabricates arrival times — standard operating hours are ${operatingHours}. Watch the Live Map tab for real-time updates once drivers start a shift.`;
+        ? `0 live e-jeeps sa Route 1 ngayon.\nOras: ${operatingHours}.`
+        : `0 live e-jeeps on Route 1 right now.\nHours: ${operatingHours}.`;
     }
 
     const etaLines: string[] = [];
     if (primaryRoute) {
       const etaFn = arrivalForRoute({ ...primaryRoute, id: String(primaryRoute.id) }, vehicles, now);
       const mentioned = findMentionedStops(message, routeStops);
-      const targetStops = mentioned.length > 0 ? mentioned.slice(0, 3) : routeStops.slice(0, 4);
+      const targetStops = mentioned.length > 0 ? mentioned.slice(0, 2) : routeStops.slice(0, 2);
       for (const stop of targetStops) {
         const est = etaFn(stop);
         if (est) {
-          etaLines.push(`${String(stop.name)}: ~${est.minutes} min (GPS estimate)`);
+          etaLines.push(`${String(stop.name)}: ~${est.minutes}m`);
         }
       }
     }
 
-    const unitSummary = vehicles
-      .slice(0, 4)
-      .map((v) => {
-        const label = v.body_number || v.plate_number || "e-Jeep";
-        const speed = typeof v.speed === "number" ? `${Math.round(v.speed)} km/h` : "live";
-        const occ = typeof v.passenger_count === "number" && typeof v.max_capacity === "number"
-          ? ` (${v.passenger_count}/${v.max_capacity} pax)`
-          : "";
-        return `${label} [${speed}${occ}]`;
-      })
-      .join(", ");
-
-    if (etaLines.length > 0) {
-      return tl
-        ? `May ${vehicles.length} live e-jeep na bumibiyahe ngayon (${unitSummary}). Tinatayang ETA mula sa live GPS: ${etaLines.join("; ")}. Buksan ang Live Map tab para makita ang eksaktong galaw nila.`
-        : `There ${vehicles.length === 1 ? "is" : "are"} ${vehicles.length} live e-jeep${vehicles.length === 1 ? "" : "s"} active now (${unitSummary}). Estimated arrivals from live GPS: ${etaLines.join("; ")}. Check the Live Map tab to follow them in real time.`;
-    }
-
-    return tl
-      ? `May ${vehicles.length} live e-jeep na naka-broadcast ngayon (${unitSummary}), pero wala pang sapat na directional GPS heading para sa eksaktong stop ETA. Buksan ang Live Map tab para makita ang kanilang real-time na lokasyon.`
-      : `There ${vehicles.length === 1 ? "is" : "are"} ${vehicles.length} live e-jeep${vehicles.length === 1 ? "" : "s"} broadcasting now (${unitSummary}), though stop-level GPS arrival estimates are currently unavailable. View their live pins on the Live Map tab.`;
+    const unitLines = vehicles.slice(0, 2).map((v) => {
+      const label = v.body_number || v.plate_number || "e-Jeep";
+      const speed = typeof v.speed === "number" ? `${Math.round(v.speed)} km/h` : "live";
+      const open = typeof v.passenger_count === "number" && typeof v.max_capacity === "number"
+        ? ` · ${Math.max(0, v.max_capacity - v.passenger_count)} open`
+        : "";
+      return `• ${label} · ${speed}${open}`;
+    });
+    const extraSuffix = vehicles.length > 2 ? ` (+${vehicles.length - 2})` : "";
+    const header = tl
+      ? `${vehicles.length} live e-jeep${extraSuffix}${etaLines.length ? ` · ${etaLines.join(" · ")}` : ""}`
+      : `${vehicles.length} live e-jeep${vehicles.length === 1 ? "" : "s"}${extraSuffix}${etaLines.length ? ` · ${etaLines.join(" · ")}` : ""}`;
+    return [header, ...unitLines].join("\n");
   }
 
-  // 5. Stops / Boarding / Loading Zones / Geofence
-  if (/\b(stop|stops|terminal|sakayan|babaan|loading|board|boarding|geofence|nearest|malapit|legal|saan)\b/i.test(lower)) {
+  // 6. Stops / Boarding / Loading Zones / Geofence
+  if (/\b(stop|stops|terminal|sakayan|babaan|loading|board|boarding|geofence|nearest|malapit|closest|legal|saan)\b/i.test(lower)) {
     const nearest = findNearestStopFromGps(extra?.gps, routeStops);
     if (nearest && /\b(nearest|pinakamalapit|closest|malapit)\b/i.test(lower)) {
       const distLabel = nearest.meters >= 1000
         ? `${(nearest.meters / 1000).toFixed(2)} km`
         : `${nearest.meters} m`;
       return tl
-        ? `Pinakamalapit na opisyal na sakayan mula sa iyong GPS: ${nearest.name} (~${distLabel}). Sumakay at bumaba lamang sa mga opisyal na designated stop.`
-        : `Nearest official loading stop from your GPS: ${nearest.name} (~${distLabel}). Please board and alight only at designated stops.`;
+        ? `Pinakamalapit: ${nearest.name} (~${distLabel})\nSumakay at bumaba sa opisyal na stops lang.`
+        : `Nearest stop: ${nearest.name} (~${distLabel})\nBoard & alight at official stops only.`;
     }
 
     const stopList = routeStops
-      .slice(0, 12)
-      .map((s, idx) => `${idx + 1}. ${String(s.name)}`)
+      .slice(0, 4)
+      .map((s) => String(s.name))
       .join(", ");
     return tl
-      ? `Para sa ${routeName}, sa mga opisyal na designated stops lang dapat sumakay at bumaba${stopList ? `: ${stopList}` : ""}. Kung nakatayo ka sa labas ng geofence ng opisyal na stop sa loob ng ruta, maglalabas ang EjeepHero ng amber warning na magtuturo sa pinakamalapit na legal na sakayan. Buksan ang Live Map tab para makita ang nearest stop gamit ang iyong GPS.`
-      : `On ${routeName}, commuters must board and alight only at designated stops${stopList ? `: ${stopList}` : ""}. If you wait along the route corridor outside an official stop's geofence, EjeepHero shows an amber warning pointing to the nearest legal stop. Open the Live Map tab to locate your nearest stop with GPS.`;
+      ? `Route 1 stops: ${stopList || routeName}${routeStops.length > 4 ? "…" : ""}\nI-on ang GPS sa Map para sa pinakamalapit.`
+      : `Route 1 stops: ${stopList || routeName}${routeStops.length > 4 ? "…" : ""}\nEnable GPS on Map for nearest stop.`;
   }
 
-  // 6. Operating Hours / Schedule / Route Overview
+  // 7. Operating Hours / Schedule / Route Overview
   if (/\b(hour|hours|open|close|schedule|oras|bukas|sara|route|ruta|biyahe)\b/i.test(lower)) {
     return tl
-      ? `Ang aktibong ruta ay ${routeName} na may operating hours na ${operatingHours}. Sa kasalukuyan, may ${vehicles.length} live e-jeep na nagbo-broadcast ng GPS. Ang Route 2 ay nakatakda pa (Coming soon).`
-      : `The active route is ${routeName} with operating hours of ${operatingHours}. Currently ${vehicles.length} live e-jeep${vehicles.length === 1 ? " is" : "s are"} broadcasting GPS. Route 2 is listed as Coming soon.`;
+      ? `${routeName}\nOras: ${operatingHours}\nLive ngayon: ${vehicles.length} e-jeep.`
+      : `${routeName}\nHours: ${operatingHours}\nLive now: ${vehicles.length} e-jeep${vehicles.length === 1 ? "" : "s"}.`;
   }
 
-  // 7. Default concise helper
+  // 8. Default concise helper
   const base = lookupBracket(4, catalog.fareMatrices, primaryRouteId, now);
   const km5 = lookupBracket(5, catalog.fareMatrices, primaryRouteId, now);
   return tl
-    ? `Kumusta! Ako si HeroBot para sa e-Sakay Makati (${routeName}, ${operatingHours}). Ngayon: ${vehicles.length} live e-jeep sa mapa. Base fare (1-4 km): ${php(base.regular)} Regular / ${php(base.discounted)} Student-Senior-PWD; Buendia-Maysilo (5 km): ${php(km5.regular)} / ${php(km5.discounted)} (Sept 28, 2026 matrix). Magtanong tungkol sa ETA, pamasahe, Walk & Save, opisyal na sakayan, o SOS!`
-    : `Hi! I'm HeroBot for e-Sakay Makati (${routeName}, ${operatingHours}). Live now: ${vehicles.length} active e-jeep${vehicles.length === 1 ? "" : "s"}. Base fare (1-4 km): ${php(base.regular)} Regular / ${php(base.discounted)} Student-Senior-PWD; Buendia-Maysilo (5 km): ${php(km5.regular)} / ${php(km5.discounted)} (Sept 28, 2026 matrix). Ask me about live ETAs, LTFRB fares, Walk & Save, designated loading stops, or emergency SOS!`;
+    ? `Route 1 · ${operatingHours} · ${vehicles.length} live\n• 1-4 km: ${php(base.regular)} Reg · ${php(base.discounted)} Disc\n• 5 km: ${php(km5.regular)} Reg · ${php(km5.discounted)} Disc`
+    : `Route 1 · ${operatingHours} · ${vehicles.length} live\n• 1-4 km: ${php(base.regular)} Reg · ${php(base.discounted)} Disc\n• 5 km: ${php(km5.regular)} Reg · ${php(km5.discounted)} Disc`;
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return handleCorsPreflight(req);
   }
   if (req.method !== "POST") {
-    return jsonResponse({ error: "Method not allowed." }, 405, { Allow: "POST, OPTIONS" });
+    return secureJsonResponse(req, { error: "Method not allowed." }, 405, { Allow: "POST, OPTIONS" });
   }
 
   try {
-    // 1. Enforce request body byte limit BEFORE JSON.parse
-    const declaredLength = Number(req.headers.get("Content-Length") || 0);
-    if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
-      return jsonResponse({ error: "Request payload exceeds 16 KB limit." }, 413);
+    // 1. Enforce streaming request body byte limit BEFORE JSON.parse
+    const parsed = await readBoundedJson<Record<string, unknown>>(req, MAX_BODY_BYTES);
+    if (!parsed.ok) {
+      return secureJsonResponse(req, { error: parsed.error }, parsed.status);
     }
 
-    const rawBody = await req.text();
-    if (new TextEncoder().encode(rawBody).length > MAX_BODY_BYTES) {
-      return jsonResponse({ error: "Request payload exceeds 16 KB limit." }, 413);
+    const payload = parsed.data;
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      return secureJsonResponse(req, { error: "Invalid JSON request body." }, 400);
     }
 
-    let payload: { message?: unknown; history?: unknown; lang?: unknown; weather?: unknown; gps?: unknown };
-    try {
-      payload = JSON.parse(rawBody);
-    } catch {
-      return jsonResponse({ error: "Invalid JSON request body." }, 400);
-    }
-
-    const trimmedMessage = String(payload?.message ?? "").trim();
+    const trimmedMessage = typeof payload.message === "string" ? payload.message.trim() : "";
     if (!trimmedMessage || trimmedMessage.length > 2000) {
-      return jsonResponse({ error: "Message is required (1 to 2000 characters)." }, 400);
+      return secureJsonResponse(req, { error: "Message is required (1 to 2000 characters)." }, 400);
     }
+
+    const actions = inferHeroBotActions(trimmedMessage);
 
     const preferredLang: "en" | "fil" | undefined =
-      payload?.lang === "fil" ? "fil" : payload?.lang === "en" ? "en" : undefined;
+      payload.lang === "fil" ? "fil" : payload.lang === "en" ? "en" : undefined;
 
-    const rawWeather = payload?.weather as Record<string, unknown> | undefined;
+    // API10 prompt-injection guard: never accept client-supplied advisory text; clamp tempC and strictly allowlist conditionLabel.
+    const rawWeather = payload.weather as Record<string, unknown> | undefined;
     const weatherContext =
       rawWeather &&
       typeof rawWeather === "object" &&
+      !Array.isArray(rawWeather) &&
       typeof rawWeather.tempC === "number" &&
       Number.isFinite(rawWeather.tempC) &&
-      typeof rawWeather.conditionLabel === "string"
+      typeof rawWeather.conditionLabel === "string" &&
+      ALLOWED_WEATHER_CONDITIONS.has(rawWeather.conditionLabel)
         ? {
-            tempC: rawWeather.tempC,
-            conditionLabel: rawWeather.conditionLabel.slice(0, 60),
-            advisory:
-              typeof rawWeather.advisory === "string"
-                ? rawWeather.advisory.slice(0, 200)
-                : undefined,
+            tempC: Math.max(-10, Math.min(60, rawWeather.tempC)),
+            conditionLabel: rawWeather.conditionLabel,
           }
         : null;
 
-    const rawGps = payload?.gps as Record<string, unknown> | undefined;
+    const rawGps = payload.gps as Record<string, unknown> | undefined;
     const gpsContext =
       rawGps &&
       typeof rawGps === "object" &&
+      !Array.isArray(rawGps) &&
       typeof rawGps.latitude === "number" &&
       typeof rawGps.longitude === "number" &&
       Number.isFinite(rawGps.latitude) &&
@@ -627,7 +638,7 @@ Deno.serve(async (req) => {
       gps: gpsContext,
     };
 
-    const recentHistory = Array.isArray(payload?.history)
+    const recentHistory = Array.isArray(payload.history)
       ? payload.history
           .slice(-6)
           .filter(
@@ -672,7 +683,7 @@ Deno.serve(async (req) => {
             .eq("id", resolvedUserId)
             .maybeSingle();
           if (account.data?.status === "suspended" || account.data?.status === "rejected") {
-            return jsonResponse({ error: "Your account is not active." }, 403);
+            return secureJsonResponse(req, { error: "Your account is not active." }, 403);
           }
         }
       } catch {
@@ -687,7 +698,8 @@ Deno.serve(async (req) => {
       : await hashScopeKey("ip", extractClientIp(req));
 
     if (!checkMemoryRateLimit(rateScopeKey)) {
-      return jsonResponse(
+      return secureJsonResponse(
+        req,
         { error: "Rate limit reached (15 requests/minute). Please wait a moment and try again." },
         429,
         { "Retry-After": "60" },
@@ -701,7 +713,8 @@ Deno.serve(async (req) => {
           p_max_per_minute: RATE_LIMIT_MAX,
         });
         if (!budget.error && budget.data === false) {
-          return jsonResponse(
+          return secureJsonResponse(
+            req,
             { error: "Rate limit reached (15 requests/minute). Please wait a moment and try again." },
             429,
             { "Retry-After": "60" },
@@ -776,7 +789,7 @@ Deno.serve(async (req) => {
     }
     if (weatherContext) {
       extraPromptLines.push(
-        `- Live Makati weather: ${Math.round(weatherContext.tempC)}°C, ${weatherContext.conditionLabel}${weatherContext.advisory ? `. Advisory: ${weatherContext.advisory}` : "."}`,
+        `- Live Makati weather: ${Math.round(weatherContext.tempC)}°C, ${weatherContext.conditionLabel}.`,
       );
     }
     if (gpsContext) {
@@ -797,11 +810,12 @@ Deno.serve(async (req) => {
       (extraPromptLines.length > 0 ? `\n${extraPromptLines.join("\n")}` : "");
     const deepseekApiKey = Deno.env.get("DEEPSEEK_API_KEY") ?? "";
 
-    // 5. Primary LLM: DeepSeek Chat with 12-second timeout + automatic smart transit fallback
+    // 5. Primary LLM: DeepSeek Chat with 12-second timeout + redirect guard + automatic smart transit fallback
     if (deepseekApiKey) {
       try {
         const response = await fetch("https://api.deepseek.com/chat/completions", {
           method: "POST",
+          redirect: "error",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${deepseekApiKey}`,
@@ -809,7 +823,7 @@ Deno.serve(async (req) => {
           body: JSON.stringify({
             model: "deepseek-chat",
             temperature: 0.2,
-            max_tokens: 450,
+            max_tokens: 220,
             messages: [
               { role: "system", content: systemPrompt },
               ...recentHistory,
@@ -826,7 +840,7 @@ Deno.serve(async (req) => {
             .replace(/\n{3,}/g, "\n\n")
             .trim();
           if (reply) {
-            return jsonResponse({ reply, mode: "deepseek" });
+            return secureJsonResponse(req, { reply, mode: "deepseek", actions });
           }
         }
       } catch {
@@ -836,9 +850,10 @@ Deno.serve(async (req) => {
 
     // 6. Smart deterministic transit fallback (English / Taglish grounded in live Supabase data)
     const fallbackReply = buildSmartTransitFallback(trimmedMessage, catalog, now, extraContext);
-    return jsonResponse({ reply: fallbackReply, mode: "transit_fallback" });
+    return secureJsonResponse(req, { reply: fallbackReply, mode: "transit_fallback", actions });
   } catch {
-    return jsonResponse(
+    return secureJsonResponse(
+      req,
       { error: "HeroBot could not process your request right now. Please try again." },
       500,
     );

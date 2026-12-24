@@ -36,14 +36,14 @@ export function EndShiftWarningModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/75 p-4 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#061121]/70 p-4 backdrop-blur-sm sm:items-center"
     >
-      <div className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+      <div className="apple-glass-thick w-full max-w-md space-y-4 rounded-2xl border border-[#0A2540]/12 bg-white/95 p-5 shadow-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
         <div className="flex items-center gap-3">
           <div
             className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
               hasUnvisited
-                ? 'bg-amber-500/15 text-amber-600 ring-1 ring-amber-500/35 dark:bg-amber-500/20 dark:text-amber-400'
+                ? 'bg-[#FEF9C3] text-[#854D0E] ring-1 ring-[#FACC15]/60 dark:bg-[#FACC15]/20 dark:text-[#FACC15] dark:ring-[#FACC15]/40'
                 : 'bg-emerald-500/15 text-emerald-600 ring-1 ring-emerald-500/35 dark:bg-emerald-500/20 dark:text-emerald-400'
             }`}
           >
@@ -54,7 +54,7 @@ export function EndShiftWarningModal({
             )}
           </div>
           <div className="min-w-0">
-            <h3 className="text-lg font-extrabold leading-tight text-slate-900 tabular-nums dark:text-slate-50">
+            <h3 className="apple-display text-lg font-extrabold leading-tight tracking-tight text-[#0A2540] tabular-nums dark:text-slate-50">
               {hasUnvisited
                 ? t(
                     `${missedCount} ${missedCount === 1 ? 'stop' : 'stops'} missed`,
@@ -63,15 +63,15 @@ export function EndShiftWarningModal({
                 : t('End shift?', 'Tapusin?')}
             </h3>
             {hasUnvisited && (
-              <p className="text-xs font-bold text-amber-700 dark:text-amber-300">
-                {t('Logs trip-cutting flag', 'Trip-cutting flag')}
+              <p className="text-xs font-bold text-[#854D0E] dark:text-[#FACC15]">
+                {t('Logs trip-cut flag', 'Trip-cut flag')}
               </p>
             )}
           </div>
         </div>
 
         {hasUnvisited && (
-          <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-950/75">
+          <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC] p-2.5 dark:border-[#1E3A5F] dark:bg-[#081529]">
             {unvisitedStops.map((s) => {
               const refIdx = Math.max(
                 0,
@@ -81,7 +81,7 @@ export function EndShiftWarningModal({
               return (
                 <span
                   key={s.id}
-                  className="rounded-lg border border-amber-500/35 bg-amber-500/15 px-2.5 py-1 text-xs font-bold tabular-nums text-amber-900 dark:text-amber-200"
+                  className="rounded-lg border border-[#FACC15]/60 bg-[#FEF9C3] px-2.5 py-1 text-xs font-bold tabular-nums text-[#854D0E] dark:border-[#FACC15]/40 dark:bg-[#FACC15]/15 dark:text-[#FACC15]"
                 >
                   #{displayNum} {s.name}
                 </span>
@@ -94,7 +94,7 @@ export function EndShiftWarningModal({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-12 w-full touch-manipulation rounded-xl bg-sky-600 px-4 text-sm font-extrabold text-white transition hover:bg-sky-500 active:scale-[0.97] dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400"
+            className="apple-press min-h-12 w-full touch-manipulation rounded-xl bg-[#0A2540] px-4 text-sm font-extrabold text-white shadow-sm shadow-[#0A2540]/20 transition-transform duration-100 hover:bg-[#103466] active:scale-[0.97] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
           >
             {t('Keep Driving', 'Magpatuloy')}
           </button>
@@ -103,7 +103,7 @@ export function EndShiftWarningModal({
             <button
               type="button"
               onClick={onReportBreakdownInstead}
-              className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-xl border border-amber-500/50 bg-amber-500/15 px-4 text-sm font-extrabold text-amber-900 transition hover:bg-amber-500/25 active:scale-[0.97] dark:text-amber-100"
+              className="apple-press inline-flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-xl border border-[#FACC15] bg-[#FEF9C3] px-4 text-sm font-extrabold text-[#0A2540] transition-transform duration-100 hover:bg-[#FACC15]/40 active:scale-[0.97] dark:border-[#FACC15]/50 dark:bg-[#FACC15]/15 dark:text-[#FACC15] dark:hover:bg-[#FACC15]/25"
             >
               <Wrench className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{t('Breakdown', 'Sira')}</span>
@@ -114,7 +114,7 @@ export function EndShiftWarningModal({
             type="button"
             disabled={endingShift}
             onClick={onConfirmEndShift}
-            className="min-h-12 w-full touch-manipulation rounded-xl border border-rose-500/50 bg-rose-50 px-4 text-sm font-extrabold text-rose-700 transition hover:bg-rose-100 active:scale-[0.97] disabled:opacity-50 dark:bg-rose-950/50 dark:text-rose-200 dark:hover:bg-rose-900/60"
+            className="apple-press min-h-12 w-full touch-manipulation rounded-xl border border-red-500/45 bg-red-50 px-4 text-sm font-extrabold text-red-700 transition-transform duration-100 hover:bg-red-100 active:scale-[0.97] disabled:opacity-50 dark:border-red-500/40 dark:bg-red-950/50 dark:text-red-200 dark:hover:bg-red-900/60"
           >
             {endingShift
               ? t('Ending…', 'Tinatapos…')

@@ -1,23 +1,12 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.1';
 import { createRemoteJWKSet, jwtVerify } from 'https://deno.land/x/jose@v5.9.6/index.ts';
+import { handleCorsPreflight, readBoundedJson, secureJsonResponse } from '../_shared/security.ts';
 import {
   buildIncidentUpdatePush,
   buildServiceNoticePush,
   chunkPushMessages,
   type ExpoPushMessage,
 } from './payload.ts';
-
-const cors = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
-
-const json = (value: unknown, status = 200) =>
-  new Response(JSON.stringify(value), {
-    status,
-    headers: { ...cors, 'Content-Type': 'application/json' },
-  });
 
 const issuer = Deno.env.get('CLERK_ISSUER_URL')?.replace(/\/$/, '');
 const clerkKeys = issuer?.startsWith('https://')
@@ -30,6 +19,8 @@ async function sendExpoPush(messages: ExpoPushMessage[]): Promise<number> {
   for (const batch of chunkPushMessages(messages, 100)) {
     const res = await fetch('https://exp.host/--/api/v2/push/send', {
       method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(batch),
     });
@@ -39,7 +30,8 @@ async function sendExpoPush(messages: ExpoPushMessage[]): Promise<number> {
 }
 
 Deno.serve(async request => {
-  if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  const json = (value: unknown, status = 200) => secureJsonResponse(request, value, status);
+  if (request.method === 'OPTIONS') return handleCorsPreflight(request, 'POST, OPTIONS');
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
   try {
@@ -65,6 +57,13 @@ Deno.serve(async request => {
         if (payload.email_verified !== true && payload.email_verified !== 'true') {
           return json({ error: 'Email verification required.' }, 403);
         }
+        const parties = (Deno.env.get('CLERK_AUTHORIZED_PARTIES') || '')
+          .split(',')
+          .map(s => s.trim())
+          .filter(Boolean);
+        if (payload.azp && parties.length > 0 && !parties.includes(String(payload.azp))) {
+          return json({ error: 'Invalid sign-in origin.' }, 401);
+        }
         const { data: profile } = await db
           .from('profiles')
           .select('id')
@@ -88,7 +87,13 @@ Deno.serve(async request => {
       (actor.is_admin === true || actor.role === 'admin' || actor.role === 'supervisor');
     if (!isSupervisor) return json({ error: 'Supervisor access required.' }, 403);
 
-    const body = await request.json();
+    const parsed = await readBoundedJson<Record<string, any>>(request, 8192);
+    if (!parsed.ok) return json({ error: parsed.error }, parsed.status);
+    const body = parsed.data;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return json({ error: 'Invalid request body.' }, 400);
+    }
+
     if (body.action === 'service_notice') {
       const { data: tokenRows } = await db.from('push_tokens').select('expo_push_token').limit(1000);
       const messages = buildServiceNoticePush(

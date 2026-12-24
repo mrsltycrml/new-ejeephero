@@ -20,14 +20,14 @@ export function SupervisorAuthGate() {
 
   return (
     <div className="min-h-screen bg-[#F4F7FC] text-[#0A2540] dark:bg-[#061121] dark:text-slate-100">
-      <header className="safe-pt mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-4">
+      <header className="apple-glass safe-pt mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 border-b border-[#0A2540]/8 bg-[#F4F7FC]/80 px-5 py-4 backdrop-blur-xl dark:border-[#1E3A5F]/60 dark:bg-[#061121]/80">
         <div className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0A2540] text-[#FACC15] shadow-sm shadow-[#0A2540]/25 dark:bg-[#FACC15] dark:text-[#0A2540]">
             <ShieldCheck className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-sm font-bold tracking-tight">EjeepHero Ops</p>
-            <p className="text-xs text-[#1E3A8A] dark:text-[#FACC15]">Makati Route 1</p>
+            <p className="apple-display text-sm font-bold tracking-tight">EjeepHero Ops</p>
+            <p className="text-xs font-medium text-[#0A2540]/70 dark:text-[#FACC15]">Makati R1</p>
           </div>
         </div>
 
@@ -41,7 +41,7 @@ export function SupervisorAuthGate() {
                   type="button"
                   onClick={() => setMode(opt.value)}
                   className={cx(
-                    'inline-flex min-h-9 touch-manipulation items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-all active:scale-[0.97]',
+                    'apple-press inline-flex min-h-9 touch-manipulation items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-transform duration-100 active:scale-[0.97]',
                     mode === opt.value
                       ? 'bg-[#0A2540] text-white shadow-sm dark:bg-[#FACC15] dark:text-[#0A2540]'
                       : 'text-[#0A2540]/70 hover:text-[#0A2540] dark:text-blue-200/75 dark:hover:text-white',
@@ -60,7 +60,7 @@ export function SupervisorAuthGate() {
                 type="button"
                 onClick={() => setLang(code)}
                 className={cx(
-                  'min-h-9 touch-manipulation rounded-lg px-2.5 text-xs font-semibold uppercase transition-all active:scale-[0.97]',
+                  'apple-press min-h-9 touch-manipulation rounded-lg px-2.5 text-xs font-semibold uppercase transition-transform duration-100 active:scale-[0.97]',
                   lang === code
                     ? 'bg-[#0A2540] text-white shadow-sm dark:bg-[#FACC15] dark:text-[#0A2540]'
                     : 'text-[#0A2540]/70 dark:text-blue-200/75',
@@ -92,11 +92,11 @@ export function SupervisorAuthGate() {
                 </span>
                 <div>
                   <Badge tone="navy">{t('Ops Portal', 'Ops Portal')}</Badge>
-                  <h1 className="mt-1.5 text-xl font-bold tracking-tight text-[#0A2540] dark:text-slate-50">
+                  <h1 className="apple-display mt-1.5 text-xl font-bold tracking-tight text-[#0A2540] dark:text-slate-50">
                     {t('Supervisor Sign-In', 'Sign-In ng Superbisor')}
                   </h1>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-blue-200/75">
-                    {t('Approved e-Sakay account required.', 'Aprubadong e-Sakay account lang.')}
+                    {t('Approved account required.', 'Aprubadong account lang.')}
                   </p>
                 </div>
               </div>

@@ -118,11 +118,11 @@ export function QaGeoAccuracyBench({ stops }: { stops: StopRecord[] }) {
   };
 
   const summaryCards = [
-    { label: t('Samples (N)', 'Sample (N)'), value: String(stats.count) },
-    { label: t('Mean Error', 'Mean Error'), value: `${stats.meanMeters.toFixed(2)} m` },
+    { label: 'N', value: String(stats.count) },
+    { label: t('Mean', 'Mean'), value: `${stats.meanMeters.toFixed(2)} m` },
     { label: 'RMSE', value: `${stats.rmseMeters.toFixed(2)} m` },
     { label: 'Min / Max', value: `${stats.minMeters.toFixed(1)} / ${stats.maxMeters.toFixed(1)} m` },
-    { label: '95% CEP', value: `${stats.cep95Meters.toFixed(2)} m` },
+    { label: 'CEP 95', value: `${stats.cep95Meters.toFixed(2)} m` },
   ];
 
   return (
@@ -130,18 +130,27 @@ export function QaGeoAccuracyBench({ stops }: { stops: StopRecord[] }) {
       title={
         <span className="inline-flex items-center gap-2">
           <Crosshair className="h-4 w-4 text-[#0A2540] dark:text-[#FACC15]" />
-          <span>{t('B. Objective 6 Geolocation Accuracy Benchmark', 'B. Geolocation Accuracy Benchmark')}</span>
+          <span>{t('GPS Accuracy', 'GPS Accuracy')}</span>
+          <Badge tone="blue">Obj 6</Badge>
         </span>
       }
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" disabled={samples.length === 0} onClick={() => setSamples([])}>
+          <Button variant="secondary" size="sm" disabled={samples.length === 0} onClick={() => setSamples([])} className="min-h-10 touch-manipulation">
             <RotateCcw className="h-3.5 w-3.5" />
             <span>{t('Clear', 'Burahin')}</span>
           </Button>
-          <Button variant="primary" size="sm" disabled={samples.length === 0} onClick={handleExport}>
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={samples.length === 0}
+            onClick={handleExport}
+            aria-label="Export geolocation-accuracy-results.csv"
+            title="geolocation-accuracy-results.csv"
+            className="min-h-10 touch-manipulation"
+          >
             <Download className="h-3.5 w-3.5" />
-            <span>geolocation-accuracy-results.csv</span>
+            <span>CSV</span>
           </Button>
         </div>
       }
@@ -149,35 +158,35 @@ export function QaGeoAccuracyBench({ stops }: { stops: StopRecord[] }) {
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-blue-200/80">{t('Official Route 1 Stop', 'Opisyal na Hintuan')}</label>
-            <select value={selectedPresetId} onChange={e => handleSelectPreset(e.target.value)} className={inputClass}>
+            <label htmlFor="qa-geo-stop" className="mb-1 block text-xs font-semibold text-slate-600 dark:text-blue-200/80">{t('Stop', 'Hintuan')}</label>
+            <select id="qa-geo-stop" value={selectedPresetId} onChange={e => handleSelectPreset(e.target.value)} className={inputClass}>
               {presets.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-              <option value="custom">{t('Custom Surveyed Point', 'Custom na Koordinado')}</option>
+              <option value="custom">{t('Custom Point', 'Custom')}</option>
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-blue-200/80">{t('Reference Latitude', 'Reference Lat')}</label>
-            <input value={refLat} onChange={e => { setSelectedPresetId('custom'); setRefLat(e.target.value); }} className={`${inputClass} font-mono`} />
+            <label htmlFor="qa-geo-lat" className="mb-1 block text-xs font-semibold text-slate-600 dark:text-blue-200/80">Lat</label>
+            <input id="qa-geo-lat" value={refLat} onChange={e => { setSelectedPresetId('custom'); setRefLat(e.target.value); }} className={`${inputClass} font-mono`} />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-blue-200/80">{t('Reference Longitude', 'Reference Lng')}</label>
-            <input value={refLng} onChange={e => { setSelectedPresetId('custom'); setRefLng(e.target.value); }} className={`${inputClass} font-mono`} />
+            <label htmlFor="qa-geo-lng" className="mb-1 block text-xs font-semibold text-slate-600 dark:text-blue-200/80">Lng</label>
+            <input id="qa-geo-lng" value={refLng} onChange={e => { setSelectedPresetId('custom'); setRefLng(e.target.value); }} className={`${inputClass} font-mono`} />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-blue-200/80">{t('Sample Count (N)', 'Bilang ng Sample (N)')}</label>
+            <label htmlFor="qa-geo-n" className="mb-1 block text-xs font-semibold text-slate-600 dark:text-blue-200/80">{t('Samples (N)', 'Sample (N)')}</label>
             <div className="flex gap-2">
-              <select value={sampleTarget} onChange={e => setSampleTarget(Number(e.target.value))} className={`${inputClass} w-24`}>
+              <select id="qa-geo-n" value={sampleTarget} onChange={e => setSampleTarget(Number(e.target.value))} className={`${inputClass} w-24`}>
                 {[5, 10, 20, 30].map(n => <option key={n} value={n}>{n}</option>)}
               </select>
               {sampling ? (
-                <Button variant="danger" size="sm" className="flex-1" onClick={() => { stopRef.current = true; }}>
+                <Button variant="danger" size="sm" className="min-h-10 flex-1 touch-manipulation" onClick={() => { stopRef.current = true; }}>
                   <Square className="h-3.5 w-3.5" />
                   <span>{t('Stop', 'Ihinto')}</span>
                 </Button>
               ) : (
-                <Button variant="primary" size="sm" className="flex-1" onClick={() => void recordSamples(sampleTarget)}>
+                <Button variant="primary" size="sm" aria-label={t('Sample GPS fixes', 'Kumuha ng GPS sample')} className="min-h-10 flex-1 touch-manipulation" onClick={() => void recordSamples(sampleTarget)}>
                   <Play className="h-3.5 w-3.5" />
-                  <span>{t('Sample GPS', 'Kumuha GPS')}</span>
+                  <span>{t('Sample', 'Kumuha')}</span>
                 </Button>
               )}
             </div>
@@ -190,7 +199,7 @@ export function QaGeoAccuracyBench({ stops }: { stops: StopRecord[] }) {
           {summaryCards.map(metric => (
             <div key={metric.label} className="rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC] px-3 py-2.5 dark:border-[#1E3A5F] dark:bg-[#081529]">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-blue-200/75">{metric.label}</p>
-              <p className="mt-0.5 text-base font-bold tabular-nums text-[#0A2540] dark:text-slate-50">{metric.value}</p>
+              <p className="apple-display mt-0.5 text-base font-bold tracking-tight tabular-nums text-[#0A2540] dark:text-slate-50">{metric.value}</p>
             </div>
           ))}
         </div>
@@ -201,9 +210,9 @@ export function QaGeoAccuracyBench({ stops }: { stops: StopRecord[] }) {
               <thead className="sticky top-0 border-b border-[#0A2540]/12 bg-[#F4F7FC] dark:border-[#1E3A5F] dark:bg-[#081529]">
                 <tr>
                   <th className={thClass}>#</th>
-                  <th className={thClass}>{t('Measured Coords', 'Nakuhang Coords')}</th>
-                  <th className={thClass}>{t('Reported Acc', 'Accuracy')}</th>
-                  <th className={thClass}>{t('Radial Error', 'Radial Error')}</th>
+                  <th className={thClass}>{t('Coords', 'Coords')}</th>
+                  <th className={thClass}>{t('Acc', 'Acc')}</th>
+                  <th className={thClass}>{t('Error', 'Error')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#0A2540]/10 dark:divide-[#1E3A5F]/70">

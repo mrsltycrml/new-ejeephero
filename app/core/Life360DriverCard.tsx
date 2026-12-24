@@ -117,7 +117,7 @@ export function Life360DriverCard({
       text: 'text-slate-700 dark:text-slate-200',
     },
     cruising: {
-      avatar: 'bg-[#0A2540] text-white dark:bg-[#1E3A8A]',
+      avatar: 'bg-[#0A2540] text-white dark:bg-[#103466] dark:text-[#FACC15]',
       bar: 'bg-[#0A2540] dark:bg-[#FACC15]',
       text: 'text-[#0A2540] dark:text-[#FACC15]',
     },
@@ -240,7 +240,7 @@ export function Life360DriverCard({
 
         <div className="flex shrink-0 flex-col items-end">
           <div className="flex items-baseline gap-1">
-            <span className={`text-2xl font-black leading-none tracking-tight tabular-nums ${stateMeta.text}`}>
+            <span className={`apple-display text-2xl font-black tabular-nums ${stateMeta.text}`}>
               {vehicle.speed.toFixed(1)}
             </span>
             <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">km/h</span>
@@ -256,7 +256,7 @@ export function Life360DriverCard({
           type="button"
           onClick={onClose}
           aria-label={t('Close details', 'Isara')}
-          className="-mr-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-400 transition active:scale-[0.97] hover:bg-[#EBF2FF] hover:text-[#0A2540] dark:hover:bg-[#102647] dark:hover:text-[#FACC15]"
+          className="apple-press -mr-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-[#EBF2FF] hover:text-[#0A2540] dark:hover:bg-[#102647] dark:hover:text-[#FACC15]"
         >
           <X className="h-4 w-4" />
         </button>
@@ -333,7 +333,7 @@ export function Life360DriverCard({
               setConfirmEndShift(false);
               onForceEndShift?.();
             }}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-red-600 px-3 text-xs font-extrabold text-white shadow-sm transition active:scale-[0.97] hover:bg-red-700 disabled:opacity-60"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-red-600 px-3 text-xs font-extrabold text-white shadow-sm apple-press hover:bg-red-700 disabled:opacity-60"
           >
             <PowerOff className="h-4 w-4 shrink-0" />
             <span>{endingShift ? t('Ending…', 'Tinatapos…') : t('Confirm End', 'Kumpirma')}</span>
@@ -341,7 +341,7 @@ export function Life360DriverCard({
           <button
             type="button"
             onClick={() => setConfirmEndShift(false)}
-            className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-[#0A2540]/15 bg-white px-3 text-xs font-bold text-[#0A2540] transition active:scale-[0.97] hover:bg-[#EBF2FF] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-200 dark:hover:bg-[#102647]"
+            className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-[#0A2540]/15 bg-white px-3 text-xs font-bold text-[#0A2540] apple-press hover:bg-[#EBF2FF] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-200 dark:hover:bg-[#102647]"
           >
             {t('Cancel', 'Kansela')}
           </button>
@@ -352,7 +352,7 @@ export function Life360DriverCard({
             type="button"
             aria-pressed={isFollowing}
             onClick={onToggleFollow}
-            className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-extrabold transition active:scale-[0.97] ${
+            className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-extrabold apple-press ${
               isFollowing
                 ? 'bg-[#0A2540] text-[#FACC15] shadow-sm shadow-[#0A2540]/25 hover:bg-[#103466] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]'
                 : 'border border-[#0A2540]/15 bg-[#EBF2FF] text-[#0A2540] hover:bg-[#DCE8FF] dark:border-[#1E3A5F] dark:bg-[#102647] dark:text-slate-100 dark:hover:bg-[#17335D]'
@@ -367,7 +367,7 @@ export function Life360DriverCard({
               type="button"
               aria-pressed={arrivalAlertActive}
               onClick={onToggleArrivalAlert}
-              className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-extrabold transition active:scale-[0.97] ${
+              className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-extrabold apple-press ${
                 arrivalAlertActive
                   ? 'border-[#0A2540] bg-[#0A2540] text-[#FACC15] hover:bg-[#103466] dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540]'
                   : 'border-[#0A2540]/15 bg-[#EBF2FF] text-[#0A2540] hover:bg-[#DCE8FF] dark:border-[#1E3A5F] dark:bg-[#102647] dark:text-slate-100 dark:hover:bg-[#17335D]'
@@ -392,7 +392,7 @@ export function Life360DriverCard({
             <button
               type="button"
               onClick={onEndRide}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 text-xs font-extrabold text-emerald-800 transition active:scale-[0.97] hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 text-xs font-extrabold text-emerald-800 apple-press hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
             >
               <ShieldCheck className="h-4 w-4 shrink-0" />
               <span>{t('On Ride', 'Nakasakay')}</span>
@@ -403,7 +403,7 @@ export function Life360DriverCard({
             <button
               type="button"
               onClick={onRecordRide}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0A2540] px-2.5 text-xs font-extrabold text-white transition active:scale-[0.97] hover:bg-[#103466] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0A2540] px-2.5 text-xs font-extrabold text-white apple-press hover:bg-[#103466] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
             >
               <ShieldCheck className="h-4 w-4 shrink-0" />
               <span>{t('Boarded', 'Sumakay')}</span>
@@ -415,7 +415,7 @@ export function Life360DriverCard({
               type="button"
               disabled={endingShift}
               onClick={() => setConfirmEndShift(true)}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 text-xs font-extrabold text-red-700 transition active:scale-[0.97] hover:bg-red-100 disabled:opacity-60 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 text-xs font-extrabold text-red-700 apple-press hover:bg-red-100 disabled:opacity-60 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
             >
               <PowerOff className="h-4 w-4 shrink-0" />
               <span>{t('End Shift', 'Tapusin')}</span>
@@ -426,7 +426,7 @@ export function Life360DriverCard({
             <button
               type="button"
               onClick={() => void handleShareTrip()}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#0A2540]/15 bg-white px-2.5 text-xs font-extrabold text-[#0A2540] transition active:scale-[0.97] hover:bg-[#EBF2FF] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#0A2540]/15 bg-white px-2.5 text-xs font-extrabold text-[#0A2540] apple-press hover:bg-[#EBF2FF] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
             >
               {shareState !== 'idle' ? (
                 <Check className="h-4 w-4 shrink-0 text-emerald-500" />
@@ -445,7 +445,7 @@ export function Life360DriverCard({
           type="button"
           aria-expanded={detailsOpen}
           onClick={() => setDetailsOpen((prev) => !prev)}
-          className="inline-flex min-h-10 w-full items-center justify-between rounded-xl px-2 text-xs font-bold text-slate-600 transition active:scale-[0.98] hover:bg-[#EBF2FF]/60 hover:text-[#0A2540] dark:text-blue-100/75 dark:hover:bg-[#102647] dark:hover:text-[#FACC15]"
+          className="apple-press inline-flex min-h-10 w-full items-center justify-between rounded-xl px-2 text-xs font-bold text-slate-600 hover:bg-[#EBF2FF]/60 hover:text-[#0A2540] dark:text-blue-100/75 dark:hover:bg-[#102647] dark:hover:text-[#FACC15]"
         >
           <span>{t('Details', 'Detalye')}</span>
           <span className="inline-flex items-center gap-2">
@@ -557,7 +557,7 @@ export function Life360DriverCard({
               <button
                 type="button"
                 onClick={() => void handleCopyCoords()}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-mono text-[11px] font-semibold text-slate-600 transition active:scale-[0.97] hover:bg-[#EBF2FF] hover:text-[#0A2540] dark:text-slate-300 dark:hover:bg-[#102647] dark:hover:text-[#FACC15]"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-mono text-[11px] font-semibold text-slate-600 apple-press hover:bg-[#EBF2FF] hover:text-[#0A2540] dark:text-slate-300 dark:hover:bg-[#102647] dark:hover:text-[#FACC15]"
               >
                 {copied ? (
                   <Check className="h-3.5 w-3.5 text-emerald-500" />
@@ -574,7 +574,7 @@ export function Life360DriverCard({
                 href={`https://www.google.com/maps?q=${vehicle.latitude},${vehicle.longitude}`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs font-bold text-[#0A2540] transition active:scale-[0.97] hover:bg-[#EBF2FF] dark:text-[#FACC15] dark:hover:bg-[#102647]"
+                className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs font-bold text-[#0A2540] apple-press hover:bg-[#EBF2FF] dark:text-[#FACC15] dark:hover:bg-[#102647]"
               >
                 <span>Maps</span>
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -586,7 +586,7 @@ export function Life360DriverCard({
                 type="button"
                 aria-pressed={showTrails}
                 onClick={onToggleTrails}
-                className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition active:scale-[0.97] ${
+                className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold apple-press ${
                   showTrails
                     ? 'border-[#0A2540] bg-[#EBF2FF] text-[#0A2540] dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540]'
                     : 'border-[#0A2540]/15 bg-white text-[#0A2540] hover:bg-[#EBF2FF] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:text-slate-200'
@@ -600,7 +600,7 @@ export function Life360DriverCard({
                 <button
                   type="button"
                   onClick={() => void handleShareTrip()}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#0A2540]/15 bg-white px-3 text-xs font-bold text-[#0A2540] transition active:scale-[0.97] hover:bg-[#EBF2FF] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:text-slate-100 dark:hover:bg-[#102647]"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#0A2540]/15 bg-white px-3 text-xs font-bold text-[#0A2540] apple-press hover:bg-[#EBF2FF] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:text-slate-100 dark:hover:bg-[#102647]"
                 >
                   {shareState !== 'idle' ? (
                     <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />

@@ -92,7 +92,7 @@ export function ServiceNoticeBar({ routes }: ServiceNoticeBarProps) {
   const typeTone = { delay: 'amber', detour: 'blue', closure: 'red' } as const;
 
   return (
-    <div className="rounded-2xl border border-[#0A2540]/12 bg-white/95 p-3 shadow-sm backdrop-blur dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95">
+    <div className="apple-glass rounded-2xl border border-[#0A2540]/12 bg-white/88 p-3 shadow-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/88 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
       <form onSubmit={handleBroadcast} className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#0A2540] dark:text-[#FACC15]">
           <Megaphone className="h-4 w-4" />
@@ -109,6 +109,7 @@ export function ServiceNoticeBar({ routes }: ServiceNoticeBarProps) {
           <option value="closure">{t('Closure', 'Sarado')}</option>
         </select>
         <input
+          aria-label={t('Notice title', 'Pamagat ng abiso')}
           value={title}
           onChange={e => setTitle(e.target.value)}
           maxLength={120}
@@ -116,6 +117,7 @@ export function ServiceNoticeBar({ routes }: ServiceNoticeBarProps) {
           className={`${inputClass} min-h-10 min-w-[140px] flex-1 !py-1.5 !text-xs`}
         />
         <input
+          aria-label={t('Notice message', 'Mensahe ng abiso')}
           value={body}
           onChange={e => setBody(e.target.value)}
           maxLength={500}
@@ -133,9 +135,9 @@ export function ServiceNoticeBar({ routes }: ServiceNoticeBarProps) {
           <option value={120}>2h</option>
           <option value={240}>4h</option>
         </select>
-        <Button type="submit" variant="primary" size="sm" disabled={busy} className="min-h-11 touch-manipulation active:scale-[0.97] sm:min-h-10">
+        <Button type="submit" variant="primary" size="sm" disabled={busy} aria-label={t('Broadcast service notice', 'Ipadala ang abiso')} className="min-h-11 touch-manipulation sm:min-h-10">
           <Send className="h-3.5 w-3.5" />
-          <span>{busy ? t('Sending…', 'Sending…') : t('Broadcast', 'Ipadala')}</span>
+          <span>{busy ? t('Sending…', 'Sending…') : t('Send', 'Ipadala')}</span>
         </Button>
       </form>
 
@@ -158,7 +160,7 @@ export function ServiceNoticeBar({ routes }: ServiceNoticeBarProps) {
                 type="button"
                 aria-label={t('Cancel notice', 'Kanselahin ang abiso')}
                 onClick={() => void handleCancel(n.id)}
-                className="inline-flex h-10 w-10 touch-manipulation items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-[#EBF2FF] hover:text-red-600 active:scale-[0.95] dark:hover:bg-[#102647]"
+                className="apple-press inline-flex h-10 w-10 touch-manipulation items-center justify-center rounded-lg text-slate-400 transition-transform duration-100 hover:bg-[#EBF2FF] hover:text-red-600 active:scale-[0.95] dark:hover:bg-[#102647]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

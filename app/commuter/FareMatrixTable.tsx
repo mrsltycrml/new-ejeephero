@@ -23,17 +23,17 @@ export function FareMatrixTable({
   const rows = brackets && brackets.length > 0 ? brackets : SEPT_2026_FALLBACK_BRACKETS;
 
   return (
-    <section className="overflow-hidden rounded-3xl border border-[#0A2540]/12 bg-white/95 shadow-xs backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95">
+    <section className="apple-glass overflow-hidden rounded-3xl border border-[#0A2540]/12 dark:border-[#1E3A5F]">
       <button
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpanded((prev) => !prev)}
-        className="flex min-h-12 w-full touch-manipulation items-center justify-between gap-3 px-4 py-3 text-left transition active:scale-[0.99] hover:bg-[#EBF2FF]/60 dark:hover:bg-[#102647]/60"
+        className="apple-press flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[#EBF2FF]/60 dark:hover:bg-[#102647]/60"
       >
         <div className="flex min-w-0 items-center gap-2.5">
           <Table2 className="h-4 w-4 shrink-0 text-[#0A2540] dark:text-[#FACC15]" aria-hidden="true" />
           <h3 className="truncate text-sm font-bold text-[#0A2540] dark:text-slate-100">
-            {t('Fare Table', 'Talaan')}
+            {t('1–50 km Table', 'Talaan 1–50 km')}
           </h3>
           <span className="shrink-0 rounded-full bg-[#EBF2FF] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#0A2540] dark:bg-[#102647] dark:text-[#FACC15]">
             ≤ {activeBracketKm} km
@@ -52,10 +52,10 @@ export function FareMatrixTable({
                 type="button"
                 aria-pressed={compareOld}
                 onClick={() => setCompareOld((prev) => !prev)}
-                className={`min-h-11 touch-manipulation rounded-xl border px-3 text-xs font-bold transition active:scale-[0.97] ${
+                className={`apple-press min-h-11 rounded-xl border px-3 text-xs font-bold ${
                   compareOld
                     ? 'border-[#0A2540] bg-[#EBF2FF] text-[#0A2540] dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540]'
-                    : 'border-slate-300 bg-white text-[#0A2540] hover:bg-[#EBF2FF]/60 dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-200'
+                    : 'border-[#0A2540]/18 bg-white text-[#0A2540] hover:bg-[#EBF2FF]/60 dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-200'
                 }`}
               >
                 {compareOld ? t('Hide Old', 'Itago Luma') : t('Compare Old', 'Luma vs Bago')}
@@ -67,7 +67,7 @@ export function FareMatrixTable({
 
             <a
               href="/fare-matrix"
-              className="inline-flex min-h-11 touch-manipulation items-center gap-1 px-1 text-xs font-bold text-[#0A2540] hover:underline dark:text-[#FACC15]"
+              className="apple-press inline-flex min-h-11 items-center gap-1 px-1 text-xs font-bold text-[#0A2540] hover:underline dark:text-[#FACC15]"
             >
               {t('LTFRB Photo', 'Larawan')}
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

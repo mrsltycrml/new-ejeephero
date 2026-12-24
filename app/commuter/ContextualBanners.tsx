@@ -95,8 +95,8 @@ export function ContextualBanners({
               <button
                 type="button"
                 onClick={() => onFocusStop(geofenceAlert.nearestLegalStop!)}
-                className="inline-flex min-h-9 items-center gap-1 rounded-full bg-[#0A2540] px-3 text-xs font-bold text-[#FACC15] shadow-xs transition active:scale-[0.97] hover:bg-[#103466] sm:min-h-10 dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
-                style={{ touchAction: 'manipulation', userSelect: 'none' }}
+                className="apple-press inline-flex min-h-9 items-center gap-1 rounded-full bg-[#0A2540] px-3 text-xs font-bold text-[#FACC15] shadow-xs hover:bg-[#103466] sm:min-h-10 dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
+                style={{ userSelect: 'none' }}
               >
                 <Navigation className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>{t('Go', 'Tara')}</span>
@@ -106,8 +106,8 @@ export function ContextualBanners({
                   type="button"
                   onClick={onDismissGeofencePreview}
                   aria-label={t('Dismiss preview', 'Isara ang gabay')}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#0A2540] transition active:scale-[0.97] hover:bg-[#FDE047]/70 dark:text-[#FACC15] dark:hover:bg-[#0A2540]"
-                  style={{ touchAction: 'manipulation', userSelect: 'none' }}
+                  className="apple-press inline-flex h-11 w-11 items-center justify-center rounded-full text-[#0A2540] hover:bg-[#FDE047]/70 dark:text-[#FACC15] dark:hover:bg-[#0A2540]"
+                  style={{ userSelect: 'none' }}
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -117,7 +117,7 @@ export function ContextualBanners({
         )}
 
         {activeRide && (
-          <div className="pointer-events-auto flex min-h-11 items-center justify-between gap-1.5 rounded-full border border-[#0A2540]/20 bg-white/95 pl-3.5 pr-1 text-[#0A2540] shadow-lg backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95 dark:text-slate-100">
+          <div className="apple-glass-thick pointer-events-auto flex min-h-11 items-center justify-between gap-1.5 rounded-full border border-[#0A2540]/18 pl-3.5 pr-1 text-[#0A2540] dark:border-[#1E3A5F] dark:text-slate-100">
             <div className="flex min-w-0 flex-1 items-center gap-2 text-xs font-bold sm:text-sm">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0A2540] text-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540]">
                 <Bus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -137,8 +137,8 @@ export function ContextualBanners({
                   type="button"
                   onClick={onShareActiveRide}
                   aria-label={rideSharedFeedback ? t('Copied', 'Nakopya') : t('Share ride', 'I-share ang sakay')}
-                  className="inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-full border border-[#0A2540]/15 bg-[#EBF2FF] px-2.5 text-xs font-bold text-[#0A2540] transition active:scale-[0.97] hover:bg-[#DCE8FF] dark:border-[#1E3A5F] dark:bg-[#102647] dark:text-[#FACC15]"
-                  style={{ touchAction: 'manipulation', userSelect: 'none' }}
+                  className="apple-press inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-full border border-[#0A2540]/15 bg-[#EBF2FF] px-2.5 text-xs font-bold text-[#0A2540] hover:bg-[#DCE8FF] dark:border-[#1E3A5F] dark:bg-[#102647] dark:text-[#FACC15]"
+                  style={{ userSelect: 'none' }}
                 >
                   {rideSharedFeedback ? (
                     <Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -154,8 +154,8 @@ export function ContextualBanners({
                 type="button"
                 onClick={onOpenRidePicker}
                 aria-label={t('Change ride', 'Palitan ang sakay')}
-                className="inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-full border border-[#0A2540]/15 bg-[#EBF2FF] px-2.5 text-xs font-bold text-[#0A2540] transition active:scale-[0.97] hover:bg-[#DCE8FF] dark:border-[#1E3A5F] dark:bg-[#102647] dark:text-[#FACC15]"
-                style={{ touchAction: 'manipulation', userSelect: 'none' }}
+                className="apple-press inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-full border border-[#0A2540]/15 bg-[#EBF2FF] px-2.5 text-xs font-bold text-[#0A2540] hover:bg-[#DCE8FF] dark:border-[#1E3A5F] dark:bg-[#102647] dark:text-[#FACC15]"
+                style={{ userSelect: 'none' }}
               >
                 <ArrowLeftRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">{t('Change', 'Palitan')}</span>
@@ -163,8 +163,8 @@ export function ContextualBanners({
               <button
                 type="button"
                 onClick={onEndRide}
-                className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#0A2540] px-3.5 text-xs font-bold text-white shadow-sm shadow-[#0A2540]/30 transition active:scale-[0.97] hover:bg-[#103466] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
-                style={{ touchAction: 'manipulation', userSelect: 'none' }}
+                className="apple-press inline-flex min-h-11 items-center justify-center rounded-full bg-[#0A2540] px-3.5 text-xs font-bold text-white shadow-sm shadow-[#0A2540]/30 hover:bg-[#103466] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
+                style={{ userSelect: 'none' }}
               >
                 {t('End', 'Tapos')}
               </button>
@@ -179,7 +179,7 @@ export function ContextualBanners({
               weather.severity === 'storm'
                 ? 'border-red-200/90 bg-red-50/94 text-red-900 dark:border-red-800/80 dark:bg-red-950/90 dark:text-red-100'
                 : weather.severity === 'rain'
-                  ? 'border-sky-200/90 bg-sky-50/94 text-sky-900 dark:border-sky-800/80 dark:bg-sky-950/90 dark:text-sky-100'
+                  ? 'border-[#0A2540]/18 bg-[#EBF2FF]/94 text-[#0A2540] dark:border-[#1E3A5F] dark:bg-[#0C1D36]/92 dark:text-blue-100'
                   : 'border-amber-200/90 bg-amber-50/94 text-amber-950 dark:border-amber-800/80 dark:bg-amber-950/90 dark:text-amber-100'
             }`}
           >
@@ -187,7 +187,7 @@ export function ContextualBanners({
               {weather.severity === 'storm' ? (
                 <CloudLightning className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
               ) : weather.severity === 'rain' ? (
-                <CloudRain className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                <CloudRain className="h-4 w-4 shrink-0 text-[#0A2540] dark:text-[#FACC15]" aria-hidden="true" />
               ) : (
                 <Flame className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
               )}
@@ -203,8 +203,8 @@ export function ContextualBanners({
                 type="button"
                 onClick={onDismissWeather}
                 aria-label={t('Dismiss weather', 'Isara')}
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full opacity-75 transition active:scale-[0.97] hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
-                style={{ touchAction: 'manipulation', userSelect: 'none' }}
+                className="apple-press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full opacity-75 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
+                style={{ userSelect: 'none' }}
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -215,7 +215,7 @@ export function ContextualBanners({
         {serviceNotice && (
           <div
             title={`${serviceNotice.title} — ${serviceNotice.body}`}
-            className="pointer-events-auto flex min-h-11 items-center justify-between gap-2 rounded-full border border-[#0A2540]/15 bg-white/95 pl-3.5 pr-1 text-xs font-medium text-[#0A2540] shadow-lg backdrop-blur-xl dark:border-[#FACC15]/40 dark:bg-[#0C1D36]/95 dark:text-slate-100"
+            className="apple-glass-thick pointer-events-auto flex min-h-11 items-center justify-between gap-2 rounded-full border border-[#0A2540]/15 pl-3.5 pr-1 text-xs font-medium text-[#0A2540] dark:border-[#FACC15]/40 dark:text-slate-100"
           >
             <div className="flex min-w-0 items-center gap-2">
               <Megaphone className="h-4 w-4 shrink-0 text-[#0A2540] dark:text-[#FACC15]" aria-hidden="true" />
@@ -227,8 +227,8 @@ export function ContextualBanners({
               type="button"
               onClick={onDismissNotice}
               aria-label={t('Dismiss notice', 'Isara')}
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#0A2540] transition active:scale-[0.97] hover:bg-[#EBF2FF] dark:text-[#FACC15] dark:hover:bg-[#102647]"
-              style={{ touchAction: 'manipulation', userSelect: 'none' }}
+              className="apple-press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#0A2540] hover:bg-[#EBF2FF] dark:text-[#FACC15] dark:hover:bg-[#102647]"
+              style={{ userSelect: 'none' }}
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>

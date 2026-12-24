@@ -58,7 +58,13 @@ import {
   removeTelemetryItemsById,
   type StorageLike,
 } from '../app/driver/telemetryQueue.ts';
-import { buildLocalHeroBotReply, getOldLtfrbRate } from '../app/commuter/commuterHelpers.ts';
+import {
+  buildLocalHeroBotReply,
+  getOldLtfrbRate,
+  inferHeroBotActions,
+  ROUTE1_OPERATING_HOURS,
+} from '../app/commuter/commuterHelpers.ts';
+import { projectMomentum, rubberband } from '../app/core/appleMotion.ts';
 import { detectInstallPlatform } from '../app/core/pwaPlatform.ts';
 import { buildDemoFleetVehicles, isDemoVehicleId } from '../app/core/demoFleet.ts';
 import {
@@ -1117,6 +1123,124 @@ test('computeSupervisorMapPadding accounts for floating bottom-left card on desk
     left: 24,
     right: 24,
   });
+});
+
+test('appleMotion projectMomentum and rubberband follow Apple fluid physics formulas and bounds', () => {
+  // Zero and non-finite velocities return 0 (no -0)
+  assert.equal(Object.is(projectMomentum(0), 0), true);
+  assert.equal(projectMomentum(Number.NaN), 0);
+  assert.equal(projectMomentum(Number.POSITIVE_INFINITY), 0);
+  assert.equal(projectMomentum(Number.NEGATIVE_INFINITY), 0);
+
+  // Exact formula: (v / 1000) * d / (1 - d)
+  const expectedPos = ((1000 / 1000) * 0.998) / (1 - 0.998);
+  assert.ok(Math.abs(projectMomentum(1000) - expectedPos) < 1e-6);
+  assert.ok(projectMomentum(500) > 0);
+  assert.ok(Math.abs(projectMomentum(-1000) + expectedPos) < 1e-6);
+  assert.ok(projectMomentum(-500) < 0);
+
+  // Faster deceleration rate (0.99) projects shorter distance than normal (0.998)
+  assert.ok(projectMomentum(1000, 0.99) < projectMomentum(1000, 0.998));
+
+  // Deceleration bounds: <= 0 or non-finite returns 0; >= 1 clamps to 0.9999
+  assert.equal(projectMomentum(800, 0), 0);
+  assert.equal(projectMomentum(800, -0.5), 0);
+  assert.equal(projectMomentum(800, Number.NaN), 0);
+  const clampedHigh = ((800 / 1000) * 0.9999) / (1 - 0.9999);
+  assert.ok(Math.abs(projectMomentum(800, 1) - clampedHigh) < 1e-6);
+  assert.ok(Math.abs(projectMomentum(800, 1.5) - clampedHigh) < 1e-6);
+
+  // Rubberband zero/invalid guard rails
+  assert.equal(Object.is(rubberband(0, 300), 0), true);
+  assert.equal(rubberband(50, 0), 0);
+  assert.equal(rubberband(50, -100), 0);
+  assert.equal(rubberband(50, 300, 0), 0);
+  assert.equal(rubberband(Number.NaN, 300), 0);
+
+  // Exact symmetry for positive and negative overshoot
+  const r50 = rubberband(50, 200);
+  const rNeg50 = rubberband(-50, 200);
+  const r100 = rubberband(100, 200);
+  const rHuge = rubberband(100_000, 200);
+  assert.ok(r50 > 0 && r50 < 50);
+  assert.ok(Math.abs(r50 + rNeg50) < 1e-9);
+
+  // Progressive resistance: doubling overshoot yields strictly less than double displacement, bounded by dimension
+  assert.ok(r100 > r50);
+  assert.ok(r100 < 2 * r50);
+  assert.ok(rHuge > r100 && rHuge < 200);
+});
+
+test('HeroBot local replies stay concise (<=3 lines) for operating hours and account/driver help', () => {
+  const stops: StopRecord[] = [
+    { id: 's1', route_id: 'r1', name: 'MRT Buendia / Zodiac Street', latitude: 14.5557, longitude: 121.0353, sequence_order: 1, geofence_radius_meters: 45 },
+    { id: 's2', route_id: 'r1', name: 'Maysilo Circle / Mandaluyong City Hall', latitude: 14.5768, longitude: 121.0331, sequence_order: 2, geofence_radius_meters: 50 },
+  ];
+  const line: GeoPoint[] = [
+    { latitude: 14.5557, longitude: 121.0353 },
+    { latitude: 14.5768, longitude: 121.0331 },
+  ];
+  const vehicles: LiveVehicle[] = [
+    {
+      id: 'v1', route_id: 'r1', body_number: 'EJEEP-04', plate_number: 'NBO-4821',
+      passenger_count: 14, max_capacity: 22, latitude: 14.5644, longitude: 121.0293,
+      speed: 18, heading: 90, accuracy: 8, recorded_at: new Date().toISOString(),
+    },
+  ];
+  const weather = buildMakatiWeatherSnapshot({
+    main: { temp: 26, feels_like: 28, humidity: 88 },
+    weather: [{ id: 501, main: 'Rain' }],
+    wind: { speed: 3 },
+  });
+
+  const hoursEn = buildLocalHeroBotReply({
+    question: 'What are the operating hours?',
+    lang: 'en', stops, vehicles, fareMatrix: null, routeCoords: line, gps: null, weather,
+  });
+  assert.ok(hoursEn.includes(ROUTE1_OPERATING_HOURS));
+  assert.ok(hoursEn.includes('1 e-jeep.'));
+  assert.ok(hoursEn.split('\n').length <= 3);
+  assert.deepEqual(inferHeroBotActions('What are the operating hours?'), ['map']);
+
+  const hoursFil = buildLocalHeroBotReply({
+    question: 'Anong oras bukas?',
+    lang: 'fil', stops, vehicles: [], fareMatrix: null, routeCoords: line, gps: null, weather,
+  });
+  assert.ok(hoursFil.includes(ROUTE1_OPERATING_HOURS));
+  assert.ok(hoursFil.split('\n').length <= 3);
+
+  const accountEn = buildLocalHeroBotReply({
+    question: 'How do I reset my account password?',
+    lang: 'en', stops, vehicles, fareMatrix: null, routeCoords: line, gps: null, weather,
+  });
+  assert.ok(accountEn.includes('/login'));
+  assert.ok(accountEn.includes('/driver'));
+  assert.ok(/supervisor approval/i.test(accountEn));
+  assert.ok(accountEn.split('\n').length <= 3);
+
+  const driverFil = buildLocalHeroBotReply({
+    question: 'Paano mag driver portal login?',
+    lang: 'fil', stops, vehicles, fareMatrix: null, routeCoords: line, gps: null, weather,
+  });
+  assert.ok(driverFil.includes('/login'));
+  assert.ok(driverFil.includes('/driver'));
+  assert.ok(driverFil.split('\n').length <= 3);
+
+  // Confirm core reply intents stay concise too
+  const coreQuestions = [
+    'Student fare Buendia to Maysilo?',
+    'Where are live e-jeeps and how many seats?',
+    'Makati weather right now?',
+    'emergency hotline please',
+  ];
+  for (const question of coreQuestions) {
+    const reply = buildLocalHeroBotReply({
+      question, lang: 'en', stops, vehicles, fareMatrix: null, routeCoords: line, gps: null, weather,
+    });
+    assert.ok(reply.split('\n').length <= 3, `Expected <=3 lines for "${question}", got: ${reply}`);
+  }
+  assert.deepEqual(inferHeroBotActions('emergency hotline please'), ['sos', 'call_911']);
+  assert.deepEqual(inferHeroBotActions('Student fare Buendia to Maysilo?'), ['fare', 'map']);
 });
 
 

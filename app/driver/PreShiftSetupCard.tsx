@@ -54,10 +54,10 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
 
   return (
     <main className="mx-auto w-full max-w-lg space-y-3 px-3 py-4">
-      <div className="space-y-4 rounded-2xl border border-[#0A2540]/12 bg-white p-4 shadow-sm dark:border-[#1E3A5F] dark:bg-[#0C1D36]">
+      <div className="space-y-4 rounded-2xl border border-[#0A2540]/12 bg-white/95 p-4 shadow-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg font-black tracking-tight text-[#0A2540] dark:text-slate-50">
-            {t('Start Shift', 'Simulan ang Biyahe')}
+          <h2 className="apple-display text-lg font-black tracking-tight text-[#0A2540] dark:text-slate-50">
+            {t('Start Shift', 'Simulan')}
           </h2>
           {props.isAdmin && (
             <span className="shrink-0 rounded-full border border-[#0A2540]/20 bg-[#EBF2FF] px-2.5 py-0.5 text-[11px] font-bold text-[#0A2540] dark:border-[#FACC15]/40 dark:bg-[#102647] dark:text-[#FACC15]">
@@ -82,7 +82,7 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
             id="driver-route-select"
             value={props.selectedRouteId}
             onChange={(e) => props.onSelectRoute(e.target.value)}
-            className="min-h-12 w-full rounded-xl border border-[#0A2540]/18 bg-[#F4F7FC] px-3.5 text-sm font-bold text-[#0A2540] focus:border-[#0A2540] focus:outline-none focus:ring-2 focus:ring-[#0A2540]/20 dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:focus:border-[#FACC15]"
+            className="min-h-12 w-full rounded-xl border border-[#0A2540]/18 bg-[#F4F7FC] px-3.5 text-sm font-bold text-[#0A2540] focus:border-[#0A2540] focus:outline-none focus:ring-2 focus:ring-[#0A2540]/20 dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:focus:border-[#FACC15] dark:focus:ring-[#FACC15]/25"
           >
             {props.routes.length === 0 ? (
               <option value="">{t('Loading…', 'Nilo-load…')}</option>
@@ -118,18 +118,18 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
             <button
               type="button"
               onClick={() => props.onChangeMaxCapacity(Math.max(10, props.maxCapacity - 1))}
-              className="flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-[#0A2540]/18 bg-white text-[#0A2540] transition hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:text-slate-100 dark:hover:bg-[#102647]"
+              className="apple-press flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-[#0A2540]/18 bg-white text-[#0A2540] transition-transform duration-100 hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:text-slate-100 dark:hover:bg-[#102647]"
               aria-label={t('Decrease seats', 'Bawasan')}
             >
               <Minus className="h-4 w-4" aria-hidden="true" />
             </button>
-            <span className="w-8 text-center text-base font-black tabular-nums text-[#0A2540] dark:text-slate-50">
+            <span className="apple-display w-8 text-center text-base font-black tracking-tight tabular-nums text-[#0A2540] dark:text-slate-50">
               {props.maxCapacity}
             </span>
             <button
               type="button"
               onClick={() => props.onChangeMaxCapacity(Math.min(36, props.maxCapacity + 1))}
-              className="flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-[#0A2540]/18 bg-white text-[#0A2540] transition hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:text-slate-100 dark:hover:bg-[#102647]"
+              className="apple-press flex h-11 w-11 touch-manipulation items-center justify-center rounded-xl border border-[#0A2540]/18 bg-white text-[#0A2540] transition-transform duration-100 hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:text-slate-100 dark:hover:bg-[#102647]"
               aria-label={t('Increase seats', 'Dagdagan')}
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
@@ -165,8 +165,8 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
               <p className="truncate text-xs font-extrabold text-[#0A2540] tabular-nums dark:text-slate-100">
                 {props.gpsFix
                   ? gpsReady
-                    ? t(`GPS Ready · ±${accuracy ?? '—'}m`, `GPS Handa · ±${accuracy ?? '—'}m`)
-                    : t(`GPS Weak · ±${accuracy ?? '—'}m`, `GPS Mahina · ±${accuracy ?? '—'}m`)
+                    ? t(`Ready · ±${accuracy ?? '—'}m`, `Handa · ±${accuracy ?? '—'}m`)
+                    : t(`Weak · ±${accuracy ?? '—'}m`, `Mahina · ±${accuracy ?? '—'}m`)
                   : props.gpsError
                     ? t('GPS Error', 'GPS Error')
                     : t('No GPS', 'Walang GPS')}
@@ -177,7 +177,7 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
           <button
             type="button"
             onClick={props.onEnableGps}
-            className="min-h-11 shrink-0 touch-manipulation rounded-xl border border-[#0A2540]/20 bg-[#0A2540] px-3 text-xs font-extrabold text-[#FACC15] transition hover:bg-[#103466] active:scale-[0.97] dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
+            className="apple-press min-h-11 shrink-0 touch-manipulation rounded-xl border border-[#0A2540]/20 bg-[#0A2540] px-3 text-xs font-extrabold text-[#FACC15] transition-transform duration-100 hover:bg-[#103466] active:scale-[0.97] dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
           >
             {props.gpsEnabled && props.gpsFix
               ? t('Refresh', 'I-refresh')
@@ -188,9 +188,9 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
         {props.startError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-rose-500/50 bg-rose-50 px-3 py-2.5 text-xs font-bold text-rose-800 dark:bg-rose-950/50 dark:text-rose-200"
+            className="flex items-start gap-2 rounded-xl border border-red-500/50 bg-red-50 px-3 py-2.5 text-xs font-bold text-red-800 dark:bg-red-950/50 dark:text-red-200"
           >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500 dark:text-rose-400" aria-hidden="true" />
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-500 dark:text-red-400" aria-hidden="true" />
             <p className="min-w-0 break-words leading-snug">{props.startError}</p>
           </div>
         )}
@@ -199,7 +199,7 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
           type="button"
           disabled={!canStart}
           onClick={props.onStartShift}
-          className="inline-flex min-h-[56px] w-full touch-manipulation items-center justify-center gap-2 rounded-2xl bg-[#0A2540] px-5 text-base font-black text-white shadow-lg shadow-[#0A2540]/25 transition hover:bg-[#103466] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
+          className="apple-press inline-flex min-h-[56px] w-full touch-manipulation items-center justify-center gap-2 rounded-2xl bg-[#0A2540] px-5 text-base font-black text-white shadow-lg shadow-[#0A2540]/25 transition-transform duration-100 hover:bg-[#103466] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
         >
           <Play className="h-5 w-5 shrink-0 fill-current text-[#FACC15] dark:text-[#0A2540]" aria-hidden="true" />
           <span>
@@ -213,10 +213,10 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
       <button
         type="button"
         onClick={() => navigateTo('/')}
-        className="inline-flex min-h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-xl border border-[#0A2540]/12 bg-white px-4 text-xs font-bold text-[#0A2540] transition hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:text-slate-200 dark:hover:bg-[#102647]"
+        className="apple-press inline-flex min-h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-xl border border-[#0A2540]/12 bg-white/95 px-4 text-xs font-bold text-[#0A2540] transition-transform duration-100 hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:text-slate-200 dark:hover:bg-[#102647]"
       >
         <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>{t('Commuter Map', 'Mapa')}</span>
+        <span>{t('Map', 'Mapa')}</span>
       </button>
     </main>
   );

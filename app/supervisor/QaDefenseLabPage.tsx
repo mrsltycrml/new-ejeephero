@@ -60,23 +60,25 @@ export function QaDefenseLabPage({ routes, stops, fareMatrix, onRefresh }: QaDef
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#0A2540]/15 bg-[#EBF2FF] px-3.5 py-2.5 dark:border-[#FACC15]/30 dark:bg-[#0C1D36]">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#0A2540]/15 bg-[#EBF2FF] px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)] dark:border-[#FACC15]/30 dark:bg-[#0C1D36] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
         <div className="flex items-center gap-2 text-xs font-semibold text-[#0A2540] dark:text-[#FACC15]">
           <FlaskConical className="h-4 w-4 shrink-0" />
           <Badge tone="navy">TEST-01</Badge>
-          <span className="dark:text-blue-100">{t('Isolated sandbox', 'Hiwalay na test data')}</span>
+          <span className="dark:text-blue-100">{t('Sandbox', 'Sandbox')}</span>
         </div>
-        <Segmented<LabView>
-          label={t('QA lab section', 'Seksyon ng QA Lab')}
-          value={view}
-          onChange={setView}
-          options={[
-            { value: 'all', label: t('All', 'Lahat') },
-            { value: 'simulator', label: t('Simulator', 'Simulator') },
-            { value: 'geo', label: t('GPS Bench', 'GPS') },
-            { value: 'load', label: t('Load Bench', 'Load') },
-          ]}
-        />
+        <div className="no-scrollbar max-w-full overflow-x-auto">
+          <Segmented<LabView>
+            label={t('QA lab section', 'Seksyon ng QA Lab')}
+            value={view}
+            onChange={setView}
+            options={[
+              { value: 'all', label: t('All', 'Lahat') },
+              { value: 'simulator', label: t('Sim', 'Sim') },
+              { value: 'geo', label: 'GPS' },
+              { value: 'load', label: 'Load' },
+            ]}
+          />
+        </div>
       </div>
 
       {purgeResult && <Notice tone={purgeResult.tone}>{purgeResult.text}</Notice>}

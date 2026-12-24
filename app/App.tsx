@@ -38,8 +38,8 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
     if (this.state.hasError) {
       return (
         <div className="flex min-h-dvh items-center justify-center bg-[#F4F7FC] p-6 text-[#0A2540] dark:bg-[#061121] dark:text-slate-100">
-          <div className="w-full max-w-md rounded-2xl border border-[#0A2540]/12 bg-white p-6 shadow-sm dark:border-[#1E3A5F] dark:bg-[#0C1D36]">
-            <h1 className="text-lg font-semibold">Something went wrong</h1>
+          <div className="apple-glass-thick w-full max-w-md rounded-3xl border border-[#0A2540]/12 p-6 dark:border-[#1E3A5F]">
+            <h1 className="apple-display text-lg font-bold">Something went wrong</h1>
             <p className="mt-2 break-words text-sm text-slate-600 dark:text-blue-100/75">{this.state.message}</p>
             <div className="mt-4 flex gap-2">
               <button
@@ -48,14 +48,14 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
                   this.setState({ hasError: false, message: '' });
                   navigateTo('/');
                 }}
-                className="rounded-xl bg-[#0A2540] px-4 py-2 text-sm font-semibold text-white hover:bg-[#103466] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
+                className="apple-press min-h-11 rounded-xl bg-[#0A2540] px-4 py-2 text-sm font-semibold text-white hover:bg-[#103466] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
               >
-                Return to Home
+                Home
               </button>
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="rounded-xl border border-[#0A2540]/15 px-4 py-2 text-sm font-semibold text-[#0A2540] hover:bg-[#EBF2FF] dark:border-[#1E3A5F] dark:text-slate-200 dark:hover:bg-[#102647]"
+                className="apple-press min-h-11 rounded-xl border border-[#0A2540]/15 px-4 py-2 text-sm font-semibold text-[#0A2540] hover:bg-[#EBF2FF] dark:border-[#1E3A5F] dark:text-slate-200 dark:hover:bg-[#102647]"
               >
                 Reload
               </button>

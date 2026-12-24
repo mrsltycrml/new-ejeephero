@@ -64,7 +64,7 @@ export function FleetRegistrySection({ onNotice }: FleetRegistrySectionProps) {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.body_number.trim()) {
-      onNotice({ tone: 'red', text: t('Body number is required.', 'Kinakailangan ang body number.') });
+      onNotice({ tone: 'red', text: t('Body # required.', 'Kinakailangan ang body #.') });
       return;
     }
     setSaving(true);
@@ -84,10 +84,10 @@ export function FleetRegistrySection({ onNotice }: FleetRegistrySectionProps) {
       setFormOpen(false);
       setEditingId(null);
       setForm(EMPTY_FORM);
-      onNotice({ tone: 'green', text: editingId ? t('Fleet unit updated.', 'Na-update ang yunit.') : t('Fleet unit added.', 'Naidagdag ang yunit.') });
+      onNotice({ tone: 'green', text: editingId ? t('Unit updated.', 'Na-update ang yunit.') : t('Unit added.', 'Naidagdag ang yunit.') });
       await loadUnits();
     } catch (err) {
-      onNotice({ tone: 'red', text: errorText(err, t('Unable to save fleet unit.', 'Hindi nai-save ang yunit.')) });
+      onNotice({ tone: 'red', text: errorText(err, t('Save failed.', 'Hindi nai-save.')) });
     } finally {
       setSaving(false);
     }
@@ -101,41 +101,75 @@ export function FleetRegistrySection({ onNotice }: FleetRegistrySectionProps) {
         .update({ deleted_at: new Date().toISOString() })
         .eq('id', unit.id);
       if (error) throw error;
-      onNotice({ tone: 'green', text: t(`Archived unit ${unit.body_number}.`, `Na-archive ang yunit ${unit.body_number}.`) });
+      onNotice({ tone: 'green', text: t(`Archived ${unit.body_number}.`, `Na-archive: ${unit.body_number}.`) });
       await loadUnits();
     } catch (err) {
-      onNotice({ tone: 'red', text: errorText(err, t('Could not archive unit.', 'Hindi ma-archive ang yunit.')) });
+      onNotice({ tone: 'red', text: errorText(err, t('Archive failed.', 'Hindi ma-archive.')) });
     }
   };
 
   return (
     <Card
       title={t('Fleet Units', 'Mga Yunit')}
+      className="overflow-hidden [&>div:last-child]:p-0"
       actions={
-        <Button variant="primary" size="sm" onClick={openAdd} className="min-h-10 touch-manipulation active:scale-[0.97]">
-          <Plus className="h-3.5 w-3.5" />
+        <Button variant="primary" size="sm" onClick={openAdd} className="apple-press min-h-10 touch-manipulation duration-100 active:scale-[0.97]">
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t('Add Unit', 'Dagdag')}</span>
         </Button>
       }
     >
       {formOpen && (
-        <form onSubmit={handleSave} className="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-700 dark:bg-slate-800/50 md:grid-cols-2 lg:grid-cols-3">
-          <input value={form.body_number} onChange={e => setForm(f => ({ ...f, body_number: e.target.value }))} placeholder={t('Body #', 'Body #')} required className={`${inputClass} min-h-10`} />
-          <input value={form.plate_number} onChange={e => setForm(f => ({ ...f, plate_number: e.target.value }))} placeholder={t('Plate #', 'Plaka')} className={`${inputClass} min-h-10`} />
-          <input value={form.route_name} onChange={e => setForm(f => ({ ...f, route_name: e.target.value }))} placeholder={t('Route', 'Ruta')} className={`${inputClass} min-h-10`} />
-          <input value={form.assigned_driver} onChange={e => setForm(f => ({ ...f, assigned_driver: e.target.value }))} placeholder={t('Driver', 'Drayber')} className={`${inputClass} min-h-10`} />
-          <input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} placeholder={t('Notes', 'Tala')} className={`${inputClass} min-h-10`} />
-          <div className="flex items-center gap-2">
-            <Button type="submit" variant="primary" size="sm" disabled={saving} className="min-h-10 touch-manipulation active:scale-[0.97]">
-              <Check className="h-3.5 w-3.5" />
-              <span>{saving ? t('Saving…', 'Saving…') : editingId ? t('Update', 'Update') : t('Save', 'I-save')}</span>
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setFormOpen(false)} className="min-h-10 touch-manipulation active:scale-[0.97]">
-              <X className="h-3.5 w-3.5" />
-              <span>{t('Cancel', 'Kanselahin')}</span>
-            </Button>
-          </div>
-        </form>
+        <div className="border-b border-[#0A2540]/10 p-4 dark:border-[#1E3A5F]">
+          <form onSubmit={handleSave} className="grid grid-cols-1 gap-3 rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC] p-3.5 dark:border-[#1E3A5F] dark:bg-[#081529] md:grid-cols-2 lg:grid-cols-3">
+            <input
+              aria-label={t('Body number', 'Body number')}
+              value={form.body_number}
+              onChange={e => setForm(f => ({ ...f, body_number: e.target.value }))}
+              placeholder={t('Body #', 'Body #')}
+              required
+              className={`${inputClass} min-h-10`}
+            />
+            <input
+              aria-label={t('Plate number', 'Plaka')}
+              value={form.plate_number}
+              onChange={e => setForm(f => ({ ...f, plate_number: e.target.value }))}
+              placeholder={t('Plate #', 'Plaka')}
+              className={`${inputClass} min-h-10 font-mono`}
+            />
+            <input
+              aria-label={t('Route name', 'Ruta')}
+              value={form.route_name}
+              onChange={e => setForm(f => ({ ...f, route_name: e.target.value }))}
+              placeholder={t('Route', 'Ruta')}
+              className={`${inputClass} min-h-10`}
+            />
+            <input
+              aria-label={t('Assigned driver', 'Drayber')}
+              value={form.assigned_driver}
+              onChange={e => setForm(f => ({ ...f, assigned_driver: e.target.value }))}
+              placeholder={t('Driver', 'Drayber')}
+              className={`${inputClass} min-h-10`}
+            />
+            <input
+              aria-label={t('Notes', 'Tala')}
+              value={form.notes}
+              onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
+              placeholder={t('Notes', 'Tala')}
+              className={`${inputClass} min-h-10`}
+            />
+            <div className="flex items-center gap-2">
+              <Button type="submit" variant="primary" size="sm" disabled={saving} className="apple-press min-h-10 touch-manipulation duration-100 active:scale-[0.97]">
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{saving ? t('Saving…', 'Saving…') : editingId ? t('Update', 'Update') : t('Save', 'I-save')}</span>
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setFormOpen(false)} className="apple-press min-h-10 touch-manipulation duration-100 active:scale-[0.97]">
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('Cancel', 'Kansela')}</span>
+              </Button>
+            </div>
+          </form>
+        </div>
       )}
 
       {loading ? (
@@ -145,7 +179,7 @@ export function FleetRegistrySection({ onNotice }: FleetRegistrySectionProps) {
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
-            <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/50">
+            <thead className="border-b border-[#0A2540]/12 bg-[#F4F7FC] dark:border-[#1E3A5F] dark:bg-[#081529]">
               <tr>
                 <th className={thClass}>{t('Body #', 'Body #')}</th>
                 <th className={thClass}>{t('Plate #', 'Plaka')}</th>
@@ -155,23 +189,23 @@ export function FleetRegistrySection({ onNotice }: FleetRegistrySectionProps) {
                 <th className={thClass}>{t('Action', 'Aksyon')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-[#0A2540]/10 dark:divide-[#1E3A5F]/70">
               {units.map(u => (
-                <tr key={u.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
-                  <td className={`${tdClass} font-bold tabular-nums text-slate-900 dark:text-slate-50`}>{u.body_number}</td>
-                  <td className={`${tdClass} font-mono text-xs`}>{u.plate_number || '—'}</td>
+                <tr key={u.id} className="hover:bg-[#EBF2FF]/50 dark:hover:bg-[#102647]/45">
+                  <td className={`${tdClass} font-bold tabular-nums text-[#0A2540] dark:text-slate-50`}>{u.body_number}</td>
+                  <td className={`${tdClass} font-mono text-xs tabular-nums text-slate-600 dark:text-blue-200/80`}>{u.plate_number || '—'}</td>
                   <td className={tdClass}>{u.route_name}</td>
                   <td className={tdClass}>{u.assigned_driver || '—'}</td>
-                  <td className={`${tdClass} text-xs text-slate-500`}>{u.notes || '—'}</td>
+                  <td className={`${tdClass} text-xs text-slate-500 dark:text-blue-200/70`}>{u.notes || '—'}</td>
                   <td className={tdClass}>
                     <div className="flex gap-1.5">
-                      <Button variant="secondary" size="sm" onClick={() => openEdit(u)} className="min-h-10 touch-manipulation active:scale-[0.97]">
-                        <Pencil className="h-3.5 w-3.5" />
+                      <Button variant="secondary" size="sm" onClick={() => openEdit(u)} className="apple-press min-h-10 touch-manipulation duration-100 active:scale-[0.97]">
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t('Edit', 'I-edit')}</span>
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => void handleArchive(u)} className="min-h-10 touch-manipulation text-red-600 hover:bg-red-50 active:scale-[0.97] dark:text-red-400 dark:hover:bg-red-500/10">
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span>{t('Archive', 'Tanggalin')}</span>
+                      <Button variant="ghost" size="sm" onClick={() => void handleArchive(u)} className="apple-press min-h-10 touch-manipulation text-red-600 duration-100 hover:bg-red-50 active:scale-[0.97] dark:text-red-400 dark:hover:bg-red-500/15">
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{t('Archive', 'I-archive')}</span>
                       </Button>
                     </div>
                   </td>

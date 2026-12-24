@@ -398,7 +398,7 @@ export function SupervisorApp() {
         {/* Mobile bottom navigation bar (< lg); desktop uses left sidebar */}
         <nav
           aria-label={t('Supervisor mobile navigation', 'Nabigasyon ng superbisor sa mobile')}
-          className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-[#0A2540]/12 bg-white/95 backdrop-blur-xl lg:hidden dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95"
+          className="apple-glass no-print fixed inset-x-0 bottom-0 z-30 border-t border-[#0A2540]/12 bg-white/88 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-xl lg:hidden dark:border-[#1E3A5F] dark:bg-[#0C1D36]/88 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
           style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
         >
           <div className="mx-auto grid max-w-md grid-cols-4 gap-1 px-2 py-1.5">
@@ -414,7 +414,7 @@ export function SupervisorApp() {
                   type="button"
                   aria-current={active ? 'page' : undefined}
                   onClick={() => setActivePage(id)}
-                  className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1 text-[11px] font-semibold transition active:scale-[0.96] ${
+                  className={`apple-press relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1 text-[11px] font-semibold transition-transform duration-100 active:scale-[0.97] ${
                     active
                       ? 'bg-[#EBF2FF] text-[#0A2540] dark:bg-[#FACC15]/15 dark:text-[#FACC15]'
                       : 'text-slate-500 hover:bg-[#EBF2FF]/60 dark:text-blue-200/75 dark:hover:bg-[#102647]'
@@ -433,7 +433,7 @@ export function SupervisorApp() {
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1 text-[11px] font-semibold text-slate-500 transition hover:bg-[#EBF2FF]/60 active:scale-[0.96] dark:text-blue-200/75 dark:hover:bg-[#102647]"
+              className="apple-press flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1 text-[11px] font-semibold text-slate-500 transition-transform duration-100 hover:bg-[#EBF2FF]/60 active:scale-[0.97] dark:text-blue-200/75 dark:hover:bg-[#102647]"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
               <span>{t('Menu', 'Menu')}</span>
@@ -446,10 +446,10 @@ export function SupervisorApp() {
       {dispatchToast && (
         <div
           role="alert"
-          className={`no-print fixed right-4 bottom-20 z-50 w-[min(92vw,360px)] rounded-2xl border p-3.5 text-white shadow-2xl lg:bottom-5 ${
+          className={`no-print fixed right-4 bottom-20 z-50 w-[min(92vw,360px)] rounded-2xl border p-3.5 text-white shadow-2xl backdrop-blur-xl lg:bottom-5 ${
             dispatchToast.severity === 'sos'
-              ? 'border-red-400 bg-red-600'
-              : 'border-amber-400 bg-amber-600'
+              ? 'border-red-400 bg-red-600/95'
+              : 'border-amber-400 bg-amber-600/95'
           }`}
         >
           <div className="flex items-start justify-between gap-2">
@@ -464,7 +464,7 @@ export function SupervisorApp() {
               type="button"
               aria-label={t('Dismiss alert', 'Isara')}
               onClick={() => setDispatchToast(null)}
-              className="rounded-full p-1 hover:bg-white/20"
+              className="apple-press rounded-full p-1 transition-transform duration-100 hover:bg-white/20 active:scale-[0.97]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -474,10 +474,10 @@ export function SupervisorApp() {
               <button
                 type="button"
                 onClick={() => handleLocateOnMap(dispatchToast.incident!)}
-                className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-slate-900 hover:bg-slate-100"
+                className="apple-press inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#0A2540] transition-transform duration-100 hover:bg-[#EBF2FF] active:scale-[0.97]"
               >
                 <MapPin className="h-3 w-3" />
-                {t('Locate on Map', 'Hanapin sa Mapa')}
+                {t('Locate', 'Hanapin')}
               </button>
             )}
             <button
@@ -486,9 +486,9 @@ export function SupervisorApp() {
                 setActivePage(dispatchToast.severity === 'sos' ? 'incidents' : 'compliance');
                 setDispatchToast(null);
               }}
-              className="rounded-lg border border-white/40 bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-white/25"
+              className="apple-press rounded-lg border border-white/40 bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white transition-transform duration-100 hover:bg-white/25 active:scale-[0.97]"
             >
-              {dispatchToast.severity === 'sos' ? t('Open SOS Inbox', 'Buksan ang SOS') : t('View Speed Log', 'Tingnan ang Log')}
+              {dispatchToast.severity === 'sos' ? t('Open SOS', 'Buksan SOS') : t('View Log', 'Tingnan')}
             </button>
           </div>
         </div>
@@ -497,26 +497,26 @@ export function SupervisorApp() {
       {/* Desktop Keyboard Shortcuts Modal */}
       {shortcutsOpen && (
         <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#061121]/65 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-label={t('Keyboard Shortcuts', 'Mga Keyboard Shortcut')}
           onClick={() => setShortcutsOpen(false)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl border border-[#0A2540]/12 bg-white p-5 shadow-2xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]"
+            className="apple-glass-thick w-full max-w-sm rounded-2xl border border-[#0A2540]/12 bg-white/95 p-5 shadow-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-2 border-b border-[#0A2540]/10 pb-3 dark:border-[#1E3A5F]">
               <div className="flex items-center gap-2 font-bold text-[#0A2540] dark:text-slate-50">
                 <Keyboard className="h-4 w-4 text-[#0A2540] dark:text-[#FACC15]" />
-                <span>{t('Keyboard Shortcuts', 'Mga Keyboard Shortcut')}</span>
+                <span>{t('Shortcuts', 'Shortcuts')}</span>
               </div>
               <button
                 type="button"
                 aria-label={t('Close shortcuts', 'Isara')}
                 onClick={() => setShortcutsOpen(false)}
-                className="rounded-full p-1 text-slate-400 hover:bg-[#EBF2FF] hover:text-[#0A2540] dark:hover:bg-[#102647] dark:hover:text-[#FACC15]"
+                className="apple-press rounded-full p-1 text-slate-400 transition-transform duration-100 hover:bg-[#EBF2FF] hover:text-[#0A2540] active:scale-[0.97] dark:hover:bg-[#102647] dark:hover:text-[#FACC15]"
               >
                 <X className="h-4 w-4" />
               </button>

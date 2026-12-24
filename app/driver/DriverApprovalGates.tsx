@@ -33,38 +33,38 @@ export function DriverPendingGate({
 
   return (
     <DriverGateShell signedIn onSignOut={() => void onSignOut()}>
-      <section className="w-full max-w-md space-y-4 rounded-2xl border border-amber-500/40 bg-white p-5 shadow-xl dark:bg-slate-900/95">
+      <section className="w-full max-w-md space-y-4 rounded-2xl border border-[#FACC15]/70 bg-white/95 p-5 shadow-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-[#FACC15]/45 dark:bg-[#0C1D36] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
         <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-600 ring-1 ring-amber-500/35 dark:text-amber-400">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FEF9C3] text-[#854D0E] ring-1 ring-[#FACC15]/60 dark:bg-[#FACC15]/20 dark:text-[#FACC15] dark:ring-[#FACC15]/40">
             <Clock className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-lg font-black leading-tight text-slate-900 dark:text-slate-50">
+            <h2 className="apple-display text-lg font-black leading-tight tracking-tight text-[#0A2540] dark:text-slate-50">
               {t('Pending Approval', 'Naghihintay')}
             </h2>
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              {t('Awaiting supervisor review', 'Sinusuri ng superbisor')}
+            <p className="text-xs font-semibold text-slate-500 dark:text-blue-200/75">
+              {t('Supervisor review', 'Sinusuri ng superbisor')}
             </p>
           </div>
         </div>
 
-        <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-950/80">
+        <div className="space-y-1.5 rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC] px-3.5 py-2.5 text-xs dark:border-[#1E3A5F] dark:bg-[#081529]">
           <div className="flex justify-between gap-2">
-            <span className="font-semibold text-slate-500 dark:text-slate-400">{t('Account', 'Account')}</span>
-            <span className="truncate font-bold text-slate-900 dark:text-slate-100">
+            <span className="font-semibold text-slate-500 dark:text-blue-200/75">{t('Account', 'Account')}</span>
+            <span className="truncate font-bold text-[#0A2540] dark:text-slate-100">
               {profile?.full_name || email || 'Driver'}
             </span>
           </div>
           <div className="flex justify-between gap-2">
-            <span className="font-semibold text-slate-500 dark:text-slate-400">{t('Status', 'Status')}</span>
-            <span className="font-extrabold uppercase text-amber-700 dark:text-amber-400">
+            <span className="font-semibold text-slate-500 dark:text-blue-200/75">{t('Status', 'Status')}</span>
+            <span className="font-extrabold uppercase text-[#854D0E] dark:text-[#FACC15]">
               {profile?.status || 'pending'}
             </span>
           </div>
         </div>
 
         {statusNote && (
-          <p className="rounded-xl border border-amber-500/35 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 dark:bg-slate-950 dark:text-amber-200">
+          <p className="rounded-xl border border-[#FACC15]/60 bg-[#FEF9C3] px-3 py-2 text-xs font-bold text-[#854D0E] dark:border-[#FACC15]/40 dark:bg-[#081529] dark:text-[#FACC15]">
             {statusNote}
           </p>
         )}
@@ -74,7 +74,7 @@ export function DriverPendingGate({
             type="button"
             disabled={checking}
             onClick={() => void handleCheckAgain()}
-            className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-sm font-black text-slate-950 transition hover:bg-amber-300 active:scale-[0.97] disabled:opacity-60"
+            className="apple-press inline-flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-[#FACC15] px-4 text-sm font-black text-[#0A2540] shadow-sm transition-transform duration-100 hover:bg-[#EAB308] active:scale-[0.97] disabled:opacity-60 dark:hover:bg-[#FDE047]"
           >
             <RefreshCw className={`h-4 w-4 shrink-0 ${checking ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>{t('Check Status', 'Suriin')}</span>
@@ -83,7 +83,7 @@ export function DriverPendingGate({
             <button
               type="button"
               onClick={() => navigateTo('/')}
-              className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3 text-xs font-bold text-slate-800 transition hover:bg-slate-200 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="apple-press inline-flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-[#0A2540]/15 bg-[#F4F7FC] px-3 text-xs font-bold text-[#0A2540] transition-transform duration-100 hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
             >
               <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{t('Map', 'Mapa')}</span>
@@ -91,7 +91,7 @@ export function DriverPendingGate({
             <button
               type="button"
               onClick={() => void onSignOut()}
-              className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3 text-xs font-bold text-rose-700 transition hover:bg-rose-50 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-slate-800"
+              className="apple-press inline-flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-[#0A2540]/15 bg-[#F4F7FC] px-3 text-xs font-bold text-red-700 transition-transform duration-100 hover:bg-red-50 active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-red-300 dark:hover:bg-red-950/40"
             >
               <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{t('Sign Out', 'Labas')}</span>
@@ -115,19 +115,19 @@ export function DriverRestrictedGate({
 
   return (
     <DriverGateShell signedIn onSignOut={() => void onSignOut()}>
-      <section className="w-full max-w-md space-y-4 rounded-2xl border border-rose-500/40 bg-white p-5 shadow-xl dark:bg-slate-900/95">
+      <section className="w-full max-w-md space-y-4 rounded-2xl border border-red-500/45 bg-white/95 p-5 shadow-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-red-500/40 dark:bg-[#0C1D36] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
         <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-600 ring-1 ring-rose-500/35 dark:text-rose-400">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-red-500/15 text-red-600 ring-1 ring-red-500/35 dark:text-red-400">
             <ShieldAlert className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-lg font-black leading-tight text-slate-900 dark:text-slate-50">
+            <h2 className="apple-display text-lg font-black leading-tight tracking-tight text-[#0A2540] dark:text-slate-50">
               {isSuspended ? t('Suspended', 'Suspendido') : t('Driver Only', 'Drayber Lang')}
             </h2>
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <p className="text-xs font-semibold text-slate-500 dark:text-blue-200/75">
               {isSuspended
-                ? t('Contact your supervisor', 'Kontakin ang superbisor')
-                : t('Approved driver account required', 'Kailangan ng driver account')}
+                ? t('Contact supervisor', 'Kontakin ang superbisor')
+                : t('Approved driver required', 'Kailangan ng driver account')}
             </p>
           </div>
         </div>
@@ -136,15 +136,15 @@ export function DriverRestrictedGate({
           <button
             type="button"
             onClick={() => navigateTo('/')}
-            className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 text-sm font-black text-white transition hover:bg-sky-500 active:scale-[0.97] dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400"
+            className="apple-press inline-flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-[#0A2540] px-4 text-sm font-black text-white shadow-sm shadow-[#0A2540]/20 transition-transform duration-100 hover:bg-[#103466] active:scale-[0.97] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
           >
             <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{t('Commuter Map', 'Mapa')}</span>
+            <span>{t('Map', 'Mapa')}</span>
           </button>
           <button
             type="button"
             onClick={() => void onSignOut()}
-            className="inline-flex min-h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-4 text-sm font-bold text-slate-800 transition hover:bg-slate-200 active:scale-[0.97] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="apple-press inline-flex min-h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-xl border border-[#0A2540]/15 bg-[#F4F7FC] px-4 text-sm font-bold text-[#0A2540] transition-transform duration-100 hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
           >
             <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{t('Sign Out', 'Labas')}</span>

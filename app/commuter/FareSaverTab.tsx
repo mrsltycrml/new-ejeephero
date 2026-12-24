@@ -107,12 +107,12 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
   }
 
   return (
-    <div className="h-full overflow-y-auto overscroll-contain bg-[#F4F7FC] px-3 pt-4 pb-24 sm:px-5 sm:pt-6 dark:bg-[#061121]">
-      <div className="mx-auto max-w-6xl space-y-4">
+    <div className="h-full overflow-y-auto overscroll-contain bg-[#F4F7FC] px-3 pt-3 pb-24 sm:px-5 sm:pt-5 dark:bg-[#061121]">
+      <div className="mx-auto max-w-6xl space-y-3">
         <div
           role="tablist"
           aria-label={t('Fare category', 'Kategorya')}
-          className="grid grid-cols-4 gap-1 rounded-2xl border border-[#0A2540]/12 bg-white/95 p-1 shadow-xs backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95"
+          className="apple-glass grid grid-cols-4 gap-1 rounded-2xl border border-[#0A2540]/12 p-1 dark:border-[#1E3A5F]"
         >
           {CATEGORIES.map((item) => {
             const active = category === item.id;
@@ -124,10 +124,10 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
                 aria-selected={active}
                 aria-pressed={active}
                 onClick={() => setCategory(item.id)}
-                className={`min-h-11 touch-manipulation rounded-xl px-2 py-2 text-center text-xs font-bold transition active:scale-[0.97] sm:text-sm ${
+                className={`apple-press min-h-11 rounded-xl px-2 py-2 text-center text-xs font-bold sm:text-sm ${
                   active
                     ? 'bg-[#0A2540] text-white shadow-sm shadow-[#0A2540]/25 dark:bg-[#FACC15] dark:text-[#0A2540]'
-                    : 'text-slate-600 hover:bg-[#EBF2FF] hover:text-[#0A2540] dark:text-blue-100/80 dark:hover:bg-[#102647] dark:hover:text-[#FACC15]'
+                    : 'text-[#0A2540]/75 hover:bg-[#EBF2FF] hover:text-[#0A2540] dark:text-blue-100/80 dark:hover:bg-[#102647] dark:hover:text-[#FACC15]'
                 }`}
               >
                 {t(item.en, item.fil)}
@@ -136,7 +136,7 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
           })}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-start lg:gap-4">
           <FareSummaryCard
             category={category}
             quote={quote}
@@ -144,29 +144,29 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
             onApplyWalkTip={handleApplyWalkTip}
           />
 
-          <div className="space-y-4 lg:order-1 lg:col-span-7">
-            <section className="space-y-3 rounded-3xl border border-[#0A2540]/12 bg-white/95 p-4 shadow-xs backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95">
+          <div className="space-y-3 lg:order-1 lg:col-span-7">
+            <section className="apple-glass space-y-3 rounded-3xl border border-[#0A2540]/12 p-3.5 sm:p-4 dark:border-[#1E3A5F]">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-[#0A2540] dark:text-slate-100">
+                <h2 className="apple-display text-sm font-bold text-[#0A2540] dark:text-slate-100">
                   {t('Route 1', 'Route 1')}
                 </h2>
                 <button
                   type="button"
                   onClick={handleSwap}
-                  className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-[#0A2540]/15 bg-[#EBF2FF] px-3.5 text-xs font-bold text-[#0A2540] transition active:scale-[0.97] hover:bg-[#DCE8FF] dark:border-[#FACC15]/40 dark:bg-[#102647] dark:text-[#FACC15] dark:hover:bg-[#17335D]"
+                  className="apple-press inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#0A2540]/15 bg-[#EBF2FF] px-3 text-xs font-bold text-[#0A2540] hover:bg-[#DCE8FF] dark:border-[#FACC15]/40 dark:bg-[#102647] dark:text-[#FACC15] dark:hover:bg-[#17335D]"
                 >
                   <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
                   {t('Swap', 'Palit')}
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="block space-y-1.5">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <label className="block space-y-1">
                   <span className="flex items-center gap-1.5 text-xs font-bold text-[#0A2540] dark:text-blue-200">
                     <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#0A2540] text-[11px] font-black text-[#FACC15]">
                       A
                     </span>
-                    {t('From (A)', 'Mula (A)')}
+                    {t('From', 'Mula')}
                   </span>
                   <select
                     value={originStop.id}
@@ -184,12 +184,12 @@ export function FareSaverTab({ routeCoords, stops, fareMatrix, gps }: FareSaverT
                   </select>
                 </label>
 
-                <label className="block space-y-1.5">
+                <label className="block space-y-1">
                   <span className="flex items-center gap-1.5 text-xs font-bold text-[#0A2540] dark:text-[#FACC15]">
                     <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#FACC15] text-[11px] font-black text-[#0A2540]">
                       B
                     </span>
-                    {t('To (B)', 'Papunta (B)')}
+                    {t('To', 'Papunta')}
                   </span>
                   <select
                     value={destStop.id}

@@ -30,46 +30,46 @@ export function CommuterHeader({
         storm: {
           Icon: CloudLightning,
           cls: floating
-            ? 'border-red-200/90 bg-red-50/92 text-red-700 shadow-lg shadow-slate-900/12 dark:border-red-800/80 dark:bg-red-950/88 dark:text-red-300'
+            ? 'border-red-200/90 bg-red-50/92 text-red-700 shadow-lg shadow-[#0A2540]/12 dark:border-red-800/80 dark:bg-red-950/88 dark:text-red-300'
             : 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300',
         },
         rain: {
           Icon: CloudRain,
           cls: floating
-            ? 'border-sky-200/90 bg-sky-50/92 text-sky-700 shadow-lg shadow-slate-900/12 dark:border-sky-800/80 dark:bg-sky-950/88 dark:text-sky-300'
-            : 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300',
+            ? 'border-[#0A2540]/18 bg-[#EBF2FF]/94 text-[#0A2540] shadow-lg shadow-[#0A2540]/12 dark:border-[#1E3A5F] dark:bg-[#0C1D36]/92 dark:text-blue-200'
+            : 'border-[#0A2540]/18 bg-[#EBF2FF] text-[#0A2540] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:text-blue-200',
         },
         heat: {
           Icon: Flame,
           cls: floating
-            ? 'border-amber-200/90 bg-amber-50/92 text-amber-800 shadow-lg shadow-slate-900/12 dark:border-amber-800/80 dark:bg-amber-950/88 dark:text-amber-300'
+            ? 'border-amber-200/90 bg-amber-50/92 text-amber-800 shadow-lg shadow-[#0A2540]/12 dark:border-amber-800/80 dark:bg-amber-950/88 dark:text-amber-300'
             : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
         },
         cloudy: {
           Icon: Cloud,
           cls: floating
-            ? 'border-white/85 bg-white/95 text-[#0A2540] shadow-lg shadow-[#0A2540]/14 dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95 dark:text-slate-100'
+            ? 'apple-glass border-white/80 text-[#0A2540] dark:border-[#1E3A5F] dark:text-slate-100'
             : 'border-[#0A2540]/12 bg-white/90 text-[#0A2540] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:text-slate-200',
         },
         clear: {
           Icon: Sun,
           cls: floating
-            ? 'border-white/85 bg-white/95 text-[#854D0E] shadow-lg shadow-[#0A2540]/14 dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95 dark:text-[#FACC15]'
-            : 'border-[#FACC15]/50 bg-[#FEF9C3]/80 text-[#854D0E] dark:border-[#FACC15]/40 dark:bg-[#1C2A3F] dark:text-[#FACC15]',
+            ? 'apple-glass border-white/80 text-[#854D0E] dark:border-[#1E3A5F] dark:text-[#FACC15]'
+            : 'border-[#FACC15]/50 bg-[#FEF9C3]/85 text-[#854D0E] dark:border-[#FACC15]/40 dark:bg-[#1C2A3F] dark:text-[#FACC15]',
         },
       }[weather.severity]
     : null;
 
   const pillSurface = floating
-    ? 'border-white/85 bg-white/95 shadow-lg shadow-[#0A2540]/14 backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/95'
-    : 'border-[#0A2540]/12 bg-white/90 shadow-xs backdrop-blur-md dark:border-[#1E3A5F] dark:bg-[#0C1D36]/90';
+    ? 'apple-glass-thick border-white/80 dark:border-[#1E3A5F]'
+    : 'apple-glass border-[#0A2540]/12 dark:border-[#1E3A5F]';
 
   return (
     <header
       className={
         floating
           ? 'no-print pointer-events-none absolute inset-x-0 top-0 z-30'
-          : 'no-print sticky top-0 z-30 border-b border-[#0A2540]/10 bg-[#F4F7FC]/92 backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#061121]/92'
+          : 'apple-glass no-print sticky top-0 z-30 border-b border-[#0A2540]/10 dark:border-[#1E3A5F]'
       }
       style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
     >
@@ -83,7 +83,7 @@ export function CommuterHeader({
             >
               <Route className="h-4 w-4" />
             </span>
-            <span className="whitespace-nowrap text-[13px] font-extrabold tracking-tight text-[#0A2540] sm:text-[14px] dark:text-white">
+            <span className="apple-display whitespace-nowrap text-[13px] font-extrabold text-[#0A2540] sm:text-[14px] dark:text-white">
               e-Sakay
             </span>
             <span
@@ -130,8 +130,8 @@ export function CommuterHeader({
               type="button"
               onClick={() => navigateTo('/supervisor')}
               aria-label={t('Open Supervisor Portal', 'Buksan ang Supervisor Portal')}
-              className="hidden h-11 min-h-11 items-center justify-center gap-1.5 rounded-full border border-[#0A2540]/20 bg-[#EBF2FF] px-3.5 text-xs font-bold text-[#0A2540] shadow-md shadow-[#0A2540]/10 backdrop-blur-xl transition active:scale-[0.97] hover:bg-[#DCE8FF] sm:inline-flex dark:border-[#FACC15]/40 dark:bg-[#102647] dark:text-[#FACC15] dark:hover:bg-[#17335D]"
-              style={{ touchAction: 'manipulation', userSelect: 'none' }}
+              className="apple-press hidden h-11 min-h-11 items-center justify-center gap-1.5 rounded-full border border-[#0A2540]/20 bg-[#EBF2FF]/92 px-3.5 text-xs font-bold text-[#0A2540] shadow-md shadow-[#0A2540]/10 backdrop-blur-xl hover:bg-[#DCE8FF] sm:inline-flex dark:border-[#FACC15]/40 dark:bg-[#102647]/92 dark:text-[#FACC15] dark:hover:bg-[#17335D]"
+              style={{ userSelect: 'none' }}
             >
               <Monitor className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Supervisor</span>
@@ -142,8 +142,8 @@ export function CommuterHeader({
               type="button"
               onClick={() => navigateTo('/driver')}
               aria-label={t('Open Driver Cockpit', 'Buksan ang Driver Cockpit')}
-              className="hidden h-11 min-h-11 items-center justify-center gap-1.5 rounded-full border border-emerald-200/90 bg-emerald-50/92 px-3.5 text-xs font-bold text-emerald-700 shadow-md shadow-[#0A2540]/10 backdrop-blur-xl transition active:scale-[0.97] hover:bg-emerald-100 sm:inline-flex dark:border-emerald-800 dark:bg-emerald-950/85 dark:text-emerald-300"
-              style={{ touchAction: 'manipulation', userSelect: 'none' }}
+              className="apple-press hidden h-11 min-h-11 items-center justify-center gap-1.5 rounded-full border border-emerald-200/90 bg-emerald-50/92 px-3.5 text-xs font-bold text-emerald-700 shadow-md shadow-[#0A2540]/10 backdrop-blur-xl hover:bg-emerald-100 sm:inline-flex dark:border-emerald-800 dark:bg-emerald-950/85 dark:text-emerald-300"
+              style={{ userSelect: 'none' }}
             >
               <BusFront className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Driver</span>
@@ -154,8 +154,8 @@ export function CommuterHeader({
             type="button"
             onClick={onOpenSettings}
             aria-label={t('Settings', 'Settings')}
-            className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-[#0A2540] transition active:scale-[0.97] hover:bg-white dark:text-slate-100 dark:hover:bg-[#102647] ${pillSurface}`}
-            style={{ touchAction: 'manipulation', userSelect: 'none' }}
+            className={`apple-press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-[#0A2540] hover:bg-white dark:text-slate-100 dark:hover:bg-[#102647] ${pillSurface}`}
+            style={{ userSelect: 'none' }}
           >
             <Settings className="h-5 w-5 shrink-0" aria-hidden="true" />
           </button>
@@ -164,8 +164,8 @@ export function CommuterHeader({
             type="button"
             onClick={onOpenSos}
             aria-label={t('Emergency SOS', 'Emergency SOS')}
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-red-600 px-3.5 text-sm font-bold tracking-wide text-white shadow-lg shadow-red-600/35 transition active:scale-[0.97] hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 sm:px-4 dark:bg-red-600 dark:hover:bg-red-500"
-            style={{ touchAction: 'manipulation', userSelect: 'none' }}
+            className="apple-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-red-600 px-3.5 text-sm font-bold tracking-wide text-white shadow-lg shadow-red-600/35 hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 sm:px-4 dark:bg-red-600 dark:hover:bg-red-500"
+            style={{ userSelect: 'none' }}
           >
             <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>SOS</span>

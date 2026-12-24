@@ -196,7 +196,7 @@ export function SosIncidentsPage({ incidents, onIncidentsSynced, onLocateOnMap }
                         <button
                           type="button"
                           onClick={() => onLocateOnMap(inc)}
-                          className="inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl bg-[#EBF2FF] px-3 font-semibold text-[#0A2540] transition-all hover:bg-[#DBEAFE] active:scale-[0.97] dark:bg-[#FACC15]/15 dark:text-[#FACC15] dark:hover:bg-[#FACC15]/25"
+                          className="apple-press inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl bg-[#EBF2FF] px-3 font-semibold text-[#0A2540] transition-transform duration-100 hover:bg-[#DCE8FF] active:scale-[0.97] dark:bg-[#FACC15]/15 dark:text-[#FACC15] dark:hover:bg-[#FACC15]/25"
                         >
                           <MapPin className="h-3.5 w-3.5" />
                           <span>{t('Locate', 'Hanapin')}</span>
@@ -206,7 +206,7 @@ export function SosIncidentsPage({ incidents, onIncidentsSynced, onLocateOnMap }
                         href={mapsUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl border border-[#0A2540]/15 bg-white px-3 font-semibold text-[#0A2540] transition-all hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
+                        className="apple-press inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl border border-[#0A2540]/15 bg-white px-3 font-semibold text-[#0A2540] transition-transform duration-100 hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                         <span>{t('Maps', 'Maps')}</span>
@@ -214,7 +214,7 @@ export function SosIncidentsPage({ incidents, onIncidentsSynced, onLocateOnMap }
                       <button
                         type="button"
                         onClick={() => void handleCopyCoords(inc)}
-                        className="inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl px-2.5 font-semibold text-slate-500 transition-all hover:bg-[#EBF2FF] hover:text-[#0A2540] active:scale-[0.97] dark:text-blue-200/75 dark:hover:bg-[#102647] dark:hover:text-[#FACC15]"
+                        className="apple-press inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl px-2.5 font-semibold text-slate-500 transition-transform duration-100 hover:bg-[#EBF2FF] hover:text-[#0A2540] active:scale-[0.97] dark:text-blue-200/75 dark:hover:bg-[#102647] dark:hover:text-[#FACC15]"
                       >
                         <Copy className="h-3.5 w-3.5" />
                         <span>{copiedId === inc.id ? t('Copied', 'Nakopya') : t('Copy', 'Kopya')}</span>

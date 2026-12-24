@@ -150,13 +150,13 @@ export function QaScenarioSimulator({ routes, stops, onDataMutated }: QaScenario
       title={
         <span className="inline-flex items-center gap-2">
           <FlaskConical className="h-4 w-4 text-[#0A2540] dark:text-[#FACC15]" />
-          <span>{t('Scenario Simulator', 'Scenario Simulator')}</span>
+          <span>{t('Simulator', 'Simulator')}</span>
           <Badge tone="navy">TEST-01</Badge>
         </span>
       }
       actions={
         running && (
-          <Button variant="secondary" size="sm" onClick={() => { abortRef.current = true; }} className="min-h-10 touch-manipulation active:scale-[0.97]">
+          <Button variant="secondary" size="sm" onClick={() => { abortRef.current = true; }} className="min-h-10 touch-manipulation">
             <Square className="h-3 w-3" />
             <span>{t('Stop', 'Ihinto')}</span>
           </Button>
@@ -179,40 +179,40 @@ export function QaScenarioSimulator({ routes, stops, onDataMutated }: QaScenario
           <div className="flex flex-col justify-between rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC]/60 p-3.5 dark:border-[#1E3A5F] dark:bg-[#081529]/70">
             <div>
               <Badge tone="green">1 · Replay</Badge>
-              <h3 className="mt-2 text-sm font-bold text-[#0A2540] dark:text-slate-50">{t('Route 1 Approach', 'Normal na Biyahe')}</h3>
+              <h3 className="mt-2 text-sm font-bold text-[#0A2540] dark:text-slate-50">{t('Normal Trip', 'Normal Biyahe')}</h3>
               <p className="mt-0.5 text-xs tabular-nums text-slate-500 dark:text-blue-200/75">0–19 km/h · {t('live trail', 'live bakas')}</p>
             </div>
-            <Button variant="primary" size="sm" className="mt-3 min-h-11 w-full touch-manipulation active:scale-[0.97]" disabled={running !== null} onClick={() => void runNormalApproach()}>
+            <Button variant="primary" size="sm" aria-label={t('Run normal Route 1 replay', 'Patakbuhin ang replay')} className="mt-3 min-h-11 w-full touch-manipulation" disabled={running !== null} onClick={() => void runNormalApproach()}>
               <Play className="h-3.5 w-3.5" />
-              <span>{running === 'normal' ? t('Running…', 'Tumatakbo…') : t('Run QA', 'Patakbuhin')}</span>
+              <span>{running === 'normal' ? t('Running…', 'Tumatakbo…') : t('Run', 'Patakbuhin')}</span>
             </Button>
           </div>
           <div className="flex flex-col justify-between rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC]/60 p-3.5 dark:border-[#1E3A5F] dark:bg-[#081529]/70">
             <div>
               <Badge tone="red">2 · Spike</Badge>
-              <h3 className="mt-2 text-sm font-bold text-[#0A2540] dark:text-slate-50">{t('Overspeed 27 km/h', 'Bilis 27 km/h')}</h3>
+              <h3 className="mt-2 text-sm font-bold text-[#0A2540] dark:text-slate-50">{t('Overspeed', 'Lampas Bilis')}</h3>
               <p className="mt-0.5 text-xs tabular-nums text-slate-500 dark:text-blue-200/75">27 km/h · -5 pts</p>
             </div>
-            <Button variant="danger" size="sm" className="mt-3 min-h-11 w-full touch-manipulation active:scale-[0.97]" disabled={running !== null} onClick={() => void runOverspeedSpike()}>
+            <Button variant="danger" size="sm" aria-label={t('Run overspeed 27 km/h spike', 'I-trigger ang overspeed')} className="mt-3 min-h-11 w-full touch-manipulation" disabled={running !== null} onClick={() => void runOverspeedSpike()}>
               <Zap className="h-3.5 w-3.5" />
-              <span>{running === 'overspeed' ? t('Running…', 'Tumatakbo…') : t('Run Spike', 'I-trigger')}</span>
+              <span>{running === 'overspeed' ? t('Running…', 'Tumatakbo…') : t('Spike', 'I-trigger')}</span>
             </Button>
           </div>
           <div className="flex flex-col justify-between rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC]/60 p-3.5 dark:border-[#1E3A5F] dark:bg-[#081529]/70">
             <div>
               <Badge tone="yellow">3 · Cut</Badge>
-              <h3 className="mt-2 text-sm font-bold text-[#0A2540] dark:text-slate-50">{t('Mid-Route End', 'Putol na Biyahe')}</h3>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-blue-200/75">{t('Stops 1–2 · logs cut', 'Stop 1–2 · logs cut')}</p>
+              <h3 className="mt-2 text-sm font-bold text-[#0A2540] dark:text-slate-50">{t('Trip Cut', 'Putol Biyahe')}</h3>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-blue-200/75">{t('Stops 1–2 · logs cut', 'Stop 1–2 · cut')}</p>
             </div>
-            <Button variant="secondary" size="sm" className="mt-3 min-h-11 w-full touch-manipulation active:scale-[0.97]" disabled={running !== null} onClick={() => void runTripCutDemo()}>
+            <Button variant="secondary" size="sm" aria-label={t('Run mid-route trip cut demo', 'I-simulate ang trip cut')} className="mt-3 min-h-11 w-full touch-manipulation" disabled={running !== null} onClick={() => void runTripCutDemo()}>
               <Scissors className="h-3.5 w-3.5" />
-              <span>{running === 'tripcut' ? t('Running…', 'Tumatakbo…') : t('Run Cut', 'I-simulate')}</span>
+              <span>{running === 'tripcut' ? t('Running…', 'Tumatakbo…') : t('Cut', 'Putol')}</span>
             </Button>
           </div>
         </div>
 
         {logs.length > 0 && (
-          <div className="rounded-xl bg-[#061121] p-3 font-mono text-xs tabular-nums text-emerald-300 border border-[#1E3A5F]">
+          <div className="rounded-xl border border-[#1E3A5F] bg-[#061121] p-3 font-mono text-xs tabular-nums text-emerald-300">
             {logs.map((line, i) => <div key={i} className="leading-relaxed">{line}</div>)}
           </div>
         )}

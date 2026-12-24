@@ -177,7 +177,7 @@ export function SpeedometerAndControls({
       )}
 
       {/* Automotive 240° Circular SVG Arc Speedometer */}
-      <section className={`rounded-3xl border-2 p-3.5 transition-colors ${speedCardClass}`}>
+      <section className={`rounded-3xl border-2 p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] transition-colors dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] ${speedCardClass}`}>
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1 rounded-full border border-[#0A2540]/20 bg-[#EBF2FF] px-2.5 py-1 text-[11px] font-bold tabular-nums text-[#0A2540] dark:border-[#FACC15]/45 dark:bg-[#081529] dark:text-[#FACC15]">
             <Gauge className="h-3.5 w-3.5 text-[#0A2540] dark:text-[#FACC15]" aria-hidden="true" />
@@ -185,7 +185,7 @@ export function SpeedometerAndControls({
           </span>
 
           <span
-            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold tabular-nums ${scoreTone}`}
+            className={`apple-display inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-extrabold tracking-tight tabular-nums ${scoreTone}`}
             title={
               overspeedCount > 0
                 ? t(`${overspeedCount} overspeed alerts`, `${overspeedCount} lampas`)
@@ -342,7 +342,7 @@ export function SpeedometerAndControls({
           {/* Center Digital Speed Readout */}
           <div className="pointer-events-none absolute inset-x-0 top-[57%] flex -translate-y-1/2 flex-col items-center justify-center">
             <span
-              className={`text-6xl font-black leading-none tracking-tight tabular-nums sm:text-7xl ${speedNumberClass}`}
+              className={`apple-display text-6xl font-black leading-none tracking-tight tabular-nums sm:text-7xl ${speedNumberClass}`}
             >
               {speedKph.toFixed(1)}
             </span>
@@ -418,12 +418,12 @@ export function SpeedometerAndControls({
       </section>
 
       {/* Extra-large Occupancy Stepper */}
-      <section className="space-y-2.5 rounded-2xl border border-[#0A2540]/12 bg-white p-3.5 shadow-sm dark:border-[#1E3A5F] dark:bg-[#0C1D36]">
+      <section className="space-y-2.5 rounded-2xl border border-[#0A2540]/12 bg-white/95 p-3.5 shadow-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
         <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#081529]">
           <div
             className={`h-full rounded-full transition-all ${
               occupancyPct >= 95
-                ? 'bg-rose-500'
+                ? 'bg-red-500'
                 : occupancyPct >= 75
                   ? 'bg-[#FACC15]'
                   : 'bg-[#0A2540] dark:bg-[#FACC15]'
@@ -437,7 +437,7 @@ export function SpeedometerAndControls({
             type="button"
             disabled={updatingOccupancy || passengerCount <= 0}
             onClick={() => onChangeOccupancy(passengerCount - 1)}
-            className="flex min-h-[64px] touch-manipulation items-center justify-center rounded-2xl border border-[#0A2540]/15 bg-[#F4F7FC] text-[#0A2540] transition hover:bg-[#EBF2FF] active:scale-[0.97] disabled:opacity-40 dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
+            className="apple-press flex min-h-[64px] touch-manipulation items-center justify-center rounded-2xl border border-[#0A2540]/15 bg-[#F4F7FC] text-[#0A2540] transition-transform duration-100 hover:bg-[#EBF2FF] active:scale-[0.97] disabled:opacity-40 dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
             aria-label={t('Remove one passenger', 'Magbawas ng isa')}
           >
             <Minus className="h-7 w-7 stroke-[2.5]" aria-hidden="true" />
@@ -446,7 +446,7 @@ export function SpeedometerAndControls({
           <div className="text-center">
             <div className="inline-flex items-baseline justify-center gap-1">
               <Users className="mr-1 h-4 w-4 self-center text-[#0A2540] dark:text-[#FACC15]" aria-hidden="true" />
-              <span className="text-3xl font-black leading-none tabular-nums text-[#0A2540] dark:text-slate-50">
+              <span className="apple-display text-3xl font-black leading-none tracking-tight tabular-nums text-[#0A2540] dark:text-slate-50">
                 {passengerCount}
               </span>
               <span className="text-sm font-bold tabular-nums text-slate-500 dark:text-blue-200/75">
@@ -462,7 +462,7 @@ export function SpeedometerAndControls({
             type="button"
             disabled={updatingOccupancy || passengerCount >= maxCapacity}
             onClick={() => onChangeOccupancy(passengerCount + 1)}
-            className="flex min-h-[64px] touch-manipulation items-center justify-center rounded-2xl border border-[#0A2540] bg-[#0A2540] text-[#FACC15] shadow-sm shadow-[#0A2540]/25 transition hover:bg-[#103466] active:scale-[0.97] disabled:opacity-40 dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
+            className="apple-press flex min-h-[64px] touch-manipulation items-center justify-center rounded-2xl border border-[#0A2540] bg-[#0A2540] text-[#FACC15] shadow-sm shadow-[#0A2540]/25 transition-transform duration-100 hover:bg-[#103466] active:scale-[0.97] disabled:opacity-40 dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
             aria-label={t('Add one passenger', 'Magdagdag ng isa')}
           >
             <Plus className="h-7 w-7 stroke-[2.5]" aria-hidden="true" />
@@ -474,7 +474,7 @@ export function SpeedometerAndControls({
             type="button"
             disabled={updatingOccupancy || passengerCount === 0}
             onClick={() => onChangeOccupancy(0)}
-            className="min-h-[48px] touch-manipulation rounded-xl border border-[#0A2540]/15 bg-[#F4F7FC] text-sm font-extrabold tabular-nums text-[#0A2540] transition hover:bg-[#EBF2FF] active:scale-[0.97] disabled:opacity-40 dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
+            className="apple-press min-h-[48px] touch-manipulation rounded-xl border border-[#0A2540]/15 bg-[#F4F7FC] text-sm font-extrabold tabular-nums text-[#0A2540] transition-transform duration-100 hover:bg-[#EBF2FF] active:scale-[0.97] disabled:opacity-40 dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
             aria-label={t('Empty (0)', 'Walang tao (0)')}
           >
             0
@@ -483,7 +483,7 @@ export function SpeedometerAndControls({
             type="button"
             disabled={updatingOccupancy || passengerCount >= maxCapacity}
             onClick={() => onChangeOccupancy(Math.min(maxCapacity, passengerCount + 3))}
-            className="min-h-[48px] touch-manipulation rounded-xl border border-[#0A2540]/20 bg-[#EBF2FF] text-sm font-extrabold tabular-nums text-[#0A2540] transition hover:bg-[#DCE8FF] active:scale-[0.97] disabled:opacity-40 dark:border-[#FACC15]/45 dark:bg-[#102647] dark:text-[#FACC15]"
+            className="apple-press min-h-[48px] touch-manipulation rounded-xl border border-[#0A2540]/20 bg-[#EBF2FF] text-sm font-extrabold tabular-nums text-[#0A2540] transition-transform duration-100 hover:bg-[#DCE8FF] active:scale-[0.97] disabled:opacity-40 dark:border-[#FACC15]/45 dark:bg-[#102647] dark:text-[#FACC15]"
           >
             +3
           </button>
@@ -491,7 +491,7 @@ export function SpeedometerAndControls({
             type="button"
             disabled={updatingOccupancy || passengerCount >= maxCapacity}
             onClick={() => onChangeOccupancy(maxCapacity)}
-            className="min-h-[48px] touch-manipulation rounded-xl border border-rose-500/40 bg-rose-500/15 text-sm font-extrabold text-rose-800 transition hover:bg-rose-500/25 active:scale-[0.97] disabled:opacity-40 dark:text-rose-200"
+            className="apple-press min-h-[48px] touch-manipulation rounded-xl border border-red-500/40 bg-red-500/15 text-sm font-extrabold text-red-800 transition-transform duration-100 hover:bg-red-500/25 active:scale-[0.97] disabled:opacity-40 dark:text-red-200"
           >
             {t('Full', 'Puno')}
           </button>
@@ -499,15 +499,15 @@ export function SpeedometerAndControls({
       </section>
 
       {/* 1-Tap Incident Dispatch + Emergency Calls */}
-      <section className="space-y-2.5 rounded-2xl border border-[#0A2540]/12 bg-white p-3 shadow-sm dark:border-[#1E3A5F] dark:bg-[#0C1D36]">
+      <section className="space-y-2.5 rounded-2xl border border-[#0A2540]/12 bg-white/95 p-3 shadow-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
             disabled={dispatchingIncident !== null}
             onClick={() => onDispatchIncident('accident')}
-            className="flex min-h-[56px] touch-manipulation items-center justify-center gap-2 rounded-xl border border-rose-500/60 bg-rose-600 px-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-rose-500 active:scale-[0.97] disabled:opacity-50 dark:bg-rose-600/25 dark:text-rose-100 dark:hover:bg-rose-600/40"
+            className="apple-press flex min-h-[56px] touch-manipulation items-center justify-center gap-2 rounded-xl border border-red-500/60 bg-red-600 px-3 text-sm font-extrabold text-white shadow-sm transition-transform duration-100 hover:bg-red-500 active:scale-[0.97] disabled:opacity-50 dark:bg-red-600/25 dark:text-red-100 dark:hover:bg-red-600/40"
           >
-            <AlertOctagon className="h-5 w-5 shrink-0 text-white dark:text-rose-400" aria-hidden="true" />
+            <AlertOctagon className="h-5 w-5 shrink-0 text-white dark:text-red-400" aria-hidden="true" />
             <span>
               {dispatchingIncident === 'accident'
                 ? t('Sending…', 'Nagpapadala…')
@@ -519,7 +519,7 @@ export function SpeedometerAndControls({
             type="button"
             disabled={dispatchingIncident !== null}
             onClick={() => onDispatchIncident('breakdown')}
-            className="flex min-h-[56px] touch-manipulation items-center justify-center gap-2 rounded-xl border border-[#FACC15] bg-[#FACC15] px-3 text-sm font-extrabold text-[#0A2540] shadow-sm transition hover:bg-[#EAB308] active:scale-[0.97] disabled:opacity-50 dark:bg-[#FACC15]/20 dark:text-[#FACC15] dark:hover:bg-[#FACC15]/30"
+            className="apple-press flex min-h-[56px] touch-manipulation items-center justify-center gap-2 rounded-xl border border-[#FACC15] bg-[#FACC15] px-3 text-sm font-extrabold text-[#0A2540] shadow-sm transition-transform duration-100 hover:bg-[#EAB308] active:scale-[0.97] disabled:opacity-50 dark:bg-[#FACC15]/20 dark:text-[#FACC15] dark:hover:bg-[#FACC15]/30"
           >
             <Wrench className="h-5 w-5 shrink-0 text-[#0A2540] dark:text-[#FACC15]" aria-hidden="true" />
             <span>
@@ -536,9 +536,9 @@ export function SpeedometerAndControls({
               href={hotline911.href}
               aria-label={`${hotline911.label}: ${hotline911.number}`}
               title={`${hotline911.label}: ${hotline911.number}`}
-              className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC] px-3 text-xs font-extrabold tabular-nums text-[#0A2540] transition hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
+              className="apple-press inline-flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC] px-3 text-xs font-extrabold tabular-nums text-[#0A2540] transition-transform duration-100 hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
             >
-              <Phone className="h-3.5 w-3.5 shrink-0 text-rose-500 dark:text-rose-400" aria-hidden="true" />
+              <Phone className="h-3.5 w-3.5 shrink-0 text-red-500 dark:text-red-400" aria-hidden="true" />
               <span>911</span>
             </a>
           )}
@@ -547,9 +547,9 @@ export function SpeedometerAndControls({
               href={hotlineMakati.href}
               aria-label={`${hotlineMakati.label}: ${hotlineMakati.number}`}
               title={`${hotlineMakati.label}: ${hotlineMakati.number}`}
-              className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC] px-3 text-xs font-extrabold text-[#0A2540] transition hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
+              className="apple-press inline-flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC] px-3 text-xs font-extrabold text-[#0A2540] transition-transform duration-100 hover:bg-[#EBF2FF] active:scale-[0.97] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100 dark:hover:bg-[#102647]"
             >
-              <Phone className="h-3.5 w-3.5 shrink-0 text-rose-500 dark:text-rose-400" aria-hidden="true" />
+              <Phone className="h-3.5 w-3.5 shrink-0 text-red-500 dark:text-red-400" aria-hidden="true" />
               <span>Makati</span>
             </a>
           )}
