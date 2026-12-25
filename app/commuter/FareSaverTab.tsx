@@ -25,6 +25,7 @@ import {
 import { FareSummaryCard } from './FareSummaryCard';
 import { FareMiniMap } from './FareMiniMap';
 import { FareMatrixTable } from './FareMatrixTable';
+import { clampPassengerCount } from './fareCheckout';
 
 interface FareSaverTabProps {
   routes?: RouteRecord[];
@@ -34,6 +35,8 @@ interface FareSaverTabProps {
   stops: StopRecord[];
   fareMatrix: FareMatrixRecord | null;
   gps: GpsFix | null;
+  presetTrip?: { originId: string; destId: string; seq: number } | null;
+  onOpenStopOnMap?: (stop: StopRecord) => void;
 }
 
 const CATEGORIES: { id: PassengerCategory; en: string; fil: string }[] = [
@@ -51,6 +54,8 @@ export function FareSaverTab({
   stops,
   fareMatrix,
   gps,
+  presetTrip,
+  onOpenStopOnMap,
 }: FareSaverTabProps) {
   const { isDark } = useTheme();
   const { t } = useI18n();
@@ -67,6 +72,8 @@ export function FareSaverTab({
   const [category, setCategory] = useState<PassengerCategory>('regular');
   const [originId, setOriginId] = useState<string>(() => initialPair?.origin.id ?? '');
   const [destId, setDestId] = useState<string>(() => initialPair?.dest.id ?? '');
+  const [passengerCount, setPassengerCount] = useState(1);
+  const [tenderedBill, setTenderedBill] = useState<number | null>(null);
 
   useEffect(() => {
     if (!initialPair) return;
@@ -78,6 +85,18 @@ export function FareSaverTab({
     setOriginId(initialPair.origin.id);
     setDestId(initialPair.dest.id);
   }, [displayStops, initialPair, originId, destId]);
+
+  useEffect(() => {
+    if (!presetTrip) return;
+    const originExists = displayStops.some((s) => s.id === presetTrip.originId);
+    const destExists = displayStops.some((s) => s.id === presetTrip.destId);
+    if (!originExists || !destExists) return;
+    userTouchedRef.current = true;
+    setOriginId(presetTrip.originId);
+    setDestId(presetTrip.destId);
+    // Apply only when a new presetTrip sequence is sent.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetTrip?.seq]);
 
   const originStop = displayStops.find((s) => s.id === originId) ?? displayStops[0];
   const destStop = displayStops.find((s) => s.id === destId) ?? displayStops[displayStops.length - 1];
@@ -215,6 +234,11 @@ export function FareSaverTab({
               quote={quote}
               walkTip={walkTip}
               onApplyWalkTip={handleApplyWalkTip}
+              passengerCount={passengerCount}
+              onChangePassengerCount={(n) => setPassengerCount(clampPassengerCount(n))}
+              tenderedBill={tenderedBill}
+              onSelectTenderedBill={setTenderedBill}
+              onOpenStopOnMap={onOpenStopOnMap}
             />
 
             <div className="space-y-3 lg:order-1 lg:col-span-7">

@@ -264,8 +264,18 @@ export function useShiftTelemetry({
     const onOnline = () => {
       void flushQueuedFixes();
     };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        refreshCbRef.current?.();
+        void flushQueuedFixes();
+      }
+    };
     window.addEventListener('online', onOnline);
-    return () => window.removeEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [activeShift, flushQueuedFixes]);
 
   const sendFix = useCallback(

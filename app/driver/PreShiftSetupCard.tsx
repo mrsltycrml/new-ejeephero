@@ -19,6 +19,8 @@ interface PreShiftSetupCardProps {
   routes: RouteRecord[];
   selectedRouteId: string;
   onSelectRoute: (routeId: string) => void;
+  selectedRouteStopCount?: number;
+  selectedRouteHours?: string | null;
   units: AvailableFleetUnit[];
   unitsLoading: boolean;
   onRefreshUnits: () => void;
@@ -94,6 +96,21 @@ export function PreShiftSetupCard(props: PreShiftSetupCardProps) {
               ))
             )}
           </select>
+          {(Boolean(props.selectedRouteStopCount && props.selectedRouteStopCount > 0) ||
+            Boolean(props.selectedRouteHours?.trim())) && (
+            <p className="truncate px-0.5 text-xs font-semibold tabular-nums text-slate-500 dark:text-blue-200/75">
+              {[
+                props.selectedRouteStopCount && props.selectedRouteStopCount > 0
+                  ? props.selectedRouteStopCount === 1
+                    ? t('1 stop', '1 hintuan')
+                    : t(`${props.selectedRouteStopCount} stops`, `${props.selectedRouteStopCount} hintuan`)
+                  : null,
+                props.selectedRouteHours?.trim() || null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          )}
         </div>
 
         {/* Step 2: Unit */}

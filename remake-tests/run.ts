@@ -66,6 +66,18 @@ import {
   ROUTE1_OPERATING_HOURS,
 } from '../app/commuter/commuterHelpers.ts';
 import {
+  PH_CASH_BILLS,
+  clampPassengerCount,
+  computeFareCheckout,
+} from '../app/commuter/fareCheckout.ts';
+import {
+  buildGoogleMapsWalkUrl,
+  estimateWalkMinutes,
+  formatWalkEta,
+  isWithinMakatiServiceBbox,
+  parseWalkingRouteCoords,
+} from '../app/core/walkingDirections.ts';
+import {
   ROUTE1_OUTBOUND_ID,
   createGeofenceCircleFeature,
   resolveRouteStrokeColor,
@@ -1421,5 +1433,237 @@ test('routeCatalogService validates route/stop RPC payloads and parses/serialize
   ]);
 });
 
+test('walkingDirections estimates/formats walk ETA, checks Makati bbox, builds Google Maps URL, and parses coords', () => {
+  // estimateWalkMinutes: <30m or non-finite -> 0, otherwise round(meters / 78) with min 1
+  assert.equal(estimateWalkMinutes(0), 0);
+  assert.equal(estimateWalkMinutes(29.9), 0);
+  assert.equal(estimateWalkMinutes(-10), 0);
+  assert.equal(estimateWalkMinutes(Number.NaN), 0);
+  assert.equal(estimateWalkMinutes(Number.POSITIVE_INFINITY), 0);
+  assert.equal(estimateWalkMinutes(30), 1);
+  assert.equal(estimateWalkMinutes(78), 1);
+  assert.equal(estimateWalkMinutes(156), 2);
+  assert.equal(estimateWalkMinutes(390), 5);
 
+  // formatWalkEta (EN & FIL, <30m, normal, non-finite)
+  assert.equal(formatWalkEta(0, 'en'), 'Here');
+  assert.equal(formatWalkEta(25, 'fil'), 'Dito');
+  assert.equal(formatWalkEta(Number.NaN, 'en'), 'Here');
+  assert.equal(formatWalkEta(Number.POSITIVE_INFINITY, 'fil'), 'Dito');
+  assert.equal(formatWalkEta(156, 'en'), '~2m walk');
+  assert.equal(formatWalkEta(156, 'fil'), '~2m lakad');
+  assert.equal(formatWalkEta(30, 'en'), '~1m walk');
+  assert.equal(formatWalkEta(30, 'fil'), '~1m lakad');
 
+  // isWithinMakatiServiceBbox
+  assert.equal(isWithinMakatiServiceBbox({ latitude: 14.5557, longitude: 121.0353 }), true);
+  assert.equal(isWithinMakatiServiceBbox({ latitude: 14.4, longitude: 120.85 }), true);
+  assert.equal(isWithinMakatiServiceBbox({ latitude: 14.75, longitude: 121.15 }), true);
+  assert.equal(isWithinMakatiServiceBbox({ latitude: 14.3999, longitude: 121.03 }), false);
+  assert.equal(isWithinMakatiServiceBbox({ latitude: 14.7501, longitude: 121.03 }), false);
+  assert.equal(isWithinMakatiServiceBbox({ latitude: 14.55, longitude: 120.8499 }), false);
+  assert.equal(isWithinMakatiServiceBbox({ latitude: 14.55, longitude: 121.1501 }), false);
+  assert.equal(isWithinMakatiServiceBbox({ latitude: Number.NaN, longitude: 121.03 }), false);
+
+  // buildGoogleMapsWalkUrl (without and with origin)
+  const dest: GeoPoint = { latitude: 14.5655123, longitude: 121.0266789 };
+  const origin: GeoPoint = { latitude: 14.5557, longitude: 121.0353 };
+  assert.equal(
+    buildGoogleMapsWalkUrl(dest),
+    'https://www.google.com/maps/dir/?api=1&destination=14.565512,121.026679&travelmode=walking',
+  );
+  assert.equal(
+    buildGoogleMapsWalkUrl(dest, null),
+    'https://www.google.com/maps/dir/?api=1&destination=14.565512,121.026679&travelmode=walking',
+  );
+  assert.equal(
+    buildGoogleMapsWalkUrl(dest, origin),
+    'https://www.google.com/maps/dir/?api=1&destination=14.565512,121.026679&travelmode=walking&origin=14.555700,121.035300',
+  );
+  assert.equal(
+    buildGoogleMapsWalkUrl(dest, { latitude: Number.NaN, longitude: 121.03 }),
+    'https://www.google.com/maps/dir/?api=1&destination=14.565512,121.026679&travelmode=walking',
+  );
+
+  // parseWalkingRouteCoords ([lng, lat] & {latitude, longitude}, rejecting out-of-range/NaN)
+  assert.deepEqual(parseWalkingRouteCoords(null), []);
+  assert.deepEqual(parseWalkingRouteCoords('invalid'), []);
+  const parsed = parseWalkingRouteCoords([
+    [121.0353, 14.5557],
+    ['121.0309', '14.5604'],
+    { latitude: 14.5629, longitude: 121.0223 },
+    { latitude: '14.5655', longitude: '121.0266' },
+    [181, 14.55], // out-of-range lng
+    [121.03, 91], // out-of-range lat
+    [121.03, -91], // out-of-range lat
+    [-181, 14.55], // out-of-range lng
+    [Number.NaN, 14.55],
+    [121.03, 'not-a-number'],
+    ['', 14.55],
+    [121.03], // too short
+    { latitude: 95, longitude: 121.03 },
+    { latitude: 14.55, longitude: Number.POSITIVE_INFINITY },
+    { latitude: null, longitude: 121.03 },
+    null,
+  ]);
+  assert.deepEqual(parsed, [
+    { latitude: 14.5557, longitude: 121.0353 },
+    { latitude: 14.5604, longitude: 121.0309 },
+    { latitude: 14.5629, longitude: 121.0223 },
+    { latitude: 14.5655, longitude: 121.0266 },
+  ]);
+});
+
+test('fareCheckout clamps passenger counts, rounds multi-rider totals, filters bills, and clears ineligible tendered bills', () => {
+  assert.deepEqual(PH_CASH_BILLS, [20, 50, 100, 200, 500]);
+
+  assert.equal(clampPassengerCount(0), 1);
+  assert.equal(clampPassengerCount(-3), 1);
+  assert.equal(clampPassengerCount(1), 1);
+  assert.equal(clampPassengerCount(3.6), 4);
+  assert.equal(clampPassengerCount(15), 10);
+  assert.equal(clampPassengerCount(Number.NaN), 1);
+
+  // 1x regular 5 km (₱19.50) with ₱20 bill
+  const oneX = computeFareCheckout(19.5, 1, 20);
+  assert.deepEqual(oneX, {
+    passengerCount: 1,
+    unitFare: 19.5,
+    totalFare: 19.5,
+    eligibleBills: [20, 50, 100, 200, 500],
+    tenderedBill: 20,
+    changeAmount: 0.5,
+  });
+
+  // 2x regular 5 km (₱39.00) with ineligible ₱20 bill cleared
+  const twoXIneligible = computeFareCheckout(19.5, 2, 20);
+  assert.deepEqual(twoXIneligible, {
+    passengerCount: 2,
+    unitFare: 19.5,
+    totalFare: 39,
+    eligibleBills: [50, 100, 200, 500],
+    tenderedBill: null,
+    changeAmount: null,
+  });
+
+  // 3x fractional cent rounding (₱17.333 * 3 -> unit 17.33 -> total 51.99)
+  const threeX = computeFareCheckout(17.333, 3, 100);
+  assert.deepEqual(threeX, {
+    passengerCount: 3,
+    unitFare: 17.33,
+    totalFare: 51.99,
+    eligibleBills: [100, 200, 500],
+    tenderedBill: 100,
+    changeAmount: 48.01,
+  });
+
+  // 3x discounted 5 km (₱15.50 * 3 = ₱46.50) with ₱50 bill
+  const threeXDisc = computeFareCheckout(15.5, 3, 50);
+  assert.deepEqual(threeXDisc, {
+    passengerCount: 3,
+    unitFare: 15.5,
+    totalFare: 46.5,
+    eligibleBills: [50, 100, 200, 500],
+    tenderedBill: 50,
+    changeAmount: 3.5,
+  });
+
+  // Exact tender yields 0 change; huge total clears all bills
+  const exact = computeFareCheckout(17, 2, 100);
+  assert.equal(exact.changeAmount, 66);
+  const exactBill = computeFareCheckout(25, 2, 50);
+  assert.equal(exactBill.changeAmount, 0);
+  const overMax = computeFareCheckout(60, 10, 500);
+  assert.deepEqual(overMax.eligibleBills, []);
+  assert.equal(overMax.tenderedBill, null);
+  assert.equal(overMax.changeAmount, null);
+});
+
+test('buildLocalHeroBotReply supports custom multi-route metadata and stays <=3 lines / <=48 chars per line across branches', () => {
+  const customRoute: RouteRecord = {
+    id: '22222222-2222-2222-2222-222222222222',
+    name: 'Route 2: Ayala CBD Loop',
+    operating_hours: '6:00 AM – 10:00 PM',
+    coordinates: [],
+  };
+  const customStops: StopRecord[] = [
+    { id: 'r2-s1', route_id: customRoute.id, name: 'One Ayala Terminal', latitude: 14.551, longitude: 121.028, sequence_order: 1, geofence_radius_meters: 45 },
+    { id: 'r2-s2', route_id: customRoute.id, name: 'Greenbelt 5 / Legazpi', latitude: 14.553, longitude: 121.02, sequence_order: 2, geofence_radius_meters: 45 },
+  ];
+  const line: GeoPoint[] = [
+    { latitude: 14.551, longitude: 121.028 },
+    { latitude: 14.553, longitude: 121.02 },
+  ];
+  const weather = buildMakatiWeatherSnapshot({
+    main: { temp: 28, feels_like: 30, humidity: 70 },
+    weather: [{ id: 800, main: 'Clear' }],
+    wind: { speed: 2 },
+  });
+
+  // Custom route label & operating hours used instead of Route 1
+  for (const lang of ['en', 'fil'] as const) {
+    const liveZero = buildLocalHeroBotReply({
+      question: lang === 'en' ? 'Any live e-jeeps?' : 'May live jeep ba?',
+      lang, stops: customStops, vehicles: [], fareMatrix: null, routeCoords: line, gps: null, weather, route: customRoute,
+    });
+    assert.ok(liveZero.includes('Route 2'), `Expected Route 2 in live=0 (${lang}): ${liveZero}`);
+    assert.ok(liveZero.includes('6:00 AM – 10:00 PM'), `Expected custom hours in live=0 (${lang}): ${liveZero}`);
+    assert.ok(!liveZero.includes('Route 1'));
+    assert.ok(!liveZero.includes(ROUTE1_OPERATING_HOURS));
+
+    const hoursReply = buildLocalHeroBotReply({
+      question: lang === 'en' ? 'What are the operating hours?' : 'Anong oras bukas?',
+      lang, stops: customStops, vehicles: [], fareMatrix: null, routeCoords: line, gps: null, weather, route: customRoute,
+    });
+    assert.ok(hoursReply.includes('Route 2'));
+    assert.ok(hoursReply.includes('6:00 AM – 10:00 PM'));
+    assert.ok(!hoursReply.includes('Route 1'));
+
+    const defaultReply = buildLocalHeroBotReply({
+      question: lang === 'en' ? 'hello there' : 'kumusta po',
+      lang, stops: customStops, vehicles: [], fareMatrix: null, routeCoords: line, gps: null, weather, route: customRoute,
+    });
+    assert.ok(defaultReply.includes('Route 2'));
+    assert.ok(defaultReply.includes('6:00 AM – 10:00 PM'));
+    assert.ok(!defaultReply.includes('Route 1'));
+
+    const weatherReply = buildLocalHeroBotReply({
+      question: lang === 'en' ? 'weather right now?' : 'panahon ngayon?',
+      lang, stops: customStops, vehicles: [], fareMatrix: null, routeCoords: line, gps: null, weather, route: customRoute,
+    });
+    assert.ok(weatherReply.includes('Route 2'));
+    assert.ok(!weatherReply.includes('Route 1'));
+
+    const stopsReply = buildLocalHeroBotReply({
+      question: lang === 'en' ? 'official stops list?' : 'mga sakayan?',
+      lang, stops: customStops, vehicles: [], fareMatrix: null, routeCoords: line, gps: null, weather, route: customRoute,
+    });
+    assert.ok(stopsReply.includes('Route 2'));
+    assert.ok(!stopsReply.includes('Route 1'));
+  }
+
+  // Conciseness contract across all common branches in EN & FIL (<= 3 lines, <= 48 chars/line)
+  const cases: Array<{ label: string; qEn: string; qFil: string }> = [
+    { label: 'sos', qEn: 'emergency hotline please', qFil: 'saklolo emergency' },
+    { label: 'account', qEn: 'reset my account password', qFil: 'driver portal login' },
+    { label: 'weather', qEn: 'weather today?', qFil: 'panahon ngayon?' },
+    { label: 'live=0', qEn: 'where are live e-jeeps?', qFil: 'nasaan ang live jeep?' },
+    { label: 'general fare', qEn: 'general fare matrix?', qFil: 'magkano pamasahe?' },
+    { label: 'walk & save', qEn: 'how does walk & save work?', qFil: 'paano tipid lakad?' },
+    { label: 'stops', qEn: 'where are official stops?', qFil: 'mga official stops?' },
+    { label: 'hours', qEn: 'operating hours?', qFil: 'anong oras bukas?' },
+    { label: 'default', qEn: 'hi', qFil: 'kamusta' },
+  ];
+  for (const c of cases) {
+    for (const [lang, question] of [['en', c.qEn], ['fil', c.qFil]] as const) {
+      const reply = buildLocalHeroBotReply({
+        question, lang, stops: customStops, vehicles: [], fareMatrix: null, routeCoords: line, gps: null, weather, route: customRoute,
+      });
+      const lines = reply.split('\n');
+      assert.ok(lines.length <= 3, `[${c.label}/${lang}] expected <=3 lines, got ${lines.length}: ${reply}`);
+      for (const l of lines) {
+        assert.ok(l.length <= 48, `[${c.label}/${lang}] line too long (${l.length} > 48): "${l}"`);
+      }
+    }
+  }
+});

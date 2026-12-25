@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Megaphone, Send, X } from 'lucide-react';
 import { supabase } from '../core/supabase';
 import { useI18n } from '../core/i18n';
+import { shortRouteLabel } from '../core/routeVisuals';
 import type { RouteRecord } from '../core/types';
 import { ROUTE1_OUTBOUND_ID, type ServiceNoticeRow } from './supervisorConstants';
 import { Badge, Button, errorText, inputClass } from './ui';
@@ -13,12 +14,19 @@ interface ServiceNoticeBarProps {
 export function ServiceNoticeBar({ routes }: ServiceNoticeBarProps) {
   const { t } = useI18n();
   const [noticeType, setNoticeType] = useState<'delay' | 'detour' | 'closure'>('delay');
+  const [targetRouteId, setTargetRouteId] = useState<'all' | string>('all');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [durationMinutes, setDurationMinutes] = useState(60);
   const [notices, setNotices] = useState<ServiceNoticeRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
+
+  useEffect(() => {
+    if (targetRouteId !== 'all' && !routes.some((r) => r.id === targetRouteId)) {
+      setTargetRouteId('all');
+    }
+  }, [routes, targetRouteId]);
 
   const loadActiveNotices = useCallback(async () => {
     const { data } = await supabase
@@ -47,7 +55,12 @@ export function ServiceNoticeBar({ routes }: ServiceNoticeBarProps) {
     }
     setBusy(true);
     setFeedback(null);
-    const routeId = routes[0]?.id ?? ROUTE1_OUTBOUND_ID;
+    const routeId =
+      routes.length > 1
+        ? targetRouteId === 'all' || !routes.some((r) => r.id === targetRouteId)
+          ? null
+          : targetRouteId
+        : (routes[0]?.id ?? ROUTE1_OUTBOUND_ID);
     try {
       const rpcRes = await supabase.rpc('supervisor_publish_service_notice', {
         p_route_id: routeId,
@@ -90,9 +103,14 @@ export function ServiceNoticeBar({ routes }: ServiceNoticeBarProps) {
   };
 
   const typeTone = { delay: 'amber', detour: 'blue', closure: 'red' } as const;
+  const noticeRouteLabel = (routeId: string | null) => {
+    if (routeId === null) return t('All', 'Lahat');
+    const match = routes.find((r) => r.id === routeId);
+    return match ? shortRouteLabel(match.name) : t('Route', 'Ruta');
+  };
 
   return (
-    <div className="apple-glass rounded-2xl border border-[#0A2540]/12 bg-white/88 p-3 shadow-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/88 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+    <div className="apple-glass min-w-0 rounded-2xl border border-[#0A2540]/12 bg-white/88 p-3 shadow-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] backdrop-blur-xl dark:border-[#1E3A5F] dark:bg-[#0C1D36]/88 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
       <form onSubmit={handleBroadcast} className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#0A2540] dark:text-[#FACC15]">
           <Megaphone className="h-4 w-4" />
@@ -108,6 +126,21 @@ export function ServiceNoticeBar({ routes }: ServiceNoticeBarProps) {
           <option value="detour">{t('Detour', 'Detour')}</option>
           <option value="closure">{t('Closure', 'Sarado')}</option>
         </select>
+        {routes.length > 1 && (
+          <select
+            aria-label={t('Target route', 'Ruta')}
+            value={targetRouteId}
+            onChange={e => setTargetRouteId(e.target.value)}
+            className="min-h-10 max-w-[180px] rounded-xl border border-[#0A2540]/15 bg-white px-2.5 text-xs font-semibold text-[#0A2540] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100"
+          >
+            <option value="all">{t('All Routes', 'Lahat ng Ruta')}</option>
+            {routes.map(r => (
+              <option key={r.id} value={r.id}>
+                {shortRouteLabel(r.name)}
+              </option>
+            ))}
+          </select>
+        )}
         <input
           aria-label={t('Notice title', 'Pamagat ng abiso')}
           value={title}
@@ -152,15 +185,18 @@ export function ServiceNoticeBar({ routes }: ServiceNoticeBarProps) {
           {notices.map(n => (
             <span
               key={n.id}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC] py-1 pr-1 pl-2.5 text-xs text-[#0A2540] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100"
+              className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-xl border border-[#0A2540]/12 bg-[#F4F7FC] py-1 pr-1 pl-2.5 text-xs text-[#0A2540] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100"
             >
               <Badge tone={typeTone[n.notice_type]}>{n.notice_type}</Badge>
-              <span className="max-w-[200px] truncate font-semibold">{n.title}</span>
+              <span className="max-w-[110px] shrink-0 truncate rounded-md bg-white/80 px-1.5 py-0.5 text-[10px] font-bold text-[#0A2540]/75 dark:bg-[#0C1D36] dark:text-blue-200/80">
+                {noticeRouteLabel(n.route_id)}
+              </span>
+              <span className="min-w-0 max-w-[160px] truncate font-semibold sm:max-w-[200px]">{n.title}</span>
               <button
                 type="button"
                 aria-label={t('Cancel notice', 'Kanselahin ang abiso')}
                 onClick={() => void handleCancel(n.id)}
-                className="apple-press inline-flex h-10 w-10 touch-manipulation items-center justify-center rounded-lg text-slate-400 transition-transform duration-100 hover:bg-[#EBF2FF] hover:text-red-600 active:scale-[0.95] dark:hover:bg-[#102647]"
+                className="apple-press inline-flex h-10 w-10 shrink-0 touch-manipulation items-center justify-center rounded-lg text-slate-400 transition-transform duration-100 hover:bg-[#EBF2FF] hover:text-red-600 active:scale-[0.95] dark:hover:bg-[#102647]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

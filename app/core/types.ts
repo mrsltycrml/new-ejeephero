@@ -87,6 +87,16 @@ export interface LiveVehicle extends GeoPoint {
   shift_started_at?: string | null;
 }
 
+export interface StaleActiveShift {
+  id: string;
+  route_id: string;
+  body_number: string;
+  plate_number: string;
+  driver_id: string | null;
+  driver_name: string | null;
+  shift_started_at: string | null;
+}
+
 export type SpeedState = 'stopped' | 'cruising' | 'caution' | 'overspeed';
 
 export type SignalFreshness = 'live' | 'weak' | 'stale';

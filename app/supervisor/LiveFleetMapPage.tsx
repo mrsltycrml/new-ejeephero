@@ -5,6 +5,7 @@ import {
   LocateFixed,
   Maximize2,
   Play,
+  PowerOff,
   Radio,
   Route,
   Search,
@@ -24,6 +25,7 @@ import type {
   GeoPoint,
   IncidentRecord,
   RouteRecord,
+  StaleActiveShift,
   StopRecord,
   TrackedVehicleTelemetry,
 } from '../core/types';
@@ -44,6 +46,7 @@ interface LiveFleetMapPageProps {
   routes: RouteRecord[];
   stops: StopRecord[];
   vehicles: TrackedVehicleTelemetry[];
+  staleShifts?: StaleActiveShift[];
   incidents: IncidentRecord[];
   weather?: MakatiWeatherSnapshot | null;
   focusIncident?: { incident: IncidentRecord; seq: number } | null;
@@ -89,6 +92,7 @@ export function LiveFleetMapPage({
   routes,
   stops,
   vehicles,
+  staleShifts = [],
   incidents,
   weather,
   focusIncident,
@@ -106,6 +110,7 @@ export function LiveFleetMapPage({
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState<RosterFilter>('all');
   const [endingShift, setEndingShift] = useState(false);
+  const [endingStaleId, setEndingStaleId] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
 
   const pendingDeepLinkRef = useRef<string | null>(
@@ -130,6 +135,10 @@ export function LiveFleetMapPage({
   const visibleLiveVehicles = useMemo(
     () => (selectedRouteId === 'all' ? vehicles : vehicles.filter((v) => v.route_id === selectedRouteId)),
     [vehicles, selectedRouteId],
+  );
+  const visibleStaleShifts = useMemo(
+    () => (selectedRouteId === 'all' ? staleShifts : staleShifts.filter((s) => s.route_id === selectedRouteId)),
+    [staleShifts, selectedRouteId],
   );
 
   // Convert active route coordinates to GeoPoint[] for local demo preview.
@@ -292,6 +301,27 @@ export function LiveFleetMapPage({
     }
   };
 
+  const handleForceEndStaleShift = async (shift: StaleActiveShift) => {
+    setEndingStaleId(shift.id);
+    setActionMsg(null);
+    try {
+      const { error } = await supabase.rpc('admin_force_end_shift', {
+        target_vehicle_id: shift.id,
+      });
+      if (error) throw error;
+      setSelectedId((curr) => (curr === shift.id ? null : curr));
+      setFollowId((curr) => (curr === shift.id ? null : curr));
+      setActionMsg(
+        t(`Ended shift for ${shift.body_number}.`, `Tinapos ang shift ng ${shift.body_number}.`),
+      );
+      onRefresh();
+    } catch (err) {
+      setActionMsg(errorText(err, t('Unable to end shift.', 'Hindi matapos ang shift.')));
+    } finally {
+      setEndingStaleId(null);
+    }
+  };
+
   const filterChips: Array<{ id: RosterFilter; label: string }> = [
     { id: 'all', label: t('All', 'Lahat') },
     { id: 'moving', label: t('Moving', 'Andar') },
@@ -386,6 +416,52 @@ export function LiveFleetMapPage({
               </button>
             );
           })}
+        </div>
+      )}
+
+      {visibleStaleShifts.length > 0 && (
+        <div
+          role="region"
+          aria-label={t('Idle shifts', 'Mga idle shift')}
+          className="apple-glass flex min-w-0 flex-wrap items-center gap-2 rounded-2xl border border-amber-400/50 bg-amber-50/90 px-3 py-2 text-xs text-[#0A2540] shadow-sm backdrop-blur-xl dark:border-[#FACC15]/40 dark:bg-[#0C1D36]/92 dark:text-slate-100"
+        >
+          <span className="inline-flex shrink-0 items-center gap-1.5 font-bold text-amber-900 dark:text-[#FACC15]">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="tabular-nums">
+              {visibleStaleShifts.length} {t('idle shift', 'idle shift')}
+              {visibleStaleShifts.length === 1 ? '' : 's'}
+            </span>
+          </span>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            {visibleStaleShifts.map((shift) => {
+              const isEnding = endingStaleId === shift.id;
+              return (
+                <span
+                  key={shift.id}
+                  className="inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-xl border border-[#0A2540]/15 bg-white py-1 pr-1 pl-2.5 text-xs shadow-2xs dark:border-[#1E3A5F] dark:bg-[#081529]"
+                >
+                  <span className="truncate font-bold text-[#0A2540] dark:text-slate-100">
+                    {shift.body_number}
+                  </span>
+                  {shift.driver_name && (
+                    <span className="hidden max-w-[140px] truncate text-[11px] font-medium text-slate-500 sm:inline dark:text-blue-200/75">
+                      {shift.driver_name}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    disabled={isEnding}
+                    aria-label={t(`End shift for ${shift.body_number}`, `Tapusin ang shift ng ${shift.body_number}`)}
+                    onClick={() => void handleForceEndStaleShift(shift)}
+                    className="apple-press inline-flex min-h-10 shrink-0 touch-manipulation items-center gap-1 rounded-lg bg-[#0A2540] px-2.5 text-[11px] font-bold text-white transition-transform duration-100 hover:bg-[#103466] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
+                  >
+                    <PowerOff className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{isEnding ? t('Ending…', 'Ending…') : t('End Shift', 'End Shift')}</span>
+                  </button>
+                </span>
+              );
+            })}
+          </div>
         </div>
       )}
 

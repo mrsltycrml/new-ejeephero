@@ -9,6 +9,7 @@ import type {
 } from '../core/types.ts';
 import type { MakatiWeatherSnapshot } from '../core/weatherAdvisory.ts';
 import { describeCorridorLocation } from '../core/liveTracking.ts';
+import { shortRouteLabel } from '../core/routeVisuals.ts';
 import {
   MAKATI_HOTLINES,
   SEPT_2026_FALLBACK_BRACKETS,
@@ -202,6 +203,12 @@ export function inferHeroBotActions(text: string): HeroBotAction[] {
   return [];
 }
 
+function compactStopName(name: string, maxLen = 18): string {
+  const first = name.split('/')[0].trim().replace(/\s+/g, ' ');
+  if (first.length <= maxLen) return first;
+  return `${first.slice(0, maxLen - 1).trimEnd()}…`;
+}
+
 export function buildLocalHeroBotReply(params: {
   question: string;
   lang: LangCode;
@@ -211,11 +218,14 @@ export function buildLocalHeroBotReply(params: {
   routeCoords: GeoPoint[];
   gps: GpsFix | null;
   weather?: MakatiWeatherSnapshot | null;
+  route?: RouteRecord | null;
 }): string {
-  const { question, lang, stops, vehicles, fareMatrix, routeCoords, gps, weather } = params;
+  const { question, lang, stops, vehicles, fareMatrix, routeCoords, gps, weather, route } = params;
   const q = question.toLowerCase();
   const isFil = lang === 'fil';
   const stopPool = stops.length ? stops : ROUTE1_FALLBACK_STOPS;
+  const routeLabel = route?.name ? shortRouteLabel(route.name) : 'Route 1';
+  const routeHours = route?.operating_hours || ROUTE1_OPERATING_HOURS;
 
   // 1. SOS / Emergency hotlines
   if (/sos|emergency|accident|aksidente|hotline|tulong|police|pulis|ambulance|ambulansya|rescue|fire|911/.test(q)) {
@@ -223,8 +233,8 @@ export function buildLocalHeroBotReply(params: {
     const police = MAKATI_HOTLINES.find((h) => h.id === 'makati-police')?.number ?? '(02) 8899-9014';
     const osmak = MAKATI_HOTLINES.find((h) => h.id === 'osmak')?.number ?? '(02) 8882-6316';
     return isFil
-      ? `Pindutin ang pulang SOS (kanang itaas) para sa 5s alerto + SMS.\n• 911 · Makati Cmd: ${cmd}\n• Police: ${police} · OsMak: ${osmak}`
-      : `Tap red SOS (top-right) for a 5s Ops alert + SMS.\n• 911 · Makati Cmd: ${cmd}\n• Police: ${police} · OsMak: ${osmak}`;
+      ? `Pulang SOS (taas): 5s alerto + SMS\n• 911 · Cmd ${cmd}\n• Police ${police} · OsMak ${osmak}`
+      : `Red SOS (top-right): 5s alert + SMS\n• 911 · Cmd ${cmd}\n• Police ${police} · OsMak ${osmak}`;
   }
 
   // 2. Account & Driver / Supervisor portal help
@@ -233,29 +243,46 @@ export function buildLocalHeroBotReply(params: {
     /\b(supervisor\s*(?:approval|portal|ops)|driver\s*(?:portal|account|login|approval|signup|sign\s*up|register|apply))\b/.test(q)
   ) {
     return isFil
-      ? 'Account at Portal:\n• Commuter/Driver: /login (reset, pangalan, delete)\n• Driver shift: /driver (kailangan ng supervisor approval)'
-      : 'Account & Portals:\n• Commuter/Driver: /login (reset, name, delete)\n• Driver shift: /driver (supervisor approval required)';
+      ? 'Account at Portal:\n• /login — reset, profile, delete\n• /driver — kailangan supervisor approval'
+      : 'Accounts & Portals:\n• /login — reset, profile, delete\n• /driver — supervisor approval needed';
   }
 
   // 3. Live Makati weather & commute tips
   if (/weather|rain|ulan|panahon|init|heat|storm|bagyo|temp|humid/.test(q)) {
     if (!weather) {
       return isFil
-        ? 'Hindi pa ma-load ang weather sa Makati ngayon.\nMagdala ng payong at maghintay sa may silong na sakayan.'
-        : 'Live Makati weather unavailable right now.\nWait at covered official e-Sakay stops if raining.';
+        ? 'Walang weather sa Makati ngayon.\nMaghintay sa may silong na stop.'
+        : 'Makati weather unavailable now.\nWait at covered official stops.';
     }
-    const tip = isFil ? weather.commuterTipFil : weather.commuterTipEn;
+    const temp = Math.round(weather.tempC);
+    const feels = Math.round(weather.feelsLikeC);
+    const tip =
+      weather.severity === 'storm'
+        ? isFil
+          ? 'Sumilong sa sakayan; may antala.'
+          : 'Wait at covered stops; delays.'
+        : weather.severity === 'rain'
+          ? isFil
+            ? 'Magdala ng payong; sumilong.'
+            : 'Bring umbrella; covered stops.'
+          : weather.severity === 'heat'
+            ? isFil
+              ? 'Mainit — uminom ng tubig.'
+              : 'High heat — hydrate in shade.'
+            : isFil
+              ? `Maayos ang biyahe sa ${routeLabel}.`
+              : `Good conditions on ${routeLabel}.`;
     return isFil
-      ? `Makati: ${Math.round(weather.tempC)}°C · ${weather.conditionLabel} (parang ${Math.round(weather.feelsLikeC)}°C, ${weather.humidityPct}% RH)\n${tip}`
-      : `Makati: ${Math.round(weather.tempC)}°C · ${weather.conditionLabel} (feels ${Math.round(weather.feelsLikeC)}°C, ${weather.humidityPct}% RH)\n${tip}`;
+      ? `Makati: ${temp}°C · ${weather.conditionLabel}\nParang ${feels}°C · ${weather.humidityPct}% RH\n${tip}`
+      : `Makati: ${temp}°C · ${weather.conditionLabel}\nFeels ${feels}°C · ${weather.humidityPct}% RH\n${tip}`;
   }
 
   // 4. Live driver location, speed, open seats & ETA
   if (/where|nasaan|speed|bilis|fast|seat|bakante|puno|full|occup|eta|next|kailan|darating|live|jeep|bus|unit/.test(q)) {
     if (!vehicles.length) {
       return isFil
-        ? `Walang live e-jeep sa Route 1 ngayon.\nOras: ${ROUTE1_OPERATING_HOURS}.`
-        : `0 live e-jeeps on Route 1 right now.\nHours: ${ROUTE1_OPERATING_HOURS}.`;
+        ? `0 live sa ${routeLabel}\nOras: ${routeHours}`
+        : `0 live on ${routeLabel}\nHours: ${routeHours}`;
     }
     const targetStop = gps
       ? [...stopPool].sort((a, b) => haversineMeters(gps, a) - haversineMeters(gps, b))[0]
@@ -269,16 +296,16 @@ export function buildLocalHeroBotReply(params: {
       }))
       .sort((a, b) => (a.mins ?? 999) - (b.mins ?? 999));
 
-    const unitLines = details.slice(0, 2).map(({ v, mins, loc, seats }) => {
+    const unitLines = details.slice(0, 2).map(({ v, mins, seats }) => {
+      const body = compactStopName(v.body_number || 'e-Jeep', 12);
       const spd = Math.round(v.speed ?? 0);
-      const etaTxt = mins != null ? `~${mins}m` : (isFil ? 'live' : 'live');
+      const etaTxt = mins != null ? `~${mins}m` : 'live';
       const seatTxt = seats === 0 ? (isFil ? 'puno' : 'full') : `${seats} ${isFil ? 'bakante' : 'open'}`;
-      return `• ${v.body_number} · ${spd} km/h · ${seatTxt} · ${loc.placeLabel} (${etaTxt})`;
+      return `• ${body} · ${spd} km/h · ${seatTxt} (${etaTxt})`;
     });
     const extraSuffix = details.length > 2 ? ` (+${details.length - 2})` : '';
-    const header = isFil
-      ? `${vehicles.length} live → ${targetStop.name}${extraSuffix}`
-      : `${vehicles.length} live → ${targetStop.name}${extraSuffix}`;
+    const shortStop = compactStopName(targetStop.name, 16);
+    const header = `${vehicles.length} live → ${shortStop}${extraSuffix}`;
     return [header, ...unitLines].join('\n');
   }
 
@@ -306,16 +333,17 @@ export function buildLocalHeroBotReply(params: {
         fareMatrix ?? undefined,
         600,
       );
+      const fromShort = compactStopName(origin.name, 16);
+      const toShort = compactStopName(dest.name, 16);
+      const altShort = walkTip ? compactStopName(walkTip.alternateStop.name, 14) : '';
       const line3 = walkTip
         ? isFil
-          ? `Tipid: lakad ~${Math.round(walkTip.walkMeters)} m via ${walkTip.alternateStop.name} (−${formatPhp(walkTip.pesoSaved)})`
-          : `Walk ~${Math.round(walkTip.walkMeters)} m via ${walkTip.alternateStop.name} · Save ${formatPhp(walkTip.pesoSaved)}`
+          ? `Tipid: ~${Math.round(walkTip.walkMeters)}m ${altShort} (−${formatPhp(walkTip.pesoSaved)})`
+          : `Walk ~${Math.round(walkTip.walkMeters)}m via ${altShort} (−${formatPhp(walkTip.pesoSaved)})`
         : isFil
-          ? 'Cash onboard · Valid ID para sa 20% discount'
-          : 'Cash onboard · Valid ID for 20% discount';
-      return isFil
-        ? `${origin.name} → ${dest.name} (${distKm.toFixed(2)} km)\n• ${formatPhp(reg.payable)} Regular · ${formatPhp(disc.payable)} Student/Senior/PWD\n${line3}`
-        : `${origin.name} → ${dest.name} (${distKm.toFixed(2)} km)\n• ${formatPhp(reg.payable)} Regular · ${formatPhp(disc.payable)} Student/Senior/PWD\n${line3}`;
+          ? 'Cash onboard · ID para 20% off'
+          : 'Cash onboard · ID for 20% off';
+      return `${fromShort} → ${toShort} (${distKm.toFixed(2)} km)\n• ${formatPhp(reg.payable)} Reg · ${formatPhp(disc.payable)} Disc\n${line3}`;
     }
 
     const quote = calculateLtfrbFare(
@@ -326,16 +354,14 @@ export function buildLocalHeroBotReply(params: {
     const reg = calculateLtfrbFare(ROUTE1_DEFAULT_DISTANCE_KM, 'regular', fareMatrix ?? undefined);
     const disc = calculateLtfrbFare(ROUTE1_DEFAULT_DISTANCE_KM, 'student', fareMatrix ?? undefined);
     const base = SEPT_2026_FALLBACK_BRACKETS[0];
-    return isFil
-      ? `LTFRB pamasahe (${quote.effectiveFrom}):\n• 1–4 km: ${formatPhp(base.regular)} Reg · ${formatPhp(base.discounted)} Disc\n• 5 km: ${formatPhp(reg.payable)} Reg · ${formatPhp(disc.payable)} Disc (ID required)`
-      : `LTFRB fares (${quote.effectiveFrom}):\n• 1–4 km: ${formatPhp(base.regular)} Reg · ${formatPhp(base.discounted)} Disc\n• 5 km: ${formatPhp(reg.payable)} Reg · ${formatPhp(disc.payable)} Disc (ID required)`;
+    return `LTFRB (${quote.effectiveFrom}):\n• 1–4 km: ${formatPhp(base.regular)} Reg · ${formatPhp(base.discounted)} Disc\n• 5 km: ${formatPhp(reg.payable)} Reg · ${formatPhp(disc.payable)} Disc`;
   }
 
   // 6. Walk & Save explanation
   if (/walk|save|tipid|lakad|saver/.test(q)) {
     return isFil
-      ? 'Walk & Save: sinusuri ang opisyal na stops ≤600 m.\nMaikling lakad = mas mababang 1-km LTFRB bracket.\nBuksan ang Fare tab para i-apply agad.'
-      : 'Walk & Save checks official stops within 600 m.\nA short walk can drop a 1-km LTFRB bracket.\nOpen Fare to apply savings in 1 tap.';
+      ? 'Walk & Save: stops ≤600 m.\nMaikling lakad = mas murang bracket.\nBuksan Fare tab para i-apply.'
+      : 'Walk & Save checks stops ≤600 m.\nShorter ride = lower 1-km bracket.\nOpen Fare tab to apply in 1 tap.';
   }
 
   // 7. Official stops & geofence
@@ -344,24 +370,23 @@ export function buildLocalHeroBotReply(params: {
       const sorted = [...stopPool].sort((a, b) => haversineMeters(gps, a) - haversineMeters(gps, b));
       const nearest = sorted[0];
       const dist = formatMeters(haversineMeters(gps, nearest));
+      const nearShort = compactStopName(nearest.name, 20);
       return isFil
-        ? `Pinakamalapit: ${nearest.name} (${dist})\nSumakay at bumaba sa opisyal na sakayan lang.`
-        : `Nearest stop: ${nearest.name} (${dist})\nBoard & alight at official e-Sakay stops only.`;
+        ? `Malapit: ${nearShort} (${dist})\nSumakay sa opisyal na stops lang.`
+        : `Nearest: ${nearShort} (${dist})\nBoard at official stops only.`;
     }
-    const names = stopPool.slice(0, 4).map((s) => s.name).join(', ');
+    const names = stopPool.slice(0, 2).map((s) => compactStopName(s.name, 14)).join(', ');
     return isFil
-      ? `Route 1 stops: ${names}${stopPool.length > 4 ? '…' : ''}\nI-on ang GPS sa Map para sa pinakamalapit.`
-      : `Route 1 stops: ${names}${stopPool.length > 4 ? '…' : ''}\nTurn on GPS on Map for nearest stop.`;
+      ? `${routeLabel}: ${names}${stopPool.length > 2 ? '…' : ''}\nI-on GPS sa Map para pinakamalapit.`
+      : `${routeLabel} stops: ${names}${stopPool.length > 2 ? '…' : ''}\nEnable GPS on Map for nearest.`;
   }
 
   // 8. Operating hours & route overview
   if (/hour|hours|open|close|schedule|oras|bukas|sara|route|ruta|biyahe/.test(q)) {
     return isFil
-      ? `Route 1: MRT Buendia ↔ Maysilo Circle\nOras: ${ROUTE1_OPERATING_HOURS}\nLive ngayon: ${vehicles.length} e-jeep.`
-      : `Route 1: MRT Buendia ↔ Maysilo Circle\nHours: ${ROUTE1_OPERATING_HOURS}\nLive now: ${vehicles.length} e-jeep${vehicles.length === 1 ? '' : 's'}.`;
+      ? `${routeLabel}\nOras: ${routeHours}\nLive: ${vehicles.length} e-jeep.`
+      : `${routeLabel}\nHours: ${routeHours}\nLive: ${vehicles.length} e-jeep${vehicles.length === 1 ? '' : 's'}.`;
   }
 
-  return isFil
-    ? `Route 1 · ${ROUTE1_OPERATING_HOURS}\n• 1–4 km: ${formatPhp(17)} Reg · ${formatPhp(13.5)} Disc\n• 5 km: ${formatPhp(19.5)} Reg · ${formatPhp(15.5)} Disc`
-    : `Route 1 · ${ROUTE1_OPERATING_HOURS}\n• 1–4 km: ${formatPhp(17)} Reg · ${formatPhp(13.5)} Disc\n• 5 km: ${formatPhp(19.5)} Reg · ${formatPhp(15.5)} Disc`;
+  return `${routeLabel} · ${routeHours}\n• 1–4 km: ${formatPhp(17)} Reg · ${formatPhp(13.5)} Disc\n• 5 km: ${formatPhp(19.5)} Reg · ${formatPhp(15.5)} Disc`;
 }

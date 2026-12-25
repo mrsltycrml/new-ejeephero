@@ -50,6 +50,7 @@ export function RoutesStopsPage({ routes, stops, onCatalogChanged }: RoutesStops
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('stops');
   const [mapMode, setMapMode] = useState<RouteEditorMode>('view');
   const [fitSignal, setFitSignal] = useState(0);
+  const [focusStopSignal, setFocusStopSignal] = useState(0);
   const [notice, setNotice] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -452,7 +453,7 @@ export function RoutesStopsPage({ routes, stops, onCatalogChanged }: RoutesStops
   const showLineActionBar = mapMode === 'draw_line' || lineDirty;
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       <PageHeader
         title={t('Routes & Stops', 'Mga Ruta at Stop')}
         actions={
@@ -471,7 +472,7 @@ export function RoutesStopsPage({ routes, stops, onCatalogChanged }: RoutesStops
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
       {/* Horizontal Route Selector Strip */}
-      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="no-scrollbar flex max-w-full items-center gap-2 overflow-x-auto pb-1">
         {routes.map((route) => {
           const active = route.id === selectedRoute?.id;
           const stopCount = stops.filter((s) => s.route_id === route.id).length;
@@ -613,7 +614,7 @@ export function RoutesStopsPage({ routes, stops, onCatalogChanged }: RoutesStops
       ) : (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_380px]">
           {/* Map Column */}
-          <div className="space-y-2.5">
+          <div className="min-w-0 space-y-2.5">
             <RouteEditorMapCanvas
               route={selectedRoute}
               stops={routeStops}
@@ -623,6 +624,7 @@ export function RoutesStopsPage({ routes, stops, onCatalogChanged }: RoutesStops
               pendingNewStop={pendingNewStop}
               pendingRadiusMeters={newStopRadius}
               fitSignal={fitSignal}
+              focusStopSignal={focusStopSignal}
               onModeChange={(nextMode) => {
                 setMapMode(nextMode);
                 if (nextMode === 'draw_line') setInspectorTab('line');
@@ -729,7 +731,7 @@ export function RoutesStopsPage({ routes, stops, onCatalogChanged }: RoutesStops
           </div>
 
           {/* Right Inspector Panel */}
-          <div className="apple-glass flex flex-col overflow-hidden rounded-2xl border border-[#0A2540]/12 dark:border-[#1E3A5F]">
+          <div className="apple-glass flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#0A2540]/12 dark:border-[#1E3A5F]">
             <div className="grid grid-cols-3 gap-1 border-b border-[#0A2540]/10 bg-[#F4F7FC]/70 p-1.5 dark:border-[#1E3A5F] dark:bg-[#081529]">
               {(
                 [
@@ -920,7 +922,12 @@ export function RoutesStopsPage({ routes, stops, onCatalogChanged }: RoutesStops
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setSelectedStopId(isSelected ? null : stop.id);
+                                  if (!isSelected) {
+                                    setSelectedStopId(stop.id);
+                                    setFocusStopSignal((n) => n + 1);
+                                  } else {
+                                    setSelectedStopId(null);
+                                  }
                                   setNewStopFormOpen(false);
                                 }}
                                 className="flex min-w-0 flex-1 items-center gap-2.5 text-left"

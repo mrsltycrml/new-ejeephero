@@ -120,6 +120,7 @@ export function SettingsDrawer({
                 <button
                   key={code}
                   type="button"
+                  data-lang-code={code}
                   aria-pressed={lang === code}
                   onClick={() => setLang(code)}
                   className={`apple-press min-h-11 rounded-lg px-3 text-sm font-bold ${
@@ -143,6 +144,8 @@ export function SettingsDrawer({
                 <button
                   key={value}
                   type="button"
+                  data-theme-mode={value}
+                  aria-label={value === 'auto' ? t('Auto theme', 'Auto na tema') : label}
                   aria-pressed={mode === value}
                   onClick={() => setMode(value)}
                   className={`apple-press flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold sm:text-sm ${

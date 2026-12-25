@@ -36,6 +36,7 @@ interface RouteEditorMapCanvasProps {
   pendingNewStop: GeoPoint | null;
   pendingRadiusMeters?: number;
   fitSignal: number;
+  focusStopSignal?: number;
   onModeChange: (mode: RouteEditorMode) => void;
   onSelectStop: (stopId: string) => void;
   onMapPickNewStop: (pt: GeoPoint) => void;
@@ -55,6 +56,7 @@ export function RouteEditorMapCanvas({
   pendingNewStop,
   pendingRadiusMeters = 45,
   fitSignal,
+  focusStopSignal = 0,
   onModeChange,
   onSelectStop,
   onMapPickNewStop,
@@ -478,6 +480,19 @@ export function RouteEditorMapCanvas({
       map.flyTo({ center: MAKATI_CENTER, zoom: 13.6, duration: 350 });
     }
   }, [route?.id, fitSignal]);
+
+  // Focus selected stop when chosen from the inspector list
+  useEffect(() => {
+    const map = mapRef.current;
+    if (focusStopSignal <= 0 || !selectedStopId || !map) return;
+    const stop = orderedStops.find((s) => s.id === selectedStopId);
+    if (!stop || !Number.isFinite(stop.latitude) || !Number.isFinite(stop.longitude)) return;
+    map.flyTo({
+      center: [stop.longitude, stop.latitude],
+      zoom: Math.max(map.getZoom(), 15.8),
+      duration: 450,
+    });
+  }, [focusStopSignal]);
 
   const modes: Array<{ id: RouteEditorMode; label: string; icon: typeof Eye }> = [
     { id: 'view', label: t('View', 'Tingnan'), icon: Eye },

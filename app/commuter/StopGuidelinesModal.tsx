@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, ShieldCheck, X } from 'lucide-react';
-import type { StopRecord } from '../core/types';
+import type { RouteRecord, StopRecord } from '../core/types';
 import { useI18n } from '../core/i18n';
 
 interface StopGuidelinesModalProps {
   open: boolean;
   onClose: () => void;
   stops: StopRecord[];
+  selectedRoute?: RouteRecord | null;
   onTriggerGeofenceGuide: () => void;
 }
 
@@ -14,6 +15,7 @@ export function StopGuidelinesModal({
   open,
   onClose,
   stops,
+  selectedRoute,
   onTriggerGeofenceGuide,
 }: StopGuidelinesModalProps) {
   const { t } = useI18n();
@@ -69,7 +71,7 @@ export function StopGuidelinesModal({
                 {t('Green Stops Only', 'Berdeng Sakayan Lang')}
               </p>
               <p className="text-xs text-emerald-800/80 dark:text-emerald-300/80">
-                MRT Buendia ↔ Maysilo
+                {selectedRoute?.name || 'MRT Buendia ↔ Maysilo'}
               </p>
             </div>
           </div>
@@ -89,7 +91,7 @@ export function StopGuidelinesModal({
           <div className="flex items-center justify-between rounded-2xl border border-[#0A2540]/12 bg-[#F4F7FC] px-3.5 py-2.5 text-xs font-semibold text-[#0A2540] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100">
             <span className="inline-flex items-center gap-1.5">
               <Clock className="h-4 w-4 text-[#0A2540] dark:text-[#FACC15]" aria-hidden="true" />
-              4 AM–12 AM
+              {selectedRoute?.operating_hours || '4 AM–12 AM'}
             </span>
             <span className="rounded-full bg-emerald-100 px-2 py-0.5 tabular-nums text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
               {stops.length} {t('stops', 'sakayan')}

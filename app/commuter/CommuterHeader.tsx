@@ -10,6 +10,7 @@ interface CommuterHeaderProps {
   weather?: MakatiWeatherSnapshot | null;
   onOpenSettings: () => void;
   onOpenSos: () => void;
+  onRefreshFleet?: () => void;
   floating?: boolean;
 }
 
@@ -19,6 +20,7 @@ export function CommuterHeader({
   weather,
   onOpenSettings,
   onOpenSos,
+  onRefreshFleet,
   floating = false,
 }: CommuterHeaderProps) {
   const { t } = useI18n();
@@ -64,6 +66,32 @@ export function CommuterHeader({
     ? 'apple-glass-thick border-white/80 dark:border-[#1E3A5F]'
     : 'apple-glass border-[#0A2540]/12 dark:border-[#1E3A5F]';
 
+  const livePillClass = `inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums sm:gap-1.5 sm:px-2 ${
+    hasLive
+      ? 'bg-emerald-100/95 text-emerald-800 dark:bg-emerald-950/90 dark:text-emerald-300'
+      : 'bg-[#EBF2FF] text-[#0A2540]/75 dark:bg-[#102647] dark:text-blue-200/80'
+  }`;
+
+  const livePillContent = (
+    <>
+      <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+        {hasLive ? (
+          <>
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+          </>
+        ) : (
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-[#0A2540]/35 dark:bg-blue-300/45" />
+        )}
+      </span>
+      <span>
+        {loadingFleet
+          ? t('Sync…', 'Sync…')
+          : `${liveCount}\u00A0${t('Live', 'Live')}`}
+      </span>
+    </>
+  );
+
   return (
     <header
       className={
@@ -86,30 +114,22 @@ export function CommuterHeader({
             <span className="apple-display whitespace-nowrap text-[13px] font-extrabold text-[#0A2540] sm:text-[14px] dark:text-white">
               e-Sakay
             </span>
-            <span
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums sm:gap-1.5 sm:px-2 ${
-                hasLive
-                  ? 'bg-emerald-100/95 text-emerald-800 dark:bg-emerald-950/90 dark:text-emerald-300'
-                  : 'bg-[#EBF2FF] text-[#0A2540]/75 dark:bg-[#102647] dark:text-blue-200/80'
-              }`}
-              aria-live="polite"
-            >
-              <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-                {hasLive ? (
-                  <>
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-                  </>
-                ) : (
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[#0A2540]/35 dark:bg-blue-300/45" />
-                )}
+            {onRefreshFleet ? (
+              <button
+                type="button"
+                onClick={onRefreshFleet}
+                aria-label={t('Refresh live fleet', 'I-refresh ang live fleet')}
+                className={livePillClass}
+                aria-live="polite"
+                style={{ userSelect: 'none' }}
+              >
+                {livePillContent}
+              </button>
+            ) : (
+              <span className={livePillClass} aria-live="polite">
+                {livePillContent}
               </span>
-              <span>
-                {loadingFleet
-                  ? t('Sync…', 'Sync…')
-                  : `${liveCount}\u00A0${t('Live', 'Live')}`}
-              </span>
-            </span>
+            )}
           </div>
 
           {weather && weatherMeta && (

@@ -6,6 +6,7 @@ import { formatWalkMeters } from './commuterHelpers';
 
 export interface ActiveServiceNotice {
   id: string;
+  route_id?: string | null;
   notice_type: string;
   title: string;
   body: string;

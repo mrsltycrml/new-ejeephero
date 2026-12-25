@@ -75,6 +75,7 @@ export function SupervisorApp() {
 
   const seenIncidentIdsRef = useRef<Set<string> | null>(null);
   const overspeedAlertCooldownRef = useRef<Map<string, number>>(new Map());
+  const lastCatalogVersionRef = useRef<string | null>(null);
   const soundEnabledRef = useRef(soundEnabled);
   soundEnabledRef.current = soundEnabled;
 
@@ -118,6 +119,18 @@ export function SupervisorApp() {
     setStops(catalog.stops);
     setFareMatrix(catalog.activeFareMatrix);
   }, []);
+
+  useEffect(() => {
+    if (!isAdmin || !fleetTracker.catalogVersion) return;
+    if (lastCatalogVersionRef.current === null) {
+      lastCatalogVersionRef.current = fleetTracker.catalogVersion;
+      return;
+    }
+    if (lastCatalogVersionRef.current !== fleetTracker.catalogVersion) {
+      lastCatalogVersionRef.current = fleetTracker.catalogVersion;
+      void loadCatalog();
+    }
+  }, [isAdmin, fleetTracker.catalogVersion, loadCatalog]);
 
   const opsInFlightRef = useRef(false);
   const opsPendingRef = useRef(false);
@@ -363,6 +376,7 @@ export function SupervisorApp() {
               routes={liveRoutes}
               stops={liveStops}
               vehicles={vehicles}
+              staleShifts={fleetTracker.staleShifts}
               incidents={incidents}
               weather={weather}
               focusIncident={focusIncident}

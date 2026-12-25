@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bot, Calculator, Check, Copy, Map as MapIcon, Phone, Send, ShieldAlert, Trash2, User } from 'lucide-react';
-import type { FareMatrixRecord, GeoPoint, GpsFix, LiveVehicle, StopRecord } from '../core/types';
+import type { FareMatrixRecord, GeoPoint, GpsFix, LiveVehicle, RouteRecord, StopRecord } from '../core/types';
 import type { MakatiWeatherSnapshot } from '../core/weatherAdvisory';
+import { shortRouteLabel } from '../core/routeVisuals';
 import { SUPABASE_ANON_KEY, SUPABASE_URL, supabase } from '../core/supabase';
 import { useI18n } from '../core/i18n';
 import {
@@ -32,6 +33,7 @@ export interface HeroBotTabProps {
   fareMatrix: FareMatrixRecord | null;
   gps: GpsFix | null;
   weather?: MakatiWeatherSnapshot | null;
+  selectedRoute?: RouteRecord | null;
   onOpenMap?: (stop?: StopRecord) => void;
   onOpenFare?: () => void;
   onOpenSos?: () => void;
@@ -148,6 +150,7 @@ export function HeroBotTab({
   fareMatrix,
   gps,
   weather,
+  selectedRoute,
   onOpenMap,
   onOpenFare,
   onOpenSos,
@@ -260,6 +263,7 @@ export function HeroBotTab({
         routeCoords,
         gps,
         weather,
+        route: selectedRoute,
       });
       setMessages((prev) => [
         ...prev,
@@ -291,6 +295,7 @@ export function HeroBotTab({
           message: trimmed,
           history: priorHistory,
           lang,
+          routeId: selectedRoute?.id ?? null,
           weather: weather
             ? {
                 tempC: weather.tempC,
@@ -345,6 +350,7 @@ export function HeroBotTab({
         routeCoords,
         gps,
         weather,
+        route: selectedRoute,
       });
       setMessages((prev) => [
         ...prev,
@@ -434,15 +440,15 @@ export function HeroBotTab({
         {/* Compact Assistant Header + Quick Chips */}
         <div className="apple-glass border-b border-[#0A2540]/10 bg-white/90 px-3 py-2.5 backdrop-blur-xl sm:px-5 dark:border-[#1E3A5F] dark:bg-[#061121]/90">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-2">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[#0A2540] text-[#FACC15] shadow-sm shadow-[#0A2540]/20 dark:bg-[#FACC15] dark:text-[#0A2540]">
                 <Bot className="h-4 w-4" aria-hidden="true" />
               </span>
-              <h2 className="apple-display text-sm font-extrabold tracking-tight text-[#0A2540] dark:text-slate-50">
+              <h2 className="apple-display shrink-0 text-sm font-extrabold tracking-tight text-[#0A2540] dark:text-slate-50">
                 HeroBot
               </h2>
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                   statusKind === 'live'
                     ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
                     : statusKind === 'offline'
@@ -466,6 +472,11 @@ export function HeroBotTab({
                     ? t('Offline', 'Offline')
                     : t('Instant', 'Instant')}
               </span>
+              {selectedRoute?.name && (
+                <span className="min-w-0 truncate rounded-full border border-[#0A2540]/12 bg-[#F4F7FC] px-2 py-0.5 text-[11px] font-bold text-[#0A2540] dark:border-[#1E3A5F] dark:bg-[#0C1D36] dark:text-slate-200">
+                  {shortRouteLabel(selectedRoute.name)}
+                </span>
+              )}
             </div>
             {messages.length > 1 && (
               <button
@@ -483,7 +494,11 @@ export function HeroBotTab({
           <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
             {QUICK_PROMPTS.map((chip) => {
               const label = t(chip.labelEn, chip.labelFil);
-              const query = t(chip.queryEn, chip.queryFil);
+              const routeFareQuery =
+                chip.labelEn === 'Fares' && stops.length >= 2
+                  ? `Fare ${stops[0].name.split('/')[0].trim()} to ${stops[stops.length - 1].name.split('/')[0].trim()}?`
+                  : null;
+              const query = routeFareQuery ?? t(chip.queryEn, chip.queryFil);
               return (
                 <button
                   key={chip.labelEn}

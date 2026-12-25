@@ -13,6 +13,7 @@ import { supabase } from './supabase';
 import { fetchFleetSnapshot } from './transitStore';
 import type {
   LiveVehicle,
+  StaleActiveShift,
   StopRecord,
   TrackedVehicleTelemetry,
   TrailPoint,
@@ -70,6 +71,8 @@ export interface LiveFleetTrackerResult {
   loading: boolean;
   lastUpdatedAt: number | null;
   realtimeConnected: boolean;
+  catalogVersion: string | null;
+  staleShifts: StaleActiveShift[];
   refresh: () => Promise<void>;
 }
 
@@ -101,6 +104,8 @@ export function useLiveFleetTracker({
   const [loading, setLoading] = useState<boolean>(enabled);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
   const [realtimeConnected, setRealtimeConnected] = useState<boolean>(false);
+  const [catalogVersion, setCatalogVersion] = useState<string | null>(null);
+  const [staleShifts, setStaleShifts] = useState<StaleActiveShift[]>([]);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const memoryRef = useRef<Map<string, VehicleMemory>>(new Map());
@@ -344,6 +349,28 @@ export function useLiveFleetTracker({
         .map((m) => m.lastVehicle)
         .sort((a, b) => a.body_number.localeCompare(b.body_number));
 
+      if (snapshot.catalogVersion) {
+        setCatalogVersion(snapshot.catalogVersion);
+      }
+
+      if (!includeSupervisorMetadata) {
+        setStaleShifts((prev) => (prev.length === 0 ? prev : []));
+      } else if (verifiedActiveIds) {
+        const nextStaleShifts: StaleActiveShift[] = Array.from(activeMetaMap.values())
+          .filter((meta) => !memoryRef.current.has(meta.id))
+          .sort((a, b) => a.body_number.localeCompare(b.body_number))
+          .map((meta) => ({
+            id: meta.id,
+            route_id: meta.route_id,
+            body_number: meta.body_number,
+            plate_number: meta.plate_number,
+            driver_id: meta.driver_id,
+            driver_name: meta.driver_name,
+            shift_started_at: meta.shift_started_at,
+          }));
+        setStaleShifts(nextStaleShifts);
+      }
+
       setRawVehicles(nextList);
       setLastUpdatedAt(now);
       setNowMs(now);
@@ -419,11 +446,18 @@ export function useLiveFleetTracker({
       }
     };
 
+    const handleOnline = () => {
+      clearTimer();
+      void runCycle();
+    };
+
     document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('online', handleOnline);
     return () => {
       disposed = true;
       clearTimer();
       document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('online', handleOnline);
     };
   }, [enabled, refresh]);
 
@@ -550,6 +584,8 @@ export function useLiveFleetTracker({
     loading,
     lastUpdatedAt,
     realtimeConnected,
+    catalogVersion,
+    staleShifts,
     refresh,
   };
 }

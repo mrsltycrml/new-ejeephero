@@ -42,10 +42,12 @@ export function useCommuterTransit() {
   const [selectedRouteId, setSelectedRouteIdState] = useState<string>(readStoredRouteId);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [activeRide, setActiveRide] = useState<ActiveRideLink | null>(() => loadActiveRideLink());
-  const [serviceNotice, setServiceNotice] = useState<ActiveServiceNotice | null>(null);
+  const [serviceNotices, setServiceNotices] = useState<ActiveServiceNotice[]>([]);
   const [dismissedNoticeId, setDismissedNoticeId] = useState<string | null>(null);
   const [liveGeofenceAlert, setLiveGeofenceAlert] = useState<GeofenceAlert | null>(null);
 
+  const isMountedRef = useRef(true);
+  const lastCatalogVersionRef = useRef<string | null>(null);
   const dwellStartRef = useRef<number | null>(null);
   const prevFixRef = useRef<GpsFix | null>(null);
   const dismissedVehiclesRef = useRef<Map<string, number>>(new Map());
@@ -130,43 +132,57 @@ export function useCommuterTransit() {
   }, [allVehicles, routes.length, selectedRoute]);
 
   useEffect(() => {
-    let alive = true;
-    async function loadCatalog() {
-      setLoadingCatalog(true);
-      try {
-        const cat = await fetchTransitCatalog();
-        if (!alive) return;
-        setRoutes(cat.routes);
-        setStops(cat.stops);
-        setFareMatrices(cat.fareMatrices);
-        setFallbackFareMatrix(cat.activeFareMatrix ?? cat.fareMatrices[0] ?? null);
-      } catch {
-        // Offline / fallback Route 1 reference geometry & Sept 28 2026 matrix stay active.
-      } finally {
-        if (alive) setLoadingCatalog(false);
-      }
-    }
-    void loadCatalog();
+    isMountedRef.current = true;
     return () => {
-      alive = false;
+      isMountedRef.current = false;
     };
   }, []);
+
+  const loadCatalog = useCallback(async (silent = false) => {
+    if (!silent) setLoadingCatalog(true);
+    try {
+      const cat = await fetchTransitCatalog();
+      if (!isMountedRef.current) return;
+      setRoutes(cat.routes);
+      setStops(cat.stops);
+      setFareMatrices(cat.fareMatrices);
+      setFallbackFareMatrix(cat.activeFareMatrix ?? cat.fareMatrices[0] ?? null);
+    } catch {
+      // Offline / fallback Route 1 reference geometry & Sept 28 2026 matrix stay active.
+    } finally {
+      if (isMountedRef.current && !silent) setLoadingCatalog(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCatalog(false);
+  }, [loadCatalog]);
+
+  useEffect(() => {
+    if (!fleetTracker.catalogVersion) return;
+    if (lastCatalogVersionRef.current === null) {
+      lastCatalogVersionRef.current = fleetTracker.catalogVersion;
+      return;
+    }
+    if (lastCatalogVersionRef.current !== fleetTracker.catalogVersion) {
+      lastCatalogVersionRef.current = fleetTracker.catalogVersion;
+      void loadCatalog(true);
+    }
+  }, [fleetTracker.catalogVersion, loadCatalog]);
 
   useEffect(() => {
     let alive = true;
     async function refreshNotices() {
       try {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from('service_notices')
-          .select('id, notice_type, title, body')
+          .select('id, route_id, notice_type, title, body')
           .is('cancelled_at', null)
           .gt('expires_at', new Date().toISOString())
           .order('created_at', { ascending: false })
-          .limit(1);
-        if (alive && Array.isArray(data) && data.length > 0) {
-          setServiceNotice(data[0] as ActiveServiceNotice);
-        } else if (alive) {
-          setServiceNotice(null);
+          .limit(10);
+        if (alive && !error && Array.isArray(data)) {
+          setServiceNotices(data as ActiveServiceNotice[]);
         }
       } catch {
         // Service notice fetch is optional
@@ -180,6 +196,14 @@ export function useCommuterTransit() {
       window.clearInterval(timer);
     };
   }, []);
+
+  const serviceNotice = useMemo(() => {
+    return (
+      serviceNotices.find(
+        (n) => !n.route_id || !selectedRoute || n.route_id === selectedRoute.id,
+      ) ?? null
+    );
+  }, [serviceNotices, selectedRoute]);
 
   // Track unauthorized-corridor 8s dwell inside useEffect (StrictMode-safe and works even if GPS stops emitting identical coords).
   useEffect(() => {
@@ -300,6 +324,8 @@ export function useCommuterTransit() {
     loadingCatalog,
     loadingFleet: fleetTracker.loading,
     realtimeConnected: fleetTracker.realtimeConnected,
+    refreshFleet: fleetTracker.refresh,
+    lastUpdatedAt: fleetTracker.lastUpdatedAt,
     gps,
     gpsPermission: gpsState.permissionState,
     activeRide,

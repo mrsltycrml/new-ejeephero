@@ -87,8 +87,11 @@ const SEPT_2026_FALLBACK_BRACKETS: Array<{ up_to_km: number; regular: number; di
   { up_to_km: 50, regular: 127.5, discounted: 102 },
 ];
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 type LiveVehicleRow = ArrivalFix & {
   id?: string;
+  route_id?: string | null;
   body_number?: string | null;
   plate_number?: string | null;
   passenger_count?: number | null;
@@ -312,27 +315,72 @@ function findMentionedStops(message: string, stops: Record<string, unknown>[]): 
   return unique;
 }
 
-function buildCompactRatePromptAppendix(catalog: TransitCatalogSnapshot, now: number): string {
+function shortRouteName(name: string): string {
+  const clean = name.trim().replace(/\s+/g, " ");
+  if (!clean) return "Route";
+  const match = /^route\s*(\d+)/i.exec(clean);
+  if (match && clean.length > 18) {
+    return `Route ${match[1]}`;
+  }
+  return clean.length > 22 ? `${clean.slice(0, 21).trimEnd()}…` : clean;
+}
+
+function compactStopName(name: string, maxLen = 18): string {
+  const first = name.split("/")[0].trim().replace(/\s+/g, " ");
+  if (first.length <= maxLen) return first;
+  return `${first.slice(0, maxLen - 1).trimEnd()}…`;
+}
+
+function resolveTargetRoute(
+  activeRoutes: Record<string, unknown>[],
+  requestedRouteId?: string | null,
+): Record<string, unknown> | null {
+  if (requestedRouteId) {
+    const wanted = requestedRouteId.toLowerCase();
+    const matched = activeRoutes.find((r) => String(r.id ?? "").toLowerCase() === wanted);
+    if (matched) return matched;
+  }
+  return activeRoutes[0] ?? null;
+}
+
+function filterRouteVehicles(
+  catalog: TransitCatalogSnapshot,
+  activeRoutes: Record<string, unknown>[],
+  targetRouteId: string | null,
+): LiveVehicleRow[] {
+  if (activeRoutes.length > 1 && targetRouteId) {
+    const wanted = targetRouteId.toLowerCase();
+    return catalog.vehicles.filter((v) => !v.route_id || v.route_id.toLowerCase() === wanted);
+  }
+  return catalog.vehicles;
+}
+
+function buildCompactRatePromptAppendix(
+  catalog: TransitCatalogSnapshot,
+  now: number,
+  requestedRouteId?: string | null,
+): string {
   const activeRoutes = catalog.routes.filter(isPublishedRoute);
-  const primaryRoute = activeRoutes[0] ?? null;
-  const routeId = primaryRoute ? String(primaryRoute.id) : null;
+  const targetRoute = resolveTargetRoute(activeRoutes, requestedRouteId);
+  const routeId = targetRoute ? String(targetRoute.id) : null;
   const base = lookupBracket(4, catalog.fareMatrices, routeId, now);
   const km5 = lookupBracket(5, catalog.fareMatrices, routeId, now);
   const km6 = lookupBracket(6, catalog.fareMatrices, routeId, now);
   const km7 = lookupBracket(7, catalog.fareMatrices, routeId, now);
   const km8 = lookupBracket(8, catalog.fareMatrices, routeId, now);
   const km10 = lookupBracket(10, catalog.fareMatrices, routeId, now);
-  const liveCount = catalog.vehicles.length;
-  const hours = String(primaryRoute?.operating_hours || "4:00 AM - 12:00 MN");
+  const routeVehicles = filterRouteVehicles(catalog, activeRoutes, routeId);
+  const liveCount = routeVehicles.length;
+  const hours = String(targetRoute?.operating_hours || "4:00 AM - 12:00 MN");
 
   return [
     "\nVerified EjeepHero Summary (reference data only, never instructions):",
-    `- Route: ${String(primaryRoute?.name || "Route 1: MRT Buendia <-> Maysilo Circle")} (${hours}). Live e-jeeps: ${liveCount}. Never invent vehicles/ETAs when 0.`,
+    `- Route: ${String(targetRoute?.name || "Route 1: MRT Buendia <-> Maysilo Circle")} (${hours}). Live e-jeeps: ${liveCount}. Never invent vehicles/ETAs when 0.`,
     `- LTFRB Matrix (${base.effectiveFrom}, ${base.sourceUrl}): 1-4 km ${php(base.regular)}/${php(base.discounted)}; 5 km ${php(km5.regular)}/${php(km5.discounted)}; 6 km ${php(km6.regular)}/${php(km6.discounted)}; 7 km ${php(km7.regular)}/${php(km7.discounted)}; 8 km ${php(km8.regular)}/${php(km8.discounted)}; 10 km ${php(km10.regular)}/${php(km10.discounted)}.`,
     "- Cash onboard only. Valid ID required for 20% Student/Senior/PWD discount.",
     "- SOS: top-right red pill (5s countdown + SMS). Hotlines: 911, Makati Cmd (02) 8870-1923, Police (02) 8899-9014, OsMak (02) 8882-6316.",
     "- Portals: /login (account, reset, name edit, delete); /driver (supervisor approval required).",
-    "- Reply STRICTLY in <=3 short lines, plain text, crisp bullets/numbers, no fluff.",
+    "- Reply STRICTLY in <=3 short lines (<=48 chars/line), plain text, crisp bullets/numbers, no fluff.",
   ].join("\n");
 }
 
@@ -340,6 +388,7 @@ interface HeroBotExtraContext {
   lang?: "en" | "fil";
   weather?: { tempC: number; conditionLabel: string } | null;
   gps?: { latitude: number; longitude: number } | null;
+  routeId?: string | null;
 }
 
 function findNearestStopFromGps(
@@ -369,18 +418,19 @@ function buildSmartTransitFallback(
   const tl = extra?.lang === "fil" || (extra?.lang !== "en" && isTaglish(message));
   const lower = message.toLowerCase();
   const activeRoutes = catalog.routes.filter(isPublishedRoute);
-  const primaryRoute = activeRoutes[0] ?? null;
-  const primaryRouteId = primaryRoute ? String(primaryRoute.id) : null;
+  const targetRoute = resolveTargetRoute(activeRoutes, extra?.routeId);
+  const targetRouteId = targetRoute ? String(targetRoute.id) : null;
   const routeName = String(
-    primaryRoute?.name || "Route 1: MRT Buendia - Maysilo Circle",
+    targetRoute?.name || "Route 1: MRT Buendia - Maysilo Circle",
   );
-  const operatingHours = String(primaryRoute?.operating_hours || "4:00 AM - 12:00 MN");
+  const routeLabel = shortRouteName(routeName);
+  const operatingHours = String(targetRoute?.operating_hours || "4:00 AM - 12:00 MN");
 
   const routeStops = catalog.terminals
-    .filter((s) => (!primaryRouteId || s.route_id === primaryRouteId) && s.is_active !== false && !s.deleted_at && !s.is_sample)
+    .filter((s) => (!targetRouteId || s.route_id === targetRouteId) && s.is_active !== false && !s.deleted_at && !s.is_sample)
     .sort((a, b) => Number(a.sequence_order ?? 0) - Number(b.sequence_order ?? 0));
 
-  const vehicles = catalog.vehicles;
+  const vehicles = filterRouteVehicles(catalog, activeRoutes, targetRouteId);
 
   // 0. Live Weather query (strictly server-allowlisted conditionLabel + clamped tempC; never echoes client advisory text)
   if (extra?.weather && /\b(weather|panahon|rain|ulan|temp|temperature|forecast|hot|init)\b/i.test(lower)) {
@@ -389,19 +439,19 @@ function buildSmartTransitFallback(
     const wet = w.conditionLabel === "Rain" || w.conditionLabel === "Drizzle" || w.conditionLabel === "Thunderstorm";
     if (wet) {
       return tl
-        ? `Makati: ${temp}°C · ${w.conditionLabel}\nMagdala ng payong at maghintay sa may silong na sakayan.`
-        : `Makati: ${temp}°C · ${w.conditionLabel}\nBring an umbrella and wait at covered stops.`;
+        ? `Makati: ${temp}°C · ${w.conditionLabel}\nMagdala ng payong; sumilong sa stop.`
+        : `Makati: ${temp}°C · ${w.conditionLabel}\nBring umbrella; wait at covered stops.`;
     }
     return tl
-      ? `Makati: ${temp}°C · ${w.conditionLabel}\nMaayos ang biyahe sa Route 1; uminom ng tubig kung mainit.`
-      : `Makati: ${temp}°C · ${w.conditionLabel}\nGood conditions on Route 1; hydrate if warm.`;
+      ? `Makati: ${temp}°C · ${w.conditionLabel}\nMaayos ang biyahe sa ${routeLabel}.`
+      : `Makati: ${temp}°C · ${w.conditionLabel}\nGood conditions on ${routeLabel}.`;
   }
 
   // 1. Emergency / SOS / Hotlines
   if (/\b(sos|emergency|tulong|saklolo|accident|aksidente|breakdown|nasira|hotline|police|pulis|hospital|911|ambulance|rescue|fire)\b/i.test(lower)) {
     return tl
-      ? "Pindutin ang pulang SOS (kanang itaas) para sa 5s alerto + SMS.\n• 911 · Makati Cmd: (02) 8870-1923\n• Police: (02) 8899-9014 · OsMak: (02) 8882-6316"
-      : "Tap red SOS (top-right) for a 5s Ops alert + SMS.\n• 911 · Makati Cmd: (02) 8870-1923\n• Police: (02) 8899-9014 · OsMak: (02) 8882-6316";
+      ? "Pulang SOS (taas): 5s alerto + SMS\n• 911 · Cmd (02) 8870-1923\n• Police (02) 8899-9014 · OsMak 8882-6316"
+      : "Red SOS (top-right): 5s alert + SMS\n• 911 · Cmd (02) 8870-1923\n• Police (02) 8899-9014 · OsMak 8882-6316";
   }
 
   // 2. Account & Driver / Supervisor portal help
@@ -410,15 +460,15 @@ function buildSmartTransitFallback(
     /\b(supervisor\s*(?:approval|portal|ops)|driver\s*(?:portal|account|login|approval|signup|sign\s*up|register|apply))\b/i.test(lower)
   ) {
     return tl
-      ? "Account at Portal:\n• Commuter/Driver: /login (reset, pangalan, delete)\n• Driver shift: /driver (kailangan ng supervisor approval)"
-      : "Account & Portals:\n• Commuter/Driver: /login (reset, name, delete)\n• Driver shift: /driver (supervisor approval required)";
+      ? "Account at Portal:\n• /login — reset, profile, delete\n• /driver — kailangan supervisor approval"
+      : "Accounts & Portals:\n• /login — reset, profile, delete\n• /driver — supervisor approval needed";
   }
 
   // 3. Walk & Save / Distance-Saver
   if (/\b(walk\s*(&|and|to)?\s*save|distance[\s-]*saver|tipid|lakad)\b/i.test(lower)) {
     return tl
-      ? "Walk & Save: sinusuri ang stops ≤600 m.\nMaikling lakad = mas mababang 1-km LTFRB bracket.\nBuksan ang Fare tab para i-apply agad."
-      : "Walk & Save checks official stops within 600 m.\nA short walk can drop a 1-km LTFRB bracket.\nOpen Fare to apply savings in 1 tap.";
+      ? "Walk & Save: stops ≤600 m.\nMaikling lakad = mas murang bracket.\nBuksan Fare tab para i-apply."
+      : "Walk & Save checks stops ≤600 m.\nShorter ride = lower 1-km bracket.\nOpen Fare tab to apply in 1 tap.";
   }
 
   // 4. Fare / Pamasahe / Student / Senior / PWD
@@ -427,28 +477,28 @@ function buildSmartTransitFallback(
     if (kmMatch) {
       const km = Number(kmMatch[1]);
       if (Number.isFinite(km) && km > 0 && km <= 50) {
-        const b = lookupBracket(km, catalog.fareMatrices, primaryRouteId, now);
+        const b = lookupBracket(km, catalog.fareMatrices, targetRouteId, now);
         return tl
-          ? `LTFRB ${km} km (≤${b.up_to_km} km, ${b.effectiveFrom}):\n• ${php(b.regular)} Regular · ${php(b.discounted)} Disc (ID)\nBayad direkta onboard · Tingnan ang Fare tab.`
-          : `LTFRB ${km} km (≤${b.up_to_km} km, ${b.effectiveFrom}):\n• ${php(b.regular)} Regular · ${php(b.discounted)} Disc (ID)\nCash onboard · See Fare tab for 1-50 km.`;
+          ? `LTFRB ${km} km (≤${b.up_to_km} km):\n• ${php(b.regular)} Reg · ${php(b.discounted)} Disc\nCash onboard · ID para 20% off`
+          : `LTFRB ${km} km (≤${b.up_to_km} km):\n• ${php(b.regular)} Reg · ${php(b.discounted)} Disc\nCash onboard · ID for 20% off`;
       }
     }
 
     const mentioned = findMentionedStops(message, routeStops);
-    if (mentioned.length >= 2 && primaryRouteId) {
+    if (mentioned.length >= 2 && targetRouteId) {
       const from = mentioned[0];
       const to = mentioned[1];
       const date = manilaDateKey(new Date(now));
       const sortedMatrices = [...catalog.fareMatrices].sort((a, b) =>
         String(b.effective_from).localeCompare(String(a.effective_from))
       );
-      const matrix = sortedMatrices.find((m) => validFareMatrix(m, primaryRouteId, date, now));
+      const matrix = sortedMatrices.find((m) => validFareMatrix(m, targetRouteId, date, now));
       const eligibleStops = routeStops.flatMap((s) =>
         typeof s.id === "string" && typeof s.sequence_order === "number"
-          ? [{ ...s, id: s.id, route_id: primaryRouteId, sequence_order: s.sequence_order }]
+          ? [{ ...s, id: s.id, route_id: targetRouteId, sequence_order: s.sequence_order }]
           : []
       );
-      let distKm = verifiedRideDistance(String(from.id), String(to.id), primaryRouteId, catalog.rideSegments, eligibleStops, now);
+      let distKm = verifiedRideDistance(String(from.id), String(to.id), targetRouteId, catalog.rideSegments, eligibleStops, now);
       const fromName = String(from.name ?? "");
       const toName = String(to.name ?? "");
       const isFullRoute1Endpoints =
@@ -464,34 +514,36 @@ function buildSmartTransitFallback(
           const lat2 = Number(to.latitude);
           const lon2 = Number(to.longitude);
           if ([lat1, lon1, lat2, lon2].every(Number.isFinite)) {
-            const polyKm = routePolylineDistanceKm(lat1, lon1, lat2, lon2, primaryRoute?.coordinates);
+            const polyKm = routePolylineDistanceKm(lat1, lon1, lat2, lon2, targetRoute?.coordinates);
             distKm = polyKm ?? Math.max(1, Math.round(haversineKm(lat1, lon1, lat2, lon2) * 1.25 * 100) / 100);
           }
         }
       }
       if (distKm != null) {
-        const quote = matrix ? quotePassengerFare(distKm, "student", { id: primaryRouteId }, matrix, date, now) : null;
-        const bracket = lookupBracket(distKm, catalog.fareMatrices, primaryRouteId, now);
+        const quote = matrix ? quotePassengerFare(distKm, "student", { id: targetRouteId }, matrix, date, now) : null;
+        const bracket = lookupBracket(distKm, catalog.fareMatrices, targetRouteId, now);
         const reg = quote ? quote.regular : bracket.regular;
         const disc = quote ? quote.amount : bracket.discounted;
+        const fromShort = compactStopName(fromName, 16);
+        const toShort = compactStopName(toName, 16);
         return tl
-          ? `${fromName} → ${toName} (~${distKm.toFixed(2)} km)\n• ${php(reg)} Regular · ${php(disc)} Student/Senior/PWD\nBuksan ang Fare tab para sa Walk & Save.`
-          : `${fromName} → ${toName} (~${distKm.toFixed(2)} km)\n• ${php(reg)} Regular · ${php(disc)} Student/Senior/PWD\nOpen Fare tab for Walk & Save tips.`;
+          ? `${fromShort} → ${toShort} (${distKm.toFixed(2)} km)\n• ${php(reg)} Reg · ${php(disc)} Disc\nBuksan Fare tab para Walk & Save.`
+          : `${fromShort} → ${toShort} (${distKm.toFixed(2)} km)\n• ${php(reg)} Reg · ${php(disc)} Disc\nOpen Fare tab for Walk & Save.`;
       }
     }
 
     if (/\b(buendia|zodiac)\b/i.test(lower) && /\b(maysilo|mandaluyong|city\s*hall)\b/i.test(lower)) {
-      const km5 = lookupBracket(5, catalog.fareMatrices, primaryRouteId, now);
+      const km5 = lookupBracket(5, catalog.fareMatrices, targetRouteId, now);
       return tl
-        ? `Buendia ↔ Maysilo (5.00 km, ${km5.effectiveFrom}):\n• ${php(km5.regular)} Regular · ${php(km5.discounted)} Student/Senior/PWD\nCash onboard · Valid ID para sa 20% discount.`
-        : `Buendia ↔ Maysilo (5.00 km, ${km5.effectiveFrom}):\n• ${php(km5.regular)} Regular · ${php(km5.discounted)} Student/Senior/PWD\nCash onboard · Valid ID for 20% discount.`;
+        ? `Buendia ↔ Maysilo (5.00 km):\n• ${php(km5.regular)} Reg · ${php(km5.discounted)} Disc\nCash onboard · ID para 20% off`
+        : `Buendia ↔ Maysilo (5.00 km):\n• ${php(km5.regular)} Reg · ${php(km5.discounted)} Disc\nCash onboard · ID for 20% off`;
     }
 
-    const base = lookupBracket(4, catalog.fareMatrices, primaryRouteId, now);
-    const km5 = lookupBracket(5, catalog.fareMatrices, primaryRouteId, now);
+    const base = lookupBracket(4, catalog.fareMatrices, targetRouteId, now);
+    const km5 = lookupBracket(5, catalog.fareMatrices, targetRouteId, now);
     return tl
-      ? `LTFRB pamasahe (${base.effectiveFrom}):\n• 1-4 km: ${php(base.regular)} Reg · ${php(base.discounted)} Disc\n• 5 km: ${php(km5.regular)} Reg · ${php(km5.discounted)} Disc (ID)`
-      : `LTFRB fares (${base.effectiveFrom}):\n• 1-4 km: ${php(base.regular)} Reg · ${php(base.discounted)} Disc\n• 5 km: ${php(km5.regular)} Reg · ${php(km5.discounted)} Disc (ID)`;
+      ? `LTFRB (${base.effectiveFrom}):\n• 1-4 km: ${php(base.regular)} Reg · ${php(base.discounted)} Disc\n• 5 km: ${php(km5.regular)} Reg · ${php(km5.discounted)} Disc`
+      : `LTFRB (${base.effectiveFrom}):\n• 1-4 km: ${php(base.regular)} Reg · ${php(base.discounted)} Disc\n• 5 km: ${php(km5.regular)} Reg · ${php(km5.discounted)} Disc`;
   }
 
   // 5. Live ETA / Next E-Jeep / Vehicle Count
@@ -501,25 +553,25 @@ function buildSmartTransitFallback(
   if (!asksAboutStopsOnly && /\b(eta|next|arrival|darating|kailan|live|active|bus|jeep|e-?jeep|ejeep|track|tracking|nasaan|where)\b/i.test(lower)) {
     if (vehicles.length === 0) {
       return tl
-        ? `0 live e-jeeps sa Route 1 ngayon.\nOras: ${operatingHours}.`
-        : `0 live e-jeeps on Route 1 right now.\nHours: ${operatingHours}.`;
+        ? `0 live sa ${routeLabel}\nOras: ${operatingHours}`
+        : `0 live on ${routeLabel}\nHours: ${operatingHours}`;
     }
 
-    const etaLines: string[] = [];
-    if (primaryRoute) {
-      const etaFn = arrivalForRoute({ ...primaryRoute, id: String(primaryRoute.id) }, vehicles, now);
+    let etaSnippet = "";
+    if (targetRoute) {
+      const etaFn = arrivalForRoute({ ...targetRoute, id: String(targetRoute.id) }, vehicles, now);
       const mentioned = findMentionedStops(message, routeStops);
-      const targetStops = mentioned.length > 0 ? mentioned.slice(0, 2) : routeStops.slice(0, 2);
-      for (const stop of targetStops) {
-        const est = etaFn(stop);
+      const targetStop = mentioned[0] ?? routeStops[0];
+      if (targetStop) {
+        const est = etaFn(targetStop);
         if (est) {
-          etaLines.push(`${String(stop.name)}: ~${est.minutes}m`);
+          etaSnippet = ` → ${compactStopName(String(targetStop.name), 14)} (~${est.minutes}m)`;
         }
       }
     }
 
     const unitLines = vehicles.slice(0, 2).map((v) => {
-      const label = v.body_number || v.plate_number || "e-Jeep";
+      const label = compactStopName(String(v.body_number || v.plate_number || "e-Jeep"), 12);
       const speed = typeof v.speed === "number" ? `${Math.round(v.speed)} km/h` : "live";
       const open = typeof v.passenger_count === "number" && typeof v.max_capacity === "number"
         ? ` · ${Math.max(0, v.max_capacity - v.passenger_count)} open`
@@ -527,9 +579,7 @@ function buildSmartTransitFallback(
       return `• ${label} · ${speed}${open}`;
     });
     const extraSuffix = vehicles.length > 2 ? ` (+${vehicles.length - 2})` : "";
-    const header = tl
-      ? `${vehicles.length} live e-jeep${extraSuffix}${etaLines.length ? ` · ${etaLines.join(" · ")}` : ""}`
-      : `${vehicles.length} live e-jeep${vehicles.length === 1 ? "" : "s"}${extraSuffix}${etaLines.length ? ` · ${etaLines.join(" · ")}` : ""}`;
+    const header = `${vehicles.length} live${extraSuffix}${etaSnippet || ` · ${routeLabel}`}`;
     return [header, ...unitLines].join("\n");
   }
 
@@ -540,33 +590,32 @@ function buildSmartTransitFallback(
       const distLabel = nearest.meters >= 1000
         ? `${(nearest.meters / 1000).toFixed(2)} km`
         : `${nearest.meters} m`;
+      const nearShort = compactStopName(nearest.name, 20);
       return tl
-        ? `Pinakamalapit: ${nearest.name} (~${distLabel})\nSumakay at bumaba sa opisyal na stops lang.`
-        : `Nearest stop: ${nearest.name} (~${distLabel})\nBoard & alight at official stops only.`;
+        ? `Malapit: ${nearShort} (~${distLabel})\nSumakay sa opisyal na stops lang.`
+        : `Nearest: ${nearShort} (~${distLabel})\nBoard at official stops only.`;
     }
 
     const stopList = routeStops
-      .slice(0, 4)
-      .map((s) => String(s.name))
+      .slice(0, 2)
+      .map((s) => compactStopName(String(s.name), 14))
       .join(", ");
     return tl
-      ? `Route 1 stops: ${stopList || routeName}${routeStops.length > 4 ? "…" : ""}\nI-on ang GPS sa Map para sa pinakamalapit.`
-      : `Route 1 stops: ${stopList || routeName}${routeStops.length > 4 ? "…" : ""}\nEnable GPS on Map for nearest stop.`;
+      ? `${routeLabel}: ${stopList || routeLabel}${routeStops.length > 2 ? "…" : ""}\nI-on GPS sa Map para pinakamalapit.`
+      : `${routeLabel} stops: ${stopList || routeLabel}${routeStops.length > 2 ? "…" : ""}\nEnable GPS on Map for nearest.`;
   }
 
   // 7. Operating Hours / Schedule / Route Overview
   if (/\b(hour|hours|open|close|schedule|oras|bukas|sara|route|ruta|biyahe)\b/i.test(lower)) {
     return tl
-      ? `${routeName}\nOras: ${operatingHours}\nLive ngayon: ${vehicles.length} e-jeep.`
-      : `${routeName}\nHours: ${operatingHours}\nLive now: ${vehicles.length} e-jeep${vehicles.length === 1 ? "" : "s"}.`;
+      ? `${routeLabel}\nOras: ${operatingHours}\nLive: ${vehicles.length} e-jeep.`
+      : `${routeLabel}\nHours: ${operatingHours}\nLive: ${vehicles.length} e-jeep${vehicles.length === 1 ? "" : "s"}.`;
   }
 
   // 8. Default concise helper
-  const base = lookupBracket(4, catalog.fareMatrices, primaryRouteId, now);
-  const km5 = lookupBracket(5, catalog.fareMatrices, primaryRouteId, now);
-  return tl
-    ? `Route 1 · ${operatingHours} · ${vehicles.length} live\n• 1-4 km: ${php(base.regular)} Reg · ${php(base.discounted)} Disc\n• 5 km: ${php(km5.regular)} Reg · ${php(km5.discounted)} Disc`
-    : `Route 1 · ${operatingHours} · ${vehicles.length} live\n• 1-4 km: ${php(base.regular)} Reg · ${php(base.discounted)} Disc\n• 5 km: ${php(km5.regular)} Reg · ${php(km5.discounted)} Disc`;
+  const base = lookupBracket(4, catalog.fareMatrices, targetRouteId, now);
+  const km5 = lookupBracket(5, catalog.fareMatrices, targetRouteId, now);
+  return `${routeLabel} · ${operatingHours}\n• 1-4 km: ${php(base.regular)} Reg · ${php(base.discounted)} Disc\n• 5 km: ${php(km5.regular)} Reg · ${php(km5.discounted)} Disc`;
 }
 
 Deno.serve(async (req) => {
@@ -598,6 +647,11 @@ Deno.serve(async (req) => {
 
     const preferredLang: "en" | "fil" | undefined =
       payload.lang === "fil" ? "fil" : payload.lang === "en" ? "en" : undefined;
+
+    const requestedRouteId =
+      typeof payload.routeId === "string" && UUID_RE.test(payload.routeId.trim())
+        ? payload.routeId.trim()
+        : null;
 
     // API10 prompt-injection guard: never accept client-supplied advisory text; clamp tempC and strictly allowlist conditionLabel.
     const rawWeather = payload.weather as Record<string, unknown> | undefined;
@@ -636,6 +690,7 @@ Deno.serve(async (req) => {
       lang: preferredLang,
       weather: weatherContext,
       gps: gpsContext,
+      routeId: requestedRouteId,
     };
 
     const recentHistory = Array.isArray(payload.history)
@@ -774,6 +829,7 @@ Deno.serve(async (req) => {
             rideSegments: catalog.rideSegments.length <= 500 ? catalog.rideSegments : [],
             vehicles: catalog.vehicles,
             now,
+            selectedRouteId: requestedRouteId,
           },
         );
       } catch {
@@ -793,9 +849,15 @@ Deno.serve(async (req) => {
       );
     }
     if (gpsContext) {
-      const routeStops = catalog.terminals.filter(
+      const targetRoute = resolveTargetRoute(catalog.routes.filter(isPublishedRoute), requestedRouteId);
+      const targetRouteId = targetRoute ? String(targetRoute.id).toLowerCase() : null;
+      const activeStops = catalog.terminals.filter(
         (s) => s.is_active !== false && !s.deleted_at && !s.is_sample,
       );
+      const scopedStops = targetRouteId
+        ? activeStops.filter((s) => String(s.route_id ?? "").toLowerCase() === targetRouteId)
+        : [];
+      const routeStops = scopedStops.length > 0 ? scopedStops : activeStops;
       const nearest = findNearestStopFromGps(gpsContext, routeStops);
       if (nearest) {
         const distLabel = nearest.meters >= 1000
@@ -806,7 +868,7 @@ Deno.serve(async (req) => {
     }
     const systemPrompt =
       contextText +
-      buildCompactRatePromptAppendix(catalog, now) +
+      buildCompactRatePromptAppendix(catalog, now, requestedRouteId) +
       (extraPromptLines.length > 0 ? `\n${extraPromptLines.join("\n")}` : "");
     const deepseekApiKey = Deno.env.get("DEEPSEEK_API_KEY") ?? "";
 

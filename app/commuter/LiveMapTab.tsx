@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { maplibregl } from '../core/maplibreSetup';
-import { Bell, BellOff, Eye, LocateFixed, Maximize2, Play, Route, X } from 'lucide-react';
+import { Bell, BellOff, ExternalLink, Eye, Footprints, LocateFixed, Maximize2, Play, Route, X } from 'lucide-react';
 import type {
   ActiveRideLink,
   GeoPoint,
@@ -10,6 +10,7 @@ import type {
   TrackedVehicleTelemetry,
 } from '../core/types';
 import { ROUTE1_OUTBOUND_ID, resolveRouteStrokeColor, shortRouteLabel } from '../core/routeVisuals';
+import { SUPABASE_ANON_KEY, SUPABASE_URL, supabase } from '../core/supabase';
 import { useTheme } from '../core/theme';
 import { useI18n } from '../core/i18n';
 import {
@@ -37,6 +38,12 @@ import {
   syncAccuracyCircleLayer,
   syncVehicleTrailLayers,
 } from '../core/vehicleMarkerEngine';
+import {
+  buildGoogleMapsWalkUrl,
+  fetchWalkingPath,
+  formatWalkEta,
+  type WalkingPathResult,
+} from '../core/walkingDirections';
 import { ROUTE1_FALLBACK_STOPS, formatMeters } from './commuterHelpers';
 import { createStopMarkerEl, createUserDotEl } from './mapMarkerDom';
 import { LiveMapSheet } from './LiveMapSheet';
@@ -67,7 +74,9 @@ interface LiveMapTabProps {
   loadingCatalog: boolean;
   loadingFleet?: boolean;
   focusStop: StopRecord | null;
+  focusWalk?: boolean;
   focusSeq: number;
+  onOpenFareForStop?: (originId: string, destId: string) => void;
   activeRide: ActiveRideLink | null;
   onSelectRide: (ride: ActiveRideLink) => void;
   onEndRide: () => void;
@@ -89,7 +98,9 @@ export function LiveMapTab({
   loadingCatalog,
   loadingFleet = false,
   focusStop,
+  focusWalk = false,
   focusSeq,
+  onOpenFareForStop,
   activeRide,
   onSelectRide,
   onEndRide,
@@ -111,10 +122,15 @@ export function LiveMapTab({
   const lastSelectedRouteIdRef = useRef<string | null>(selectedRoute?.id ?? null);
   const lastFollowCoordRef = useRef<string | null>(null);
   const lastFollowLayoutKeyRef = useRef<string>('');
+  const lastHandledFocusSeqRef = useRef(0);
   const pendingDeepLinkUnitRef = useRef<string | null>(
     typeof window !== 'undefined' ? parseUnitQueryParam(window.location.search) : null,
   );
   const alertFiredKeyRef = useRef<string | null>(null);
+  const gpsRef = useRef<GpsFix | null>(gps);
+  gpsRef.current = gps;
+  const walkAbortRef = useRef<AbortController | null>(null);
+  const walkReqSeqRef = useRef(0);
 
   const [styleSeq, setStyleSeq] = useState(0);
   const [fallbackMode, setFallbackMode] = useState(() => !hasWebGlSupport());
@@ -130,6 +146,10 @@ export function LiveMapTab({
   const [arrivalWatch, setArrivalWatch] = useState<ArrivalWatch | null>(null);
   const [triggeredAlert, setTriggeredAlert] = useState<ArrivalWatchEvaluation | null>(null);
   const [deepLinkNotice, setDeepLinkNotice] = useState<string | null>(null);
+  const [walkGuide, setWalkGuide] = useState<{ stop: StopRecord; result: WalkingPathResult } | null>(null);
+  const [loadingWalk, setLoadingWalk] = useState(false);
+  const walkGuideRef = useRef<{ stop: StopRecord; result: WalkingPathResult } | null>(walkGuide);
+  walkGuideRef.current = walkGuide;
 
   const isRoute1Selected = !selectedRoute || selectedRoute.id === ROUTE1_OUTBOUND_ID;
   const hasMultiRoutes = (routes?.length ?? 0) > 1 && Boolean(onSelectRoute);
@@ -202,7 +222,29 @@ export function LiveMapTab({
     }
   }, [displayedVehicles, isDemoActive, demoVehicles.length, selectedVehicleId]);
 
-  // Reset selection & follow when user switches to a different route, and re-fit corridor bounds.
+  const handleClearWalkGuide = useCallback(() => {
+    walkReqSeqRef.current += 1;
+    walkAbortRef.current?.abort();
+    walkAbortRef.current = null;
+    setLoadingWalk(false);
+    setWalkGuide(null);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      walkAbortRef.current?.abort();
+    };
+  }, []);
+
+  // Auto-clear walking guide once commuter arrives within 25m of the target stop.
+  useEffect(() => {
+    if (!gps || !walkGuide) return;
+    if (haversineMeters(gps, walkGuide.stop) <= 25) {
+      handleClearWalkGuide();
+    }
+  }, [gps, walkGuide, handleClearWalkGuide]);
+
+  // Reset selection, follow & walk guide when user switches to a different route, and re-fit corridor bounds.
   useEffect(() => {
     const nextId = selectedRoute?.id ?? null;
     if (lastSelectedRouteIdRef.current === nextId) return;
@@ -211,13 +253,16 @@ export function LiveMapTab({
     setSelectedStopId(null);
     setSelectedVehicleId(null);
     setFollowVehicleId(null);
+    handleClearWalkGuide();
     lastFollowCoordRef.current = null;
     lastFollowLayoutKeyRef.current = '';
-  }, [selectedRoute?.id]);
+  }, [selectedRoute?.id, handleClearWalkGuide]);
 
+  const hasWalkGuide = Boolean(walkGuide);
   const overlayBasePx = 72 + (hasMultiRoutes ? 48 : 0) + topBannerCount * 52;
-  const secondaryOffsetPx =
+  const walkGuideTopPx =
     overlayBasePx + (isDemoActive ? 46 : 0) + (deepLinkNotice ? 52 : 0) + (triggeredAlert ? 56 : 0);
+  const secondaryOffsetPx = walkGuideTopPx + (hasWalkGuide ? 52 : 0);
 
   // Measure the live bottom sheet occlusion whenever it mounts or resizes (e.g. Details toggle).
   useEffect(() => {
@@ -264,15 +309,71 @@ export function LiveMapTab({
         bottomOcclusion = 230;
       }
       const topOverlayHeight =
-        overlayBasePx + (isDemoActive ? 44 : 0) + (deepLinkNotice ? 48 : 0) + (triggeredAlert ? 52 : 0);
+        overlayBasePx +
+        (isDemoActive ? 44 : 0) +
+        (deepLinkNotice ? 48 : 0) +
+        (triggeredAlert ? 52 : 0) +
+        (hasWalkGuide ? 52 : 0);
       return computeCommuterMapPadding({
         viewportHeight: h,
         topOverlayHeight,
         bottomSheetOcclusion: bottomOcclusion,
       });
     },
-    [selectedVehicleId, overlayBasePx, isDemoActive, deepLinkNotice, triggeredAlert],
+    [selectedVehicleId, overlayBasePx, isDemoActive, deepLinkNotice, triggeredAlert, hasWalkGuide],
   );
+
+  const handleToggleWalkToStop = useCallback(
+    async (stop: StopRecord) => {
+      if (walkGuideRef.current?.stop.id === stop.id) {
+        handleClearWalkGuide();
+        return;
+      }
+      const currentGps = gpsRef.current;
+      if (!currentGps) return;
+
+      walkAbortRef.current?.abort();
+      const controller = new AbortController();
+      walkAbortRef.current = controller;
+      const seq = ++walkReqSeqRef.current;
+      setLoadingWalk(true);
+      try {
+        const { data } = await supabase.auth.getSession();
+        const result = await fetchWalkingPath({
+          from: currentGps,
+          to: stop,
+          supabaseUrl: SUPABASE_URL,
+          anonKey: SUPABASE_ANON_KEY,
+          accessToken: data.session?.access_token ?? null,
+          signal: controller.signal,
+        });
+        if (seq !== walkReqSeqRef.current) return;
+        setWalkGuide({ stop, result });
+
+        const map = mapRef.current;
+        if (map) {
+          const bounds = new maplibregl.LngLatBounds();
+          bounds.extend([currentGps.longitude, currentGps.latitude]);
+          bounds.extend([stop.longitude, stop.latitude]);
+          result.points.forEach((p) => bounds.extend([p.longitude, p.latitude]));
+          const pad = getCameraPadding(false);
+          map.fitBounds(bounds, {
+            padding: { top: Math.max(pad.top, 112), bottom: pad.bottom, left: 52, right: 76 },
+            maxZoom: 17,
+            duration: 600,
+          });
+        }
+      } finally {
+        if (seq === walkReqSeqRef.current) {
+          setLoadingWalk(false);
+        }
+      }
+    },
+    [handleClearWalkGuide, getCameraPadding],
+  );
+
+  const handleToggleWalkToStopRef = useRef(handleToggleWalkToStop);
+  handleToggleWalkToStopRef.current = handleToggleWalkToStop;
 
   // Honor ?unit=BODY deep links strictly against REAL live vehicles.
   useEffect(() => {
@@ -614,6 +715,61 @@ export function LiveMapTab({
     }
   }, [styleSeq, routeCoords, isDark, selectedRoute?.color_code, isRoute1Selected]);
 
+  // Walking guide dashed GeoJSON path — synced with styleSeq so it survives light/dark swaps
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || styleSeq === 0) return;
+    const coordinates =
+      walkGuide && walkGuide.result.points.length >= 2
+        ? walkGuide.result.points.map((p) => [p.longitude, p.latitude])
+        : [];
+    const geojson: GeoJSON.Feature<GeoJSON.LineString> = {
+      type: 'Feature',
+      properties: {},
+      geometry: {
+        type: 'LineString',
+        coordinates,
+      },
+    };
+    const casingColor = isDark ? '#0A2540' : '#FFFFFF';
+    const strokeColor = isDark ? '#FACC15' : '#0A2540';
+    try {
+      const existing = map.getSource('walk-guide') as maplibregl.GeoJSONSource | undefined;
+      if (existing) {
+        existing.setData(geojson);
+        if (map.getLayer('walk-guide-casing')) {
+          map.setPaintProperty('walk-guide-casing', 'line-color', casingColor);
+        }
+        if (map.getLayer('walk-guide-stroke')) {
+          map.setPaintProperty('walk-guide-stroke', 'line-color', strokeColor);
+        }
+      } else {
+        map.addSource('walk-guide', { type: 'geojson', data: geojson });
+        map.addLayer({
+          id: 'walk-guide-casing',
+          type: 'line',
+          source: 'walk-guide',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': casingColor, 'line-width': 6, 'line-opacity': 0.85 },
+        });
+        map.addLayer({
+          id: 'walk-guide-stroke',
+          type: 'line',
+          source: 'walk-guide',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-color': strokeColor,
+            'line-width': 3.5,
+            'line-opacity': 0.95,
+            'line-dasharray': [2, 1.5],
+          },
+        });
+      }
+    } catch {
+      // Safe guard during style switch transitions
+    }
+  }, [styleSeq, walkGuide, isDark]);
+
   // Speed-colored trails & selected-vehicle GPS accuracy circle (keyed on coords/trail length, not 1s clock ticks)
   const trailLayerSig = useMemo(
     () =>
@@ -726,11 +882,17 @@ export function LiveMapTab({
 
   useEffect(() => {
     if (!focusStop || !mapRef.current || focusSeq === 0) return;
+    if (lastHandledFocusSeqRef.current === focusSeq) return;
+    lastHandledFocusSeqRef.current = focusSeq;
     setSelectedStopId(focusStop.id);
     setSelectedVehicleId(null);
     setFollowVehicleId(null);
     lastFollowCoordRef.current = null;
     setSheetExpanded(true);
+    if (focusWalk && gpsRef.current && walkGuideRef.current?.stop.id !== focusStop.id) {
+      void handleToggleWalkToStopRef.current(focusStop);
+      return;
+    }
     requestAnimationFrame(() => {
       mapRef.current?.flyTo({
         center: [focusStop.longitude, focusStop.latitude],
@@ -739,7 +901,7 @@ export function LiveMapTab({
         duration: 850,
       });
     });
-  }, [focusStop, focusSeq, getCameraPadding]);
+  }, [focusStop, focusSeq, focusWalk, getCameraPadding]);
 
   const handleFitFleet = () => {
     const map = mapRef.current;
@@ -770,6 +932,7 @@ export function LiveMapTab({
   };
 
   const walkDistanceLabel = gps && activeStop ? formatMeters(haversineMeters(gps, activeStop)) : null;
+  const walkEtaLabel = gps && activeStop ? formatWalkEta(haversineMeters(gps, activeStop), lang) : null;
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#F4F7FC] dark:bg-[#061121]">
@@ -992,6 +1155,45 @@ export function LiveMapTab({
         </div>
       )}
 
+      {/* Floating walking guide pill */}
+      {walkGuide && (
+        <div
+          role="status"
+          className="apple-glass-thick pointer-events-auto absolute left-3 right-16 z-20 flex min-h-11 max-w-sm items-center justify-between gap-2 rounded-full border border-[#0A2540]/15 pl-3 pr-1 text-xs font-bold text-[#0A2540] shadow-lg backdrop-blur-xl sm:right-auto dark:border-[#FACC15]/55 dark:text-slate-100"
+          style={{ top: `calc(env(safe-area-inset-top, 0px) + ${walkGuideTopPx}px)` }}
+        >
+          <div className="flex min-w-0 items-center gap-1.5">
+            <Footprints className="h-4 w-4 shrink-0 text-[#0A2540] dark:text-[#FACC15]" aria-hidden="true" />
+            <span className="truncate tabular-nums">
+              {walkGuide.result.durationMinutes > 0
+                ? `~${walkGuide.result.durationMinutes}m ${t('walk', 'lakad')} · ${formatMeters(walkGuide.result.distanceMeters)}`
+                : `${t('Here', 'Dito')} · ${formatMeters(walkGuide.result.distanceMeters)}`}
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <a
+              href={buildGoogleMapsWalkUrl(walkGuide.stop, gps)}
+              target="_blank"
+              rel="noreferrer"
+              className="apple-press inline-flex min-h-9 items-center gap-1 rounded-full bg-[#0A2540] px-2.5 text-[11px] font-bold text-[#FACC15] hover:bg-[#103466] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]"
+              style={{ userSelect: 'none' }}
+            >
+              <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>Maps</span>
+            </a>
+            <button
+              type="button"
+              aria-label={t('Clear walk guide', 'Isara ang gabay sa lakad')}
+              onClick={handleClearWalkGuide}
+              className="apple-press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#0A2540] hover:bg-[#EBF2FF] dark:text-[#FACC15] dark:hover:bg-[#102647]"
+              style={{ userSelect: 'none' }}
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Armed silent badge when alarm is waiting — constrained against right rail & 390px viewport */}
       {arrivalWatch && !triggeredAlert && (
         <button
@@ -1021,10 +1223,17 @@ export function LiveMapTab({
         onToggle={() => setSheetExpanded((p) => !p)}
         hasGps={Boolean(gps)}
         gps={gps}
+        selectedRoute={selectedRoute}
         stops={orderedStops}
+        nearestStop={nearestStop}
         activeStop={activeStop}
         activeStopNumber={activeStopNumber}
         walkDistanceLabel={walkDistanceLabel}
+        walkEtaLabel={walkEtaLabel}
+        walkGuideStopId={walkGuide?.stop.id ?? null}
+        loadingWalk={loadingWalk}
+        onToggleWalkToStop={handleToggleWalkToStop}
+        onOpenFareForStop={onOpenFareForStop}
         onSelectStop={handleSelectStop}
         arrivalAlertActive={Boolean(activeStop && arrivalWatch?.stopId === activeStop.id)}
         arrivalAlertLabel={

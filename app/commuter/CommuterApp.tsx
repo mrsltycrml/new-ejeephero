@@ -28,7 +28,9 @@ export function CommuterApp() {
   const [guidelinesOpen, setGuidelinesOpen] = useState(false);
   const [previewGeofence, setPreviewGeofence] = useState<GeofenceAlert | null>(null);
   const [focusStop, setFocusStop] = useState<StopRecord | null>(null);
+  const [focusWalk, setFocusWalk] = useState(false);
   const [focusSeq, setFocusSeq] = useState(0);
+  const [farePreset, setFarePreset] = useState<{ originId: string; destId: string; seq: number } | null>(null);
   const [dismissedWeatherAt, setDismissedWeatherAt] = useState<number | null>(null);
   const [rideSharedFeedback, setRideSharedFeedback] = useState(false);
 
@@ -36,10 +38,16 @@ export function CommuterApp() {
   const transit = useCommuterTransit();
   const weather = useMakatiWeather(true);
 
-  const handleFocusStop = useCallback((stop: StopRecord) => {
+  const handleFocusStop = useCallback((stop: StopRecord, withWalk = false) => {
     setActiveTab('map');
     setFocusStop(stop);
+    setFocusWalk(withWalk);
     setFocusSeq((n) => n + 1);
+  }, []);
+
+  const handleOpenFareForStop = useCallback((originId: string, destId: string) => {
+    setFarePreset({ originId, destId, seq: Date.now() });
+    setActiveTab('fare');
   }, []);
 
   const handleTriggerGeofenceGuide = useCallback(() => {
@@ -124,6 +132,7 @@ export function CommuterApp() {
         weather={weather}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenSos={() => setSosOpen(true)}
+        onRefreshFleet={() => void transit.refreshFleet()}
       />
 
       <ContextualBanners
@@ -131,7 +140,7 @@ export function CommuterApp() {
         geofenceAlert={effectiveGeofence}
         isGeofencePreview={isGeofencePreview}
         onDismissGeofencePreview={() => setPreviewGeofence(null)}
-        onFocusStop={handleFocusStop}
+        onFocusStop={(stop) => handleFocusStop(stop, true)}
         activeRide={transit.activeRide}
         onOpenRidePicker={() => setRidePickerOpen(true)}
         onEndRide={transit.endRide}
@@ -158,7 +167,9 @@ export function CommuterApp() {
             loadingCatalog={transit.loadingCatalog}
             loadingFleet={transit.loadingFleet}
             focusStop={focusStop}
+            focusWalk={focusWalk}
             focusSeq={focusSeq}
+            onOpenFareForStop={handleOpenFareForStop}
             activeRide={transit.activeRide}
             onSelectRide={transit.selectRide}
             onEndRide={transit.endRide}
@@ -176,10 +187,13 @@ export function CommuterApp() {
             stops={transit.stops}
             fareMatrix={transit.fareMatrix}
             gps={transit.gps}
+            presetTrip={farePreset}
+            onOpenStopOnMap={(stop) => handleFocusStop(stop, false)}
           />
         )}
         {activeTab === 'herobot' && (
           <HeroBotTab
+            selectedRoute={transit.selectedRoute}
             routeCoords={transit.routeCoords}
             stops={transit.stops}
             vehicles={transit.vehicles}
@@ -187,7 +201,7 @@ export function CommuterApp() {
             gps={transit.gps}
             weather={weather}
             onOpenMap={(stop) => {
-              if (stop) handleFocusStop(stop);
+              if (stop) handleFocusStop(stop, false);
               else setActiveTab('map');
             }}
             onOpenFare={() => setActiveTab('fare')}
@@ -252,6 +266,7 @@ export function CommuterApp() {
         open={guidelinesOpen}
         onClose={() => setGuidelinesOpen(false)}
         stops={transit.displayStops}
+        selectedRoute={transit.selectedRoute}
         onTriggerGeofenceGuide={handleTriggerGeofenceGuide}
       />
 

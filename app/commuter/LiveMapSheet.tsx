@@ -3,10 +3,13 @@ import {
   Bell,
   BellOff,
   Bus,
+  Calculator,
   ChevronDown,
   ChevronLeft,
   ChevronUp,
   Clock,
+  ExternalLink,
+  Footprints,
   Info,
   Lightbulb,
   Play,
@@ -22,10 +25,12 @@ import { haversineMeters } from '../core/transitMath';
 import type {
   ActiveRideLink,
   GpsFix,
+  RouteRecord,
   SpeedState,
   StopRecord,
   TrackedVehicleTelemetry,
 } from '../core/types';
+import { buildGoogleMapsWalkUrl } from '../core/walkingDirections';
 import { useI18n } from '../core/i18n';
 import { formatMeters } from './commuterHelpers';
 
@@ -35,10 +40,17 @@ interface LiveMapSheetProps {
   onToggle: () => void;
   hasGps: boolean;
   gps?: GpsFix | null;
+  selectedRoute?: RouteRecord | null;
   stops: StopRecord[];
+  nearestStop?: StopRecord | null;
   activeStop: StopRecord | undefined;
   activeStopNumber: number;
   walkDistanceLabel: string | null;
+  walkEtaLabel?: string | null;
+  walkGuideStopId?: string | null;
+  loadingWalk?: boolean;
+  onToggleWalkToStop?: (stop: StopRecord) => void;
+  onOpenFareForStop?: (originId: string, destId: string) => void;
   onSelectStop?: (stop: StopRecord) => void;
   arrivalAlertActive?: boolean;
   arrivalAlertLabel?: string | null;
@@ -106,16 +118,46 @@ function shortStopName(name: string): string {
   return clean.length > 14 ? `${clean.slice(0, 13)}…` : clean;
 }
 
+function seatAvailability(v: TrackedVehicleTelemetry, t: (en: string, fil: string) => string) {
+  const seatsOpen = Math.max(0, v.max_capacity - v.passenger_count);
+  if (seatsOpen === 0) {
+    return {
+      label: t('Full', 'Puno'),
+      pillCls: 'bg-red-100/95 text-red-700 dark:bg-red-950/85 dark:text-red-300',
+      textCls: 'text-red-600 dark:text-red-400',
+    };
+  }
+  if (seatsOpen <= 3) {
+    return {
+      label: `${seatsOpen} ${t('left', 'left')}`,
+      pillCls: 'bg-amber-100/95 text-amber-800 dark:bg-amber-950/85 dark:text-amber-300',
+      textCls: 'text-amber-700 dark:text-amber-400',
+    };
+  }
+  return {
+    label: `${seatsOpen} ${t('open', 'open')}`,
+    pillCls: 'bg-emerald-100/90 text-emerald-800 dark:bg-emerald-950/75 dark:text-emerald-300',
+    textCls: 'text-emerald-700 dark:text-emerald-400',
+  };
+}
+
 export function LiveMapSheet({
   sheetRef,
   expanded,
   onToggle,
   hasGps: _hasGps,
   gps,
+  selectedRoute,
   stops,
+  nearestStop,
   activeStop,
   activeStopNumber,
   walkDistanceLabel,
+  walkEtaLabel,
+  walkGuideStopId,
+  loadingWalk = false,
+  onToggleWalkToStop,
+  onOpenFareForStop,
   onSelectStop,
   arrivalAlertActive,
   arrivalAlertLabel,
@@ -146,6 +188,16 @@ export function LiveMapSheet({
     maxDragUp: 96,
     maxDragDown: 140,
   });
+
+  const handleOpenFare = () => {
+    if (!activeStop || !onOpenFareForStop || stops.length < 2) return;
+    if (nearestStop && nearestStop.id !== activeStop.id) {
+      onOpenFareForStop(nearestStop.id, activeStop.id);
+    } else {
+      const other = stops.find((s) => s.id !== activeStop.id);
+      onOpenFareForStop(activeStop.id, other?.id ?? activeStop.id);
+    }
+  };
 
   if (selectedVehicle) {
     const isDemo = isDemoVehicleId(selectedVehicle.id);
@@ -238,6 +290,7 @@ export function LiveMapSheet({
             {vehicles.map((v) => {
               const isDemo = isDemoVehicleId(v.id);
               const speedLabel = v.speedState === 'stopped' ? '0 km/h' : `${Math.round(v.speed)} km/h`;
+              const seats = seatAvailability(v, t);
               return (
                 <button
                   key={v.id}
@@ -268,6 +321,11 @@ export function LiveMapSheet({
                     }`}
                   >
                     {v.body_number}
+                  </span>
+                  <span
+                    className={`max-w-[72px] truncate rounded-full px-1.5 py-0.5 text-[9.5px] font-bold leading-none tabular-nums whitespace-nowrap ${seats.pillCls}`}
+                  >
+                    {seats.label}
                   </span>
                 </button>
               );
@@ -311,15 +369,20 @@ export function LiveMapSheet({
               {activeStopNumber}
             </span>
             <p className="truncate text-sm font-bold tracking-tight text-[#0A2540] dark:text-slate-50">
-              {cleanStopName(activeStop?.name ?? 'MRT Buendia')}
-              {walkDistanceLabel && (
+              {cleanStopName(activeStop?.name ?? stops[0]?.name ?? 'Designated Stop')}
+              {(walkEtaLabel || walkDistanceLabel) && (
                 <span className="font-semibold tabular-nums text-slate-500 dark:text-blue-200/75">
-                  {' '}· {walkDistanceLabel}
+                  {' '}· {walkEtaLabel || walkDistanceLabel}
                 </span>
               )}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
+            {nextUnitEta && nextUnitEta.etaMinutes != null && (
+              <span className="inline-flex items-center rounded-full bg-[#EBF2FF] px-2 py-0.5 text-[10px] font-bold tabular-nums text-[#0A2540] dark:bg-[#102647] dark:text-[#FACC15]">
+                {nextUnitEta.etaMinutes === 0 ? t('Now', 'Ngayon') : `~${nextUnitEta.etaMinutes}m`}
+              </span>
+            )}
             {demoMode && hasLive ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF9C3] px-2 py-0.5 text-[10px] font-extrabold tabular-nums text-[#0A2540] dark:bg-[#FACC15] dark:text-[#0A2540]">
                 {vehicles.length} {t('Demo', 'Demo')}
@@ -404,6 +467,55 @@ export function LiveMapSheet({
               </div>
             )}
 
+            {/* Quick inline stop actions: Walk / Maps + Fare */}
+            {activeStop && (
+              <div
+                className={`grid gap-2 ${
+                  onOpenFareForStop && stops.length >= 2 ? 'grid-cols-2' : 'grid-cols-1'
+                }`}
+              >
+                {gps && onToggleWalkToStop ? (
+                  <button
+                    type="button"
+                    aria-pressed={walkGuideStopId === activeStop.id}
+                    onClick={() => onToggleWalkToStop(activeStop)}
+                    className={`apple-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl border px-3 text-xs font-bold whitespace-nowrap ${
+                      walkGuideStopId === activeStop.id
+                        ? 'border-[#0A2540] bg-[#0A2540] text-[#FACC15] shadow-sm shadow-[#0A2540]/25 hover:bg-[#103466] dark:border-[#FACC15] dark:bg-[#FACC15] dark:text-[#0A2540] dark:hover:bg-[#FDE047]'
+                        : 'border-[#0A2540]/15 bg-[#EBF2FF] text-[#0A2540] hover:bg-[#DCE8FF] dark:border-[#1E3A5F] dark:bg-[#102647] dark:text-slate-100 dark:hover:bg-[#17335D]'
+                    }`}
+                    style={{ userSelect: 'none' }}
+                  >
+                    <Footprints className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{loadingWalk ? '…' : t('Walk', 'Lakad')}</span>
+                  </button>
+                ) : (
+                  <a
+                    href={buildGoogleMapsWalkUrl(activeStop, gps)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="apple-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl border border-[#0A2540]/15 bg-[#EBF2FF] px-3 text-xs font-bold whitespace-nowrap text-[#0A2540] hover:bg-[#DCE8FF] dark:border-[#1E3A5F] dark:bg-[#102647] dark:text-slate-100 dark:hover:bg-[#17335D]"
+                    style={{ userSelect: 'none' }}
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{t('Maps', 'Maps')}</span>
+                  </a>
+                )}
+
+                {onOpenFareForStop && stops.length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={handleOpenFare}
+                    className="apple-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl border border-[#0A2540]/12 bg-white/90 px-3 text-xs font-bold whitespace-nowrap text-[#0A2540] hover:bg-[#EBF2FF] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-[#FACC15] dark:hover:bg-[#102647]"
+                    style={{ userSelect: 'none' }}
+                  >
+                    <Calculator className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{t('Fare', 'Pamasahe')}</span>
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Life360-style driver list rows */}
             {hasLive ? (
               <div className="space-y-1.5">
@@ -418,6 +530,7 @@ export function LiveMapSheet({
                 <div className="space-y-1.5">
                   {vehicles.map((v) => {
                     const isDemo = isDemoVehicleId(v.id);
+                    const seats = seatAvailability(v, t);
                     return (
                       <button
                         key={v.id}
@@ -458,8 +571,10 @@ export function LiveMapSheet({
                           <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${SPEED_BADGE_CLASS[v.speedState]}`}>
                             {v.speedState === 'stopped' ? t('Stopped', 'Tigil') : `${Math.round(v.speed)} km/h`}
                           </span>
-                          <p className="mt-1 text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400">
-                            {v.passenger_count}/{v.max_capacity} · {formatLiveAge(v.recorded_at, Date.now(), lang)}
+                          <p className="mt-1 flex items-center justify-end gap-1 text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400">
+                            <span className={`font-bold ${seats.textCls}`}>{seats.label}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{formatLiveAge(v.recorded_at, Date.now(), lang)}</span>
                           </p>
                         </div>
                       </button>
@@ -470,7 +585,9 @@ export function LiveMapSheet({
             ) : (
               <div className="flex items-center justify-center gap-2 rounded-2xl bg-[#F4F7FC] px-3.5 py-3 text-xs font-semibold text-[#0A2540] dark:bg-[#081529] dark:text-blue-100/85">
                 <Clock className="h-4 w-4 shrink-0 text-[#0A2540] dark:text-[#FACC15]" aria-hidden="true" />
-                <span>{t('Hours: 4 AM–12 AM', 'Oras: 4 AM–12 AM')}</span>
+                <span>
+                  {t('Hours', 'Oras')}: {selectedRoute?.operating_hours || '4 AM–12 AM'}
+                </span>
               </div>
             )}
 

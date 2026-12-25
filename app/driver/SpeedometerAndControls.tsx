@@ -18,6 +18,7 @@ import { SPEED_GAUGE_MAX_KPH, speedGaugePercent } from '../core/liveTracking';
 import { MAKATI_HOTLINES, OPERATOR_SPEED_CAP_KPH } from '../core/transitMath';
 import type { GpsFix } from '../core/types';
 import type { MakatiWeatherSnapshot } from '../core/weatherAdvisory';
+import type { StopChecklistRow } from './driverTypes';
 
 interface SpeedometerAndControlsProps {
   speedKph: number;
@@ -33,6 +34,8 @@ interface SpeedometerAndControlsProps {
   shiftPeakSpeedKph?: number;
   stopsVisitedCount?: number;
   totalStopsCount?: number;
+  nextStop?: StopChecklistRow | null;
+  nextStopNumber?: number | null;
   weather?: MakatiWeatherSnapshot | null;
   updatingOccupancy: boolean;
   onChangeOccupancy: (nextCount: number) => void;
@@ -77,6 +80,8 @@ export function SpeedometerAndControls({
   shiftPeakSpeedKph,
   stopsVisitedCount,
   totalStopsCount,
+  nextStop,
+  nextStopNumber,
   weather,
   updatingOccupancy,
   onChangeOccupancy,
@@ -415,6 +420,52 @@ export function SpeedometerAndControls({
             </p>
           </div>
         </div>
+
+        {typeof totalStopsCount === 'number' && totalStopsCount > 0 && (() => {
+          if (!nextStop) {
+            return (
+              <div className="mt-2 flex items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-50 px-3 py-1.5 text-xs font-extrabold text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-950/40 dark:text-emerald-300">
+                <span>{t('All stops visited ✓', 'Lahat nadaanan ✓')}</span>
+              </div>
+            );
+          }
+          const hasDist =
+            nextStop.distanceMeters != null && Number.isFinite(nextStop.distanceMeters);
+          const distM = hasDist ? (nextStop.distanceMeters as number) : null;
+          const isApproaching = distM !== null && distM < 150;
+          const distLabel =
+            distM === null
+              ? null
+              : distM < 1000
+                ? `${Math.round(distM)} m`
+                : `${(distM / 1000).toFixed(1)} km`;
+          const displayStopNum =
+            nextStopNumber != null && nextStopNumber > 0
+              ? nextStopNumber
+              : nextStop.sequence_order > 0
+                ? nextStop.sequence_order
+                : (stopsVisitedCount ?? 0) + 1;
+          const shortStopName = nextStop.name.split('/')[0].trim();
+
+          return (
+            <div
+              className={`mt-2 flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-xs transition-colors ${
+                isApproaching
+                  ? 'border-[#FACC15]/80 bg-[#FEF9C3] text-[#0A2540] dark:bg-[#FACC15]/15 dark:text-[#FACC15]'
+                  : 'border-[#0A2540]/12 bg-[#EBF2FF]/80 text-[#0A2540] dark:border-[#1E3A5F] dark:bg-[#081529] dark:text-slate-100'
+              }`}
+            >
+              <span className="min-w-0 truncate font-bold">
+                <span className="mr-1 opacity-80">{t('Next:', 'Susunod:')}</span>
+                <span className="tabular-nums">#{displayStopNum}</span>{' '}
+                <span>{shortStopName}</span>
+              </span>
+              {distLabel && (
+                <span className="shrink-0 font-extrabold tabular-nums">{distLabel}</span>
+              )}
+            </div>
+          );
+        })()}
       </section>
 
       {/* Extra-large Occupancy Stepper */}

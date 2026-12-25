@@ -314,10 +314,16 @@ export function Life360DriverCard({
               className={
                 seatsOpen === 0
                   ? 'text-red-600 dark:text-red-400'
-                  : 'text-slate-500 dark:text-blue-200/70'
+                  : seatsOpen <= 3
+                    ? 'text-[#854D0E] dark:text-[#FACC15]'
+                    : 'text-emerald-700 dark:text-emerald-400'
               }
             >
-              {seatsOpen === 0 ? t('Full', 'Puno') : `${seatsOpen} ${t('open', 'open')}`}
+              {seatsOpen === 0
+                ? t('Full', 'Puno')
+                : seatsOpen <= 3
+                  ? `${seatsOpen} ${t('left', 'natira')}`
+                  : `${seatsOpen} ${t('open', 'open')}`}
             </span>
           </span>
         </div>

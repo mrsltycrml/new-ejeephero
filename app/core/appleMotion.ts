@@ -409,7 +409,7 @@ export function useSpringDrawer({ open, onClose }: UseSpringDrawerOptions): UseS
         springRef.current,
         target,
         initialVelocity,
-        0.26,
+        0.22,
         1.0,
         updateProgress,
         () => {
@@ -437,7 +437,7 @@ export function useSpringDrawer({ open, onClose }: UseSpringDrawerOptions): UseS
         springRef.current.pos = prefersReducedMotion() ? 0 : w;
         updateProgress(springRef.current.pos);
       }
-      startSpring(springRef.current, 0, springRef.current.vel, 0.3, 1.0, updateProgress);
+      startSpring(springRef.current, 0, springRef.current.vel, 0.22, 1.0, updateProgress);
       return;
     }
 

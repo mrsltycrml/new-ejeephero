@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Megaphone, X } from 'lucide-react';
 import { useAuth } from '../core/auth';
 import { useI18n } from '../core/i18n';
+import { normalizeDisplayStopNumber } from '../core/liveTracking';
 import { useMakatiWeather } from '../core/useMakatiWeather';
 import { ActiveShiftHeader } from './ActiveShiftHeader';
 import { DriverPendingGate, DriverRestrictedGate } from './DriverApprovalGates';
@@ -103,6 +104,8 @@ export function DriverApp() {
           routes={engine.routes}
           selectedRouteId={engine.selectedRouteId}
           onSelectRoute={engine.setSelectedRouteId}
+          selectedRouteStopCount={engine.selectedRouteStopCount}
+          selectedRouteHours={engine.selectedRouteHours}
           units={engine.units}
           unitsLoading={engine.unitsLoading}
           onRefreshUnits={() => void engine.refreshUnits()}
@@ -127,6 +130,11 @@ export function DriverApp() {
   // 3. Active Shift Single-Screen Cockpit (Zero sub-menus while driving)
   const shift = engine.activeShift;
   const stopsVisitedCount = engine.stopChecklistRows.filter((r) => r.visited).length;
+  const nextStopIdx = engine.stopChecklistRows.findIndex((r) => r.isNextRequired);
+  const nextStop = nextStopIdx >= 0 ? engine.stopChecklistRows[nextStopIdx] : null;
+  const nextStopNumber = nextStop
+    ? normalizeDisplayStopNumber(nextStop, nextStopIdx, engine.stopChecklistRows)
+    : null;
 
   return (
     <div className="flex min-h-dvh flex-col bg-[#F4F7FC] text-[#0A2540] dark:bg-[#061121] dark:text-slate-50">
@@ -195,6 +203,8 @@ export function DriverApp() {
           shiftPeakSpeedKph={engine.shiftPeakSpeedKph}
           stopsVisitedCount={stopsVisitedCount}
           totalStopsCount={engine.stopChecklistRows.length}
+          nextStop={nextStop}
+          nextStopNumber={nextStopNumber}
           weather={weather}
           updatingOccupancy={engine.updatingOccupancy}
           onChangeOccupancy={(n) => void engine.handleChangeOccupancy(n)}

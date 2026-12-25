@@ -19,6 +19,14 @@ import {
 } from './useShiftTelemetry';
 import { pruneTelemetryQueue } from './telemetryQueue';
 
+interface DriverServiceNotice {
+  id: string;
+  route_id: string | null;
+  notice_type: string;
+  title: string;
+  body: string | null;
+}
+
 export function useDriverShiftEngine(params: {
   userId: string | null;
   authorized: boolean;
@@ -50,12 +58,7 @@ export function useDriverShiftEngine(params: {
   const [shiftDeductions, setShiftDeductions] = useState(0);
   const [overspeedCount, setOverspeedCount] = useState(0);
   const [toast, setToast] = useState<DriverToast | null>(null);
-  const [serviceNotice, setServiceNotice] = useState<{
-    id: string;
-    notice_type: string;
-    title: string;
-    body: string | null;
-  } | null>(null);
+  const [serviceNotices, setServiceNotices] = useState<DriverServiceNotice[]>([]);
   const [dismissedNoticeId, setDismissedNoticeId] = useState<string | null>(null);
   const [audioMuted, setAudioMuted] = useState<boolean>(() => {
     try {
@@ -64,10 +67,18 @@ export function useDriverShiftEngine(params: {
       return false;
     }
   });
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!authorized) {
-      setServiceNotice(null);
+      setServiceNotices([]);
       return;
     }
     let alive = true;
@@ -75,16 +86,16 @@ export function useDriverShiftEngine(params: {
       try {
         const { data } = await supabase
           .from('service_notices')
-          .select('id, notice_type, title, body')
+          .select('id, route_id, notice_type, title, body')
           .is('cancelled_at', null)
           .gt('expires_at', new Date().toISOString())
           .order('created_at', { ascending: false })
-          .limit(1);
+          .limit(10);
         if (!alive) return;
-        if (Array.isArray(data) && data.length > 0) {
-          setServiceNotice(data[0] as { id: string; notice_type: string; title: string; body: string | null });
+        if (Array.isArray(data)) {
+          setServiceNotices(data as DriverServiceNotice[]);
         } else {
-          setServiceNotice(null);
+          setServiceNotices([]);
         }
       } catch {
         // Optional notice fetch
@@ -226,6 +237,22 @@ export function useDriverShiftEngine(params: {
     setStartError(null);
     setStarting(true);
     try {
+      // Best-effort non-blocking refresh so fresh supervisor stop/geofence edits apply immediately.
+      try {
+        void fetchTransitCatalog()
+          .then((catalog) => {
+            if (!mountedRef.current || !catalog || catalog.fromCache) return;
+            const activeRoutes = catalog.routes.filter((r) => !r.is_coming_soon);
+            const list = activeRoutes.length > 0 ? activeRoutes : catalog.routes;
+            if (list.length > 0) setRoutes(list);
+            if (catalog.stops.length > 0) setStops(catalog.stops);
+          })
+          .catch(() => {
+            // Non-blocking catalog refresh
+          });
+      } catch {
+        // Non-blocking catalog refresh
+      }
       const shift = await startDriverShift({
         driverId: userId,
         routeId: selectedRouteId,
@@ -338,17 +365,23 @@ export function useDriverShiftEngine(params: {
     setPlateNumber(plate);
   }, []);
 
+  const targetRouteId = activeShift?.route_id || selectedRouteId;
   const activeRouteName =
-    routes.find((r) => r.id === (activeShift?.route_id || selectedRouteId))?.name || 'Makati Route 1';
+    routes.find((r) => r.id === targetRouteId)?.name || 'Makati Route 1';
+  const selectedRouteStopCount = stops.filter((s) => s.route_id === selectedRouteId).length;
+  const selectedRouteHours = routes.find((r) => r.id === selectedRouteId)?.operating_hours ?? null;
 
   const activeNotice =
-    serviceNotice && serviceNotice.id !== dismissedNoticeId ? serviceNotice : null;
+    serviceNotices.find(
+      (n) => (!n.route_id || n.route_id === targetRouteId) && n.id !== dismissedNoticeId,
+    ) ?? null;
   const dismissNotice = useCallback(() => {
-    setDismissedNoticeId(serviceNotice?.id ?? null);
-  }, [serviceNotice?.id]);
+    setDismissedNoticeId(activeNotice?.id ?? null);
+  }, [activeNotice?.id]);
 
   return {
-    routes, units, unitsLoading, selectedRouteId, setSelectedRouteId, bodyNumber, plateNumber,
+    routes, units, unitsLoading, selectedRouteId, setSelectedRouteId,
+    selectedRouteStopCount, selectedRouteHours, bodyNumber, plateNumber,
     setUnitSelection, maxCapacity, setMaxCapacity, activeShift, activeRouteName, checkingShift,
     starting, startError, endingShift, updatingOccupancy, dispatchingIncident, gpsEnabled,
     gpsFix: gps.fix, gpsError: gps.error, publishAgeSeconds: telemetry.publishAgeSeconds,
